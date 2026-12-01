@@ -89,7 +89,7 @@ export const FIRST_SCORING_ROUND = 2;
 export const MISSIONS: Record<MissionId, Mission> = {
   disposicion: {
     id: "disposicion", name: "Disposición de fuerzas (11.ª)",
-    summary: "Como en la 11.ª: cada bando elige en secreto una disposición de fuerzas y la de su rival le dice su misión primaria. Un objetivo de casa en cada zona de despliegue, dos de expansión en los flancos y uno central (dos, separados 12\", con un 6 en un D6). El control se decide al acabar cada fase y cada turno. Misión primaria: hasta 45 PV, 15 por ronda.",
+    summary: "Como en la 11.ª: cada bando elige en secreto una disposición de fuerzas y la de su rival le dice su misión primaria. Un objetivo de casa en cada zona de despliegue, dos de expansión en los flancos y uno central (dos, separados 12\", con un 6 en un D6). El control se decide al acabar cada fase y cada turno. Misión primaria: hasta 45 PV, 15 por ronda. Algunas primarias tienen una acción (en la fase de disparo, a cambio de no disparar ni cargar ese turno) y marcadores de operación.",
     objectives: [
       { x: 0, z: 0, vp: 5, name: "Centro", role: "central" },
       { x: -20, z: 5, vp: 5, name: "Flanco oeste", role: "expansion" }, { x: 20, z: -5, vp: 5, name: "Flanco este", role: "expansion" },

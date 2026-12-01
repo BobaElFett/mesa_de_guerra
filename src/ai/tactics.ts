@@ -1,3 +1,4 @@
+import { aiAction } from "./actionAi";
 import { reach } from "../rules/conditions";
 import { pieceWeaponIds } from "../rules/datasheets";
 import { arriveStep } from "./arrival";
@@ -549,6 +550,16 @@ function shootStep(bus: CommandBus, W: Weights): boolean {
       lastAction = `${nameOf(s, best.u)} lanza granadas a ${nameOf(s, best.t)}`;
       return true;
     }
+  }
+  // Acciones de la 11.ª (misión primaria): las unidades que valen más haciendo la acción que disparando
+  {
+    const all = bestShots(s, f, W);
+    const did = aiAction(bus, (id) => {
+      const best = new Map<string, number>();                     // lo mejor de cada arma de la formación
+      for (const x of all) if (formation(s, id).includes(x.unit)) best.set(`${x.unit}|${x.weapon}`, Math.max(best.get(`${x.unit}|${x.weapon}`) ?? 0, x.value));
+      return [...best.values()].reduce((n, v) => n + v, 0);
+    });
+    if (did !== null) { lastAction = `Acción: ${did}`; return true; }
   }
   const picks = bestShots(s, f, W);
   if (!picks.length) return false;

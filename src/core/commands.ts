@@ -8,9 +8,10 @@ import { note, unitName } from "../rules/history";
 import { declareCharge, resolveReactionWindow } from "../rules/reactions";
 import { applyStratagem, StratId } from "../rules/stratagems";
 import type { MissionId } from "../rules/missions";
-import { ForceDisposition, setupDispositions } from "../rules/primaries";
+import { ForceDisposition, primaryAction, setupDispositions } from "../rules/primaries";
+import { ActionId, cancelActions, startAction } from "../rules/operations";
 import { formation } from "../rules/leaders";
-import { GameState, BOARD, cloneState, createInitialState, TerrainKind, TerrainPiece, TERRAIN } from "./state";
+import { GameState, BOARD, cloneState, createInitialState, TerrainKind, TerrainPiece, TERRAIN, PLAYERS } from "./state";
 import { rollDice } from "./rng";
 import { advancePhase, endTurn } from "../rules/turn";
 import type { MoveKind } from "../rules/movement";
@@ -37,6 +38,7 @@ export type Command =
   /** Sustituye los ejércitos por dos listas desplegadas en sus zonas. */
   | { type: "setArmies"; legion: ArmyList; swarm: ArmyList; mission?: MissionId; dispositions?: [ForceDisposition | null, ForceDisposition | null]; conditions?: "noche" | "tormenta"; campaign?: number; secondaries?: boolean }
   /** Objetivos secundarios (#97): descartar una orden de la mano por 1 PM. */
+  | { type: "startAction"; unit: string; action: ActionId; objective?: string; area?: string; target?: string }
   | { type: "discardSecondary"; id: SecondaryId }
   /** Mesa libre: retirar miniaturas a mano (bajas, recolocar…). */
   | { type: "removePieces"; ids: string[] }
@@ -102,6 +104,11 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
         p.z = clamp(m.z, -BOARD.d / 2, BOARD.d / 2);
         if (m.rot !== undefined) p.rot = m.rot;
       }
+      // 11.ª: una unidad que mueve no completa la acción que estaba haciendo
+      if (s.rulesMode && s.turnLog.actions?.length) {
+        const moved = [...new Set(cmd.moves.map((m) => s.pieces.find((q) => q.id === m.id)?.unit).filter(Boolean) as string[])];
+        cancelActions(s, moved);
+      }
       break;
     }
     case "roll": {
@@ -137,6 +144,13 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       break;
     }
     case "discardSecondary": discardSecondary(s, cmd.id); break;
+    case "startAction": {
+      // Solo la acción de su primaria
+      const u = s.units.find((x) => x.id === cmd.unit);
+      if (!u || primaryAction(s, PLAYERS.indexOf(u.faction) as 0 | 1) !== cmd.action) break;
+      startAction(s, cmd.unit, cmd.action, { objective: cmd.objective, area: cmd.area, target: cmd.target });
+      break;
+    }
     case "removePieces": {
       const gone = new Set(cmd.ids);
       s.pieces = s.pieces.filter((p) => !gone.has(p.id));

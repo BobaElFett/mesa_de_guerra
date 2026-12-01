@@ -1,3 +1,4 @@
+import type { ActionRun } from "./operations";
 import { crossesSolid, onForbiddenTerrain } from "./geometry";
 import { formation } from "./leaders";
 import { BASE_RADIUS, GameState, Piece, TERRAIN } from "../core/state";
@@ -44,6 +45,10 @@ export interface TurnLog {
   fightPick?: number;
   /** Guardia de la hoja (11.ª): unidad → la unidad enemiga contra la que ya la ha usado para defenderse. */
   guarded?: Record<string, string>;
+  /** 11.ª: acciones empezadas este turno, unidades vigiladas y barridos de sensores hechos. */
+  actions?: ActionRun[];
+  surveilled?: string[];
+  swept?: (0 | 1)[];
 }
 
 export const emptyTurnLog = (): TurnLog => ({ moves: {}, origins: {} });

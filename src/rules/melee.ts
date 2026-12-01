@@ -1,3 +1,4 @@
+import { performing } from "./operations";
 import { meleeWeaponIds, pieceWeaponIds } from "./datasheets";
 import { note, unitName } from "./history";
 import { onForbiddenTerrain } from "./geometry";
@@ -47,7 +48,8 @@ export function chargeOptions(s: GameState, unitId: string): ChargeOptions {
   const ds = DATASHEETS[unit.datasheet];
   const move = s.turnLog.moves[unitId];
   let blocked: string | undefined;
-  if (engaged(models, foesOf(s, unitId))) blocked = "Ya está trabada.";
+  if (performing(s, unitId)) blocked = "Está haciendo una acción: este turno no carga.";
+  else if (engaged(models, foesOf(s, unitId))) blocked = "Ya está trabada.";
   else if (!canChargeAfter(move, ds.abilities.includes("rapidez") || doctrine(s, unitId, "asalto"))
     && !(move?.kind === "retirarse" && (ds.abilities.includes("depredadores") || doctrine(s, unitId, "tactica"))))
     blocked = move?.kind === "retirarse" ? "Se ha retirado este turno." : "Ha avanzado: no puede cargar.";

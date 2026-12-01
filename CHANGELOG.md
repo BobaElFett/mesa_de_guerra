@@ -2,6 +2,19 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.54 · fase 35, acciones y las 25 misiones primarias de la 11.ª (#152–#154)
+- **Acciones (#152):** como en la sección 16 de la 11.ª. Las empieza en la fase de disparo una unidad en la mesa, no desmoralizada, con CO, no trabada, que no haya avanzado ni se haya retirado y que no haya empezado otra acción este turno. Hasta acabar el turno no dispara ni carga (ni recibe Fuego sostenido, Avance táctico, Hambre voraz o Repetición de mando); si mueve o cae, no la completa. Cada misión dice si se completa al momento o al acabar tu turno (casi siempre, si la unidad controla el objetivo). Botones en la ficha de la unidad; la IA las usa cuando valen más que sus disparos.
+- **Marcadores de operación (#153):** fichas hexagonales del color de su bando con un símbolo (trampa, señuelo, triangulado, localizar, información, enlace). Solo se quitan como dice la carta (Barrido de sensores, Vigilar al enemigo). El panel de la misión los cuenta.
+- **Las tres disposiciones que faltaban y sus 15 primarias (#154):**
+  - *Disrupción*: Trampa mortal, Acción dilatoria, Superar al enemigo, Humo y espejos, Localizar y negar.
+  - *Reconocimiento*: Barrido de reconocimiento, Triangulación, Vigilar al enemigo, Reunir información, Buscar y rastrear.
+  - *Objetivos prioritarios*: Asegurar el activo, Enlace vital, Extraer la reliquia, Operación de vanguardia, Sabotaje.
+  - Ya se puede elegir cualquiera de las cinco disposiciones; hay 25 primarias.
+- Áreas de escenografía para las misiones: ruinas, cráteres, bosques y colinas (no los contenedores, el búnker ni las barricadas). Si un objetivo no está en un área, para las trampas cuenta como su propia área.
+- Decisiones nuestras donde las reglas dejan elegir al jugador: los marcadores de Localizar y negar van a las 5 áreas más cercanas a tu zona, y el Barrido de sensores quita el marcador que peor te viene.
+- Equilibrio con las cinco disposiciones al azar (150 partidas IA contra IA): Legión 70 % – Enjambre 28 % (2 % empates). Las primarias van de unos 16 PV (Operación de vanguardia) a 45 (Vigilar al enemigo).
+- Pruebas nuevas en `tests/operations.test.ts`.
+
 ## 0.53 · fase 34, control de objetivos y misiones primarias de la 11.ª (#149–#151)
 - **Control al acabar cada fase y cada turno (#149):** lo primero al acabar cada fase es decidir quién controla cada objetivo, el que sume más CO a 3" (con empate, nadie), y no cambia hasta la siguiente comprobación. Al empezar la batalla no es de nadie. Un objetivo asegurado sigue siendo de quien lo aseguró, aunque no quede nadie, hasta que el rival sume más al acabar una fase. Los marcadores y el panel enseñan ese control; los números del panel, el CO de este momento.
 - **Disposición de fuerzas (#150):** nueva misión por defecto, *Disposición de fuerzas (11.ª)*. Cada bando elige disposición en Ejércitos o en la partida rápida (o al azar); en su carta, la disposición del rival le da su primaria. Objetivos: uno de casa en cada zona, dos de expansión y uno central (dos, a 6" del centro, con un 6). Por ahora *Tomar y mantener* y *Purgar al enemigo*; *Sabotaje*, *Reconocimiento* y *Objetivos prioritarios* necesitan acciones y marcadores de operación y llegarán en la siguiente fase.

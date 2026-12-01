@@ -1,3 +1,5 @@
+import { ACTIONS, actionBlocked, actionChoices, ActionId } from "../rules/operations";
+import { primaryAction } from "../rules/primaries";
 import { previewAttacks, chance2d6, expectText } from "../rules/preview";
 import { outcome } from "../rules/missions";
 import { adjustingArrival, arrivalBlocked, ENEMY_ZONE_ROUND, groupDeepStrikes, reserveUnits, LAST_ARRIVAL_ROUND } from "../rules/reserves";
@@ -215,8 +217,30 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
     const why = psychicBlocked(s, uid);
     html += `<div class="strats"><span class="badge${why ? "" : " lead"}" title="${"Poder psíquico"}">${powerOf(s, uid).name}: ${why ?? "haz clic en el enemigo"}</span></div>`;
   }
+  html += actionButtons(s, uid);
   html += stratButtons(s, uid);
   return html;
+}
+
+/** Acción de la misión primaria (11.ª): en la fase de disparo de su bando. */
+function actionButtons(s: GameState, uid: string): string {
+  const unit = s.units.find((u) => u.id === uid)!;
+  const p = PLAYERS.indexOf(unit.faction) as 0 | 1;
+  const id = primaryAction(s, p);
+  if (!id || s.gameOver || p !== s.active) return "";
+  const run = (s.turnLog.actions ?? []).find((r) => formation(s, uid).includes(r.unit));
+  const a = ACTIONS[id];
+  if (run) {
+    const st = run.state === "hecha" ? "hecha" : run.state === "fallida" ? "fallida" : "en curso: no dispara ni carga";
+    return `<div class="strats"><span class="badge lead" title="${a.text}">Acción ${ACTIONS[run.id].name}: ${st}</span></div>`;
+  }
+  if (s.phase !== "disparo") return "";
+  const why = actionBlocked(s, uid, id);
+  if (why) return `<div class="strats"><span class="badge" title="${a.text}">Acción ${a.name}: ${why}</span></div>`;
+  const opts = actionChoices(s, uid, id);
+  if (!opts.length) return `<div class="strats"><span class="badge" title="${a.text}">Acción ${a.name}: otra unidad ya la hace ahí</span></div>`;
+  return `<div class="strats">` + opts.map((c) =>
+    `<button data-action="${id}|${uid}|${c.objective ?? ""}|${c.area ?? ""}|${c.target ?? ""}" title="${a.text} Mientras la hace, este turno no dispara ni carga.">Acción ${a.name}: ${c.label}</button>`).join("") + `</div>`;
 }
 
 /** Estratagemas de la fase en curso para esta unidad (solo en el turno de su bando). */
@@ -281,6 +305,11 @@ export class Hud {
       if (am && !am.disabled) this.onAim(am.dataset.aim!);
       const st = (e.target as HTMLElement).closest("button[data-strat]") as HTMLButtonElement | null;
       if (st && !st.disabled) { const [id, u] = st.dataset.strat!.split("|"); bus.dispatch({ type: "stratagem", id: id as StratId, unit: u }); }
+      const ac = (e.target as HTMLElement).closest("button[data-action]") as HTMLButtonElement | null;
+      if (ac && !ac.disabled) {
+        const [id, u, objective, area, target] = ac.dataset.action!.split("|");
+        bus.dispatch({ type: "startAction", unit: u, action: id as ActionId, objective: objective || undefined, area: area || undefined, target: target || undefined });
+      }
     });
     $("reserves").addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest("button[data-arrive]") as HTMLButtonElement | null;

@@ -1,3 +1,4 @@
+import { performing } from "./operations";
 import { note, unitName } from "./history";
 import { BASE_RADIUS, Faction, GameState, Piece, PLAYERS } from "../core/state";
 import type { Phase } from "./turn";
@@ -166,6 +167,7 @@ export function stratBlocked(s: GameState, id: StratId, unitId: string): string 
     if (!heroicTargets(s, unitId).length) return `Ningún enemigo que haya cargado a ${HEROIC_RANGE}" o menos.`;
   }
   if ((id === "frenesi") && (s.turnLog.fought ?? []).includes(unitId)) return "Ya ha combatido.";
+  if ((id === "fuegoSostenido" || id === "avanceTactico" || id === "hambre" || id === "repeticion") && performing(s, unitId)) return "Está haciendo una acción: no dispara ni carga.";
   if (id === "fuegoSostenido" && !ranged) return "No tiene armas a distancia.";
   if (id === "fuegoSostenido" && (s.turnLog.shot?.[unitId] ?? []).length) return "Ya ha disparado.";
   if (id === "avanceTactico" && !ranged) return "No tiene armas a distancia.";

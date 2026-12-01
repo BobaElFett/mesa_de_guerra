@@ -3,7 +3,8 @@ import { note } from "./history";
 import type { GameState } from "../core/state";
 import { runMoraleTests } from "./morale";
 import { determineControl, scoreObjectives, updateSecured } from "./missions";
-import { primaryEndBattle, primaryEndCommand, primaryEndTurn, primaryStartTurn } from "./primaries";
+import { primaryEndBattle, primaryEndCommand, primaryEndTurn, primaryStartBattle, primaryStartTurn } from "./primaries";
+import { surveilSweep } from "./operations";
 import { forceDomes, selectDoctrine, shadowInTheWarp } from "./eleventh";
 import { openReaction } from "./reactions";
 import { drawSecondaries, scoreSecondaries } from "./secondaries";
@@ -51,6 +52,11 @@ export function advancePhase(s: GameState) {
   if (s.gameOver) return;
   if (s.phase === "despliegue") { startBattle(s); return; }
   const i = PHASES.indexOf(s.phase);
+  // Vigilar al enemigo: quien acaba de mover a alcance de un objetivo con marcadores rivales, los quita
+  if (s.primaries?.[s.active] === "vigilar" && s.rulesMode) {
+    const moved = s.phase === "movimiento" ? Object.keys(s.turnLog.moves) : s.phase === "carga" ? Object.keys(s.turnLog.charges ?? {}) : s.phase === "combate" ? s.turnLog.fought ?? [] : [];
+    surveilSweep(s, s.active, moved);
+  }
   // 11.ª: al acabar cada fase (y cada turno), lo primero es decidir quién controla cada objetivo
   determineControl(s);
   // Ventanas de reacción del rival (11.ª): al acabar el movimiento y la carga, la partida espera
@@ -81,6 +87,7 @@ function startBattle(s: GameState) {
   s.active = 0;
   s.phase = "mando";
   s.turnLog = { moves: {}, origins: {} };
+  primaryStartBattle(s);
   primaryStartTurn(s);
   drawSecondaries(s);
   if (s.rulesMode) selectDoctrine(s);

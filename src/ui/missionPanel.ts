@@ -1,3 +1,4 @@
+import { MARKER_NAME } from "../view/opMarkersView";
 import { CONDITIONS } from "../rules/conditions";
 import { FACTIONS, GameState, PLAYERS } from "../core/state";
 import { controller, FIRST_SCORING_ROUND, MISSIONS, objectiveStatus } from "../rules/missions";
@@ -61,12 +62,20 @@ export class MissionPanel {
     }).join("");
     let proj = "";
     if (prim) {
+      const markersLine = (p: 0 | 1) => {
+        const ms = (s.opMarkers ?? []).filter((m) => m.player === p);
+        if (!ms.length) return "";
+        const by = new Map<string, number>();
+        for (const m of ms) by.set(MARKER_NAME[m.kind], (by.get(MARKER_NAME[m.kind]) ?? 0) + 1);
+        return `<div class="dim">Marcadores de operación: ${[...by].map(([k, n]) => `${n} ${k.toLowerCase()}`).join(", ")}</div>`;
+      };
       const side = (p: 0 | 1) => {
         const pm = PRIMARIES[s.primaries![p]];
         const cond = (s.primaryState?.condemned?.[p] ?? []).filter((id) => s.pieces.some((q) => q.unit === id));
         return `<div class="m-prim" title="${pm.text}"><span style="color:${C(p)}">${FACTIONS[PLAYERS[p]].name}</span>: <b>${pm.name}</b> <span class="dim">(${FD_INFO[s.dispositions![p]].name}) · ${s.primaryState?.total[p] ?? 0}/${PRIMARY_CAP} PV</span>`
           + `${this.canAct(p) ? `<div class="sec-text">${pm.text}</div>` : ""}`
-          + `${cond.length ? `<div class="dim">Condenadas: ${cond.map((id) => DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].name).join(", ")}</div>` : ""}</div>`;
+          + `${cond.length ? `<div class="dim">Condenadas: ${cond.map((id) => DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].name).join(", ")}</div>` : ""}`
+          + markersLine(p) + `</div>`;
       };
       proj = `<div class="m-proj">${side(0)}${side(1)}<div class="dim">Primaria: hasta ${PRIMARY_CAP} PV, ${PRIMARY_ROUND_CAP} por ronda.</div></div>`;
     } else if (s.rulesMode && !s.gameOver && s.phase !== "despliegue") {

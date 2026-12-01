@@ -1,3 +1,4 @@
+import { performing } from "./operations";
 import { nearAura } from "./auras";
 import { conditionHitMod, reach } from "./conditions";
 import { pieceWeaponIds } from "./datasheets";
@@ -138,6 +139,7 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
   const models = unitModels(s, unitId);
   if (!models.length) return { blocked: "La unidad ha sido destruida.", weapons: [] };
   if (unit.faction !== PLAYERS[s.active]) return { blocked: "No es su turno.", weapons: [] };
+  if (performing(s, unitId)) return { blocked: "Está haciendo una acción: este turno no dispara.", weapons: [] };
   const ds = DATASHEETS[unit.datasheet];
   const move = s.turnLog.moves[unitId];
   const selfEngaged = engagedWithAny(s, unitId);
