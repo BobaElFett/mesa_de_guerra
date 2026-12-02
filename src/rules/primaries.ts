@@ -94,7 +94,8 @@ function gained(s: GameState, p: P): Objective[] {
   const start = s.turnStart?.ctrl ?? {};
   return nonHome(s, p).filter((o) => (start[o.id] ?? null) !== p);
 }
-const killsIn = (s: GameState, turn: number, during: P) => (s.kills ?? []).filter((k) => k.turn === turn && k.during === during);
+/** Unidades destruidas en ese turno (una unidad unida cuenta una vez). */
+const killsIn = (s: GameState, turn: number, during: P) => (s.kills ?? []).filter((k) => k.turn === turn && k.during === during && !k.part);
 const victimOf = (s: GameState, k: KillEntry) => s.units.find((u) => u.id === k.unit);
 /** Unidades enemigas de `p` destruidas en el turno en curso. */
 const enemyKillsNow = (s: GameState, p: P) => killsIn(s, s.turn, s.active).filter((k) => victimOf(s, k)?.faction !== PLAYERS[p]);
@@ -183,7 +184,7 @@ export const PRIMARIES: Record<PrimaryId, Primary> = {
     text: "Al empezar tu turno se condenan hasta 3 unidades enemigas que estén en objetivos o que destruyeran una tuya en el turno anterior (si no hay, una cualquiera). Al acabar cualquier turno: 5 PV si ha caído alguna condenada. Desde la ronda 2, al acabar tu mando: 4 PV si controlas algún objetivo que no sea el de casa y 5 PV si controlas más que el rival. Al acabar la batalla: 8 PV si controlas su objetivo de casa.",
     anyTurn: (s, p) => {
       const cond = s.primaryState?.condemned?.[p] ?? [];
-      return ifThen(killsIn(s, s.turn, s.active).some((k) => cond.includes(k.unit)), 5, "Cae una unidad condenada");
+      return ifThen((s.kills ?? []).some((k) => k.turn === s.turn && k.during === s.active && cond.includes(k.unit)), 5, "Cae una unidad condenada");
     },
     command: (s, p) => [...ifThen(nonHome(s, p).length > 0, 4, "Objetivo fuera de casa"), ...ifThen(moreThanThem(s, p), 5, "Más objetivos que el rival")],
     battle: (s, p) => ifThen(holdsTheirHome(s, p), 8, "Su objetivo de casa"),

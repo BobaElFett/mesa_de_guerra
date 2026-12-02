@@ -59,7 +59,11 @@ export function saveTarget(p: Profile, ap: number): number | null {
   return options.length ? Math.min(...options) : null;
 }
 
-export interface TargetModel { id: string; woundsLeft: number }
+/**
+ * Una miniatura del objetivo. En una unidad unida (11.ª, 19.02) cada miniatura lleva su perfil
+ * (salvación, invulnerable, heridas) y si es personaje: se reparte primero a las que no lo son.
+ */
+export interface TargetModel { id: string; woundsLeft: number; profile?: Profile; character?: boolean }
 
 export interface AttackInput {
   weapon: Weapon;
@@ -197,23 +201,29 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
   res.criticalWounds = critWounds;
 
   // --- Salvar y dañar, herida a herida -----------------------------------------------
-  const sv = input.mortal ? null : saveTarget(target.profile, effectiveAp(weapon, input.apMod));
+  const ap = effectiveAp(weapon, input.apMod);
+  const profileOf = new Map(target.models.map((m) => [m.id, m.profile ?? target.profile]));
+  const svOf = (id: string | undefined) => (input.mortal ? null : saveTarget(id ? profileOf.get(id)! : target.profile, ap));
+  const sv = svOf(undefined);
   res.saveTarget = sv;
   const devastating = hasAbility(weapon, "devastadora") ? critWounds : 0;
-  const order = allocationOrder(target.models, res.woundsLeft, target.profile.W);
+  const order = allocationOrder(target.models, res.woundsLeft, target.profile.W, hasAbility(weapon, "precision"));
   const dmgBy = new Map<string, number>();
   let cursor = 0;
   for (let i = 0; i < wounds; i++) {
+    // 11.ª: se asigna la herida a una miniatura y esa salva con su perfil
+    while (cursor < order.length && res.woundsLeft[order[cursor]] <= 0) cursor++;
+    const id0 = cursor < order.length ? order[cursor] : undefined;
+    const svHere = svOf(id0);
     // Primero se gastan las heridas devastadoras (sin salvación)
     let saved = false;
-    if (i >= devastating && sv !== null) {
+    if (i >= devastating && svHere !== null) {
       const r = dice.d6();
       res.saveRolls.push(r);
-      saved = r !== 1 && r >= sv;
+      saved = r !== 1 && r >= svHere;
     }
     if (saved) continue;
     res.failedSaves++;
-    while (cursor < order.length && res.woundsLeft[order[cursor]] <= 0) cursor++;
     if (cursor >= order.length) continue;     // ya no quedan miniaturas: el resto se pierde
     let dmg = rollDiceExpr(weapon.damage, dice) + (input.mortal ? 0 : (input.damageMod ?? 0))
       + (hasAbility(weapon, "fusion") && half && !input.mortal ? abilityX(weapon, "fusion") : 0);
@@ -229,8 +239,14 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
   return res;
 }
 
-/** Orden de reparto: primero las miniaturas ya heridas, luego el resto en su orden. */
-function allocationOrder(models: TargetModel[], left: Record<string, number>, full: number): string[] {
+/**
+ * Orden de reparto (11.ª): primero las que no son personaje (las heridas antes), luego los
+ * personajes (los heridos antes). Con Precisión el atacante elige: los personajes primero.
+ */
+function allocationOrder(models: TargetModel[], left: Record<string, number>, full: number, precision = false): string[] {
   const alive = models.filter((m) => left[m.id] > 0);
-  return [...alive.filter((m) => left[m.id] < full), ...alive.filter((m) => left[m.id] >= full)].map((m) => m.id);
+  const W = (m: TargetModel) => m.profile?.W ?? full;
+  const group = (xs: TargetModel[]) => [...xs.filter((m) => left[m.id] < W(m)), ...xs.filter((m) => left[m.id] >= W(m))];
+  const troops = group(alive.filter((m) => !m.character)), chars = group(alive.filter((m) => m.character));
+  return (precision ? [...chars, ...troops] : [...troops, ...chars]).map((m) => m.id);
 }

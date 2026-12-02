@@ -2,6 +2,22 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.55 · fase 36, unidades unidas como una sola (#155–#157)
+- **Un solo objetivo (#155):** una escuadra con su líder y su apoyo es una unidad a todos los efectos: se le dispara, se le carga y se combate contra ella entera, y en las listas sale como «Escuadra + Capitán». Hacer clic en el personaje apunta a la unidad entera.
+- **Ataques a una unidad unida (#156):**
+  - La Resistencia es la más alta de la escolta (sin escolta, la de los personajes).
+  - Las heridas van primero a las miniaturas que no son personaje (las ya heridas antes) y luego a los personajes; con **Precisión**, a los personajes primero. Desaparece el «protegido por su escuadra».
+  - Cada miniatura salva con su salvación y su invulnerable, y recibe el daño según sus heridas. Las heridas mortales siguen el mismo orden.
+- **Moral, fuerza y bajas (#157):**
+  - El chequeo de moral usa el mejor liderazgo de la unidad y, si falla, la desmoraliza entera.
+  - La fuerza inicial cuenta a todos los que empezaron juntos: un capitán que se queda sin su escuadra ya está bajo la mitad.
+  - La unidad cuenta como destruida (misiones primarias, órdenes secundarias, Castigo, Consagrar…) cuando cae su última miniatura, y una sola vez.
+  - En combate golpea entera (cada parte con sus armas) y quedan todas como ya combatidas.
+- Tutorial (lección 3) al día: la Mente forma una unidad con sus Garras y el Rifle de precisión hiere primero a la Mente.
+- Reglas leídas en Wahapedia, reglas básicas (sección 19 y 01.02.01). La sección 19.01.01 (qué pasa al caer la escolta) no se ha podido leer: el personaje sigue como unidad aparte, como antes.
+- Equilibrio con disposiciones (150 partidas IA contra IA): Legión 71 % – Enjambre 27 %, igual que en la 0.54.
+- Pruebas nuevas en `tests/attached36.test.ts`.
+
 ## 0.54 · fase 35, acciones y las 25 misiones primarias de la 11.ª (#152–#154)
 - **Acciones (#152):** como en la sección 16 de la 11.ª. Las empieza en la fase de disparo una unidad en la mesa, no desmoralizada, con CO, no trabada, que no haya avanzado ni se haya retirado y que no haya empezado otra acción este turno. Hasta acabar el turno no dispara ni carga (ni recibe Fuego sostenido, Avance táctico, Hambre voraz o Repetición de mando); si mueve o cae, no la completa. Cada misión dice si se completa al momento o al acabar tu turno (casi siempre, si la unidad controla el objetivo). Botones en la ficha de la unidad; la IA las usa cuando valen más que sus disparos.
 - **Marcadores de operación (#153):** fichas hexagonales del color de su bando con un símbolo (trampa, señuelo, triangulado, localizar, información, enlace). Solo se quitan como dice la carta (Barrido de sensores, Vigilar al enemigo). El panel de la misión los cuenta.

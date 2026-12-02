@@ -1,4 +1,5 @@
 import { rollDice } from "../core/rng";
+import { attachedGroup } from "./leaders";
 import { onUnitDestroyed } from "./primaries";
 import { ledBy } from "./leaders";
 import { unitCost } from "./datasheets";
@@ -60,6 +61,8 @@ export interface KillEntry {
   /** Unidad que la destruyó (si fue una unidad) y si estaba a alcance de un objetivo. */
   killer?: string;
   killerOnObjective?: boolean;
+  /** Parte de una unidad unida destruida (la entrada principal es la de su escolta): no cuenta aparte. */
+  part?: boolean;
 }
 
 export interface Mission {
@@ -299,11 +302,19 @@ export function recordCasualties(s: GameState, by: 0 | 1, unitId: string, slain:
   const u = s.units.find((x) => x.id === unitId);
   if (!u || slain <= 0) return;
   const ds = DATASHEETS[u.datasheet];
-  if (!s.pieces.some((p) => p.unit === unitId) && !(s.kills ?? []).some((k) => k.unit === unitId)) {
-    const k: KillEntry = { turn: s.turn, by, unit: unitId, during: s.active };
-    if (killer && s.units.find((x) => x.id === killer)?.faction !== u.faction) { k.killer = killer; k.killerOnObjective = objectiveInRange(s, killer); }
-    s.kills = [...(s.kills ?? []), k];
-    onUnitDestroyed(s, k);
+  // 11.ª (19.02): una unidad unida cuenta como destruida cuando cae su última miniatura
+  const group = attachedGroup(s, unitId);
+  const standing = (id: string) => s.pieces.some((p) => p.unit === id) || (s.reserves ?? []).some((p) => p.unit === id);
+  if (!group.some(standing) && !(s.kills ?? []).some((k) => k.unit === unitId)) {
+    const onObj = killer ? objectiveInRange(s, killer) : false;
+    for (const id of group) {
+      if ((s.kills ?? []).some((k) => k.unit === id)) continue;
+      const k: KillEntry = { turn: s.turn, by, unit: id, during: s.active };
+      if (id !== group[0]) k.part = true;
+      if (killer && s.units.find((x) => x.id === killer)?.faction !== u.faction) { k.killer = killer; k.killerOnObjective = onObj; }
+      s.kills = [...(s.kills ?? []), k];
+      if (!k.part) onUnitDestroyed(s, k);
+    }
   }
   const m = s.mission ? MISSIONS[s.mission] : null;
   // Cabeza de la serpiente (#106): PV por cada personaje destruido

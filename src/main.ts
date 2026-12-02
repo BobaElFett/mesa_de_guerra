@@ -1,4 +1,5 @@
 import { StatusIcons } from "./view/statusIcons";
+import { attackTarget } from "./rules/shooting";
 import type { ForceDisposition } from "./rules/primaries";
 import { WoundBars } from "./view/woundBars";
 import { createRoom } from "./app/room";
@@ -456,7 +457,8 @@ function aim(target: string, actor = actor0()) {
   const s = bus.state;
   if (!actor || !["disparo", "carga", "combate"].includes(s.phase)) return;
   actionMenu.hideTip();
-  attackPanel.open(s.phase as "disparo" | "carga" | "combate", actor, target);
+  // 11.ª: apuntar a un personaje con escolta es apuntar a la unidad unida entera
+  attackPanel.open(s.phase as "disparo" | "carga" | "combate", actor, attackTarget(s, target));
 }
 function actor0() { return actor(); }
 let canTargetIds = new Set<string>();
@@ -558,10 +560,10 @@ function buildTargetLabels(s: GameState, a: string[] | null, targets: string[]) 
       const pv = previewAttacks(s, steps, 100);
       text = expectText(pv.kills, pv.damage, W(t));
     } else if (s.phase === "carga") {
-      const o = chargeOptions(s, a[0]).targets.find((x) => x.unit === t);
+      const o = chargeOptions(s, a[0]).targets.find((x) => x.unit === attackTarget(s, t) || x.unit === t);
       if (o) text = `${o.need}+ · ${Math.round(chance2d6(o.need - (hasStrat(s, "hambre", a[0]) ? 2 : 0), hasStrat(s, "repeticion", a[0])) * 100)} %`;
     } else if (s.phase === "combate") {
-      const u = a.find((x) => fightOptions(s, x).targets.some((y) => y.unit === t));
+      const u = a.find((x) => fightOptions(s, x).targets.some((y) => y.unit === attackTarget(s, t)));
       if (u) { const { state, steps } = fightSteps(s, u, t); const pv = previewAttacks(state, steps, 100); text = expectText(pv.kills, pv.damage, W(t)); }
     }
     if (!text) continue;
@@ -601,7 +603,7 @@ function updateGuide() {
   pendingIds = new Set();
   if (!settings.guideRings) return;
   const targets = a ? [...validTargets(s, a)] : [];
-  for (const u of targets) for (const p of s.pieces) if (p.unit === u) canTargetIds.add(p.id);
+  for (const u of targets) for (const p of formationModels(s, u)) canTargetIds.add(p.id);   // con sus personajes
   buildTargetLabels(s, a, targets);
   pendingIds = new Set();
   for (const f of ["legion", "swarm"] as const) if (controllable(f)) for (const u of pendingUnits(s, f)) for (const p of s.pieces) if (p.unit === u) pendingIds.add(p.id);

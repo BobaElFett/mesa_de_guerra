@@ -5,7 +5,8 @@ import { rollDiceExpr, SeededDice } from "./attack";
 import { note, unitName } from "./history";
 import { recordCasualties } from "./missions";
 import { inSynapse } from "./morale";
-import { formation } from "./leaders";
+import { formation, formationModels } from "./leaders";
+import { attackTarget } from "./shooting";
 import { unitModels } from "./movement";
 import { recordDamage } from "./stats";
 
@@ -27,15 +28,17 @@ function roll(s: GameState, d: Dice): number {
  * sobra pasa a la siguiente. Devuelve las bajas. `depth` evita cadenas infinitas de explosiones.
  */
 export function mortalWounds(s: GameState, unitId: string, n: number, why: string, depth = 0, by: string | null = null): Piece[] {
+  if (unitModels(s, unitId).length || formationModels(s, unitId).length) unitId = attackTarget(s, unitId);
   const u = s.units.find((x) => x.id === unitId);
   if (!u || n <= 0) return [];
-  const W = DATASHEETS[u.datasheet].profile.W;
+  // 11.ª: en una unidad unida, primero las que no son personaje (las heridas antes), luego los personajes
+  const dsOf = (p: Piece) => DATASHEETS[s.units.find((x) => x.id === p.unit)!.datasheet];
   const slain: Piece[] = [];
   let left = n;
   while (left > 0) {
-    const ms = unitModels(s, unitId).sort((a, b) => (b.damage ?? 0) - (a.damage ?? 0));
+    const ms = formationModels(s, unitId).sort((a, b) => (dsOf(a).character ? 1 : 0) - (dsOf(b).character ? 1 : 0) || (b.damage ?? 0) - (a.damage ?? 0));
     if (!ms.length) break;
-    const p = ms[0];
+    const p = ms[0], W = dsOf(p).profile.W;
     const take = Math.min(left, W - (p.damage ?? 0));
     p.damage = (p.damage ?? 0) + take;
     left -= take;
@@ -43,8 +46,8 @@ export function mortalWounds(s: GameState, unitId: string, n: number, why: strin
   }
   recordDamage(s, by && s.units.find((x) => x.id === by)?.faction !== u.faction ? by : null, unitId, n - left, slain.length);
   note(s, "baja", `${unitName(s, unitId)} sufre ${n} herida${n === 1 ? "" : "s"} mortal${n === 1 ? "" : "es"} (${why})${slain.length ? `: ${slain.length} baja${slain.length === 1 ? "" : "s"}` : ""}`);
-  if (slain.length) recordCasualties(s, (1 - PLAYERS.indexOf(u.faction)) as 0 | 1, unitId, slain.length, by);
-  for (const p of slain) deadlyDemise(s, unitId, p, depth + 1);
+  for (const id of [...new Set(slain.map((p) => p.unit!))]) recordCasualties(s, (1 - PLAYERS.indexOf(u.faction)) as 0 | 1, id, slain.filter((p) => p.unit === id).length, by);
+  for (const p of slain) deadlyDemise(s, p.unit ?? unitId, p, depth + 1);
   return slain;
 }
 
@@ -85,9 +88,12 @@ export function battleShockTest(s: GameState, unitId: string, mod: number, why: 
   const [dice, rng] = rollDice(s.rng, n, 6);
   s.rng = rng;
   const total = dice.reduce((a, b) => a + b, 0) + mod;
-  const need = DATASHEETS[u.datasheet].profile.Ld;
+  // 11.ª: basta con igualar o superar el liderazgo de alguna miniatura de la unidad unida; si
+  // falla, queda desmoralizada toda la unidad
+  const group = formation(s, unitId);
+  const need = Math.min(...group.map((id) => DATASHEETS[s.units.find((x) => x.id === id)!.datasheet].profile.Ld));
   const ok = total >= need;
-  if (!ok) u.shocked = true;
+  if (!ok) for (const id of group) s.units.find((x) => x.id === id)!.shocked = true;
   note(s, "moral", `${unitName(s, unitId)} chequea moral (${why}): ${n}D6${mod ? ` ${mod > 0 ? "+" : "−"}${Math.abs(mod)}` : ""} = ${total} (necesita ${need}) — ${ok ? "aguanta" : "desmoralizada"}`);
   return ok;
 }

@@ -1,4 +1,4 @@
-import { formation, ledBy } from "./leaders";
+import { attachedGroup, formation, ledBy } from "./leaders";
 import { note, unitName } from "./history";
 import { GameState, PLAYERS } from "../core/state";
 import { rollDice } from "../core/rng";
@@ -31,7 +31,9 @@ export interface MoraleEntry {
  * Una escuadra con personajes unidos cuenta todas sus miniaturas juntas.
  */
 export function belowHalf(s: GameState, unitId: string): boolean {
-  const ids = formation(s, unitId);
+  // 11.ª (01.02.01): la fuerza inicial de una unidad unida cuenta a todos los que empezaron en
+  // ella, aunque la escolta ya haya caído (un capitán solo, sin su escuadra, está bajo la mitad)
+  const ids = [...new Set([...formation(s, unitId), ...attachedGroup(s, unitId)])];
   const units = ids.map((id) => s.units.find((x) => x.id === id)!).filter(Boolean);
   const models = ids.flatMap((id) => unitModels(s, id));
   if (!models.length) return false;

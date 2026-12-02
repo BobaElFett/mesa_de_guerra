@@ -3,7 +3,8 @@ import { meleeWeaponIds, pieceWeaponIds } from "./datasheets";
 import { note, unitName } from "./history";
 import { onForbiddenTerrain } from "./geometry";
 import { hasStrat } from "./stratagems";
-import { formation, formationModels } from "./leaders";
+import { attachedName, formation, formationModels, isGuarded } from "./leaders";
+import { attackTarget, targetModelsLeft } from "./shooting";
 import { BASE_RADIUS, cloneState, GameState, Piece, PLAYERS } from "../core/state";
 import { rollDice } from "../core/rng";
 import { resolveOverlaps } from "../core/placement";
@@ -54,10 +55,10 @@ export function chargeOptions(s: GameState, unitId: string): ChargeOptions {
     && !(move?.kind === "retirarse" && (ds.abilities.includes("depredadores") || doctrine(s, unitId, "tactica"))))
     blocked = move?.kind === "retirarse" ? "Se ha retirado este turno." : "Ha avanzado: no puede cargar.";
   const targets: ChargeTarget[] = s.units
-    .filter((u) => u.faction !== unit.faction && unitModels(s, u.id).length)
+    .filter((u) => u.faction !== unit.faction && unitModels(s, u.id).length && !isGuarded(s, u.id))   // 11.ª: la unidad unida, entera
     .map((u) => {
-      const d = nearestGap(models, unitModels(s, u.id));
-      const t: ChargeTarget = { unit: u.id, name: DATASHEETS[u.datasheet].name, distance: d, need: Math.max(2, Math.ceil(d - ENGAGEMENT - 1e-6)) };
+      const d = nearestGap(models, formationModels(s, u.id));
+      const t: ChargeTarget = { unit: u.id, name: attachedName(s, u.id), distance: d, need: Math.max(2, Math.ceil(d - ENGAGEMENT - 1e-6)) };
       if (d > CHARGE_RANGE + 1e-6) t.blocked = `A más de ${CHARGE_RANGE}"`;
       return t;
     })
@@ -68,8 +69,9 @@ export function chargeOptions(s: GameState, unitId: string): ChargeOptions {
 /** Declara y resuelve una carga (muta `s`). Devuelve el registro, o null si no es válida. */
 export function applyCharge(s: GameState, unitId: string, targetId: string): ChargeRecord | null {
   const o = chargeOptions(s, unitId);
-  const t = o.targets.find((x) => x.unit === targetId);
+  const t = o.targets.find((x) => x.unit === attackTarget(s, targetId));
   if (o.blocked || o.done || !t || t.blocked) return null;
+  targetId = t.unit;
   let [dice, rng] = rollDice(s.rng, 2, 6);
   s.rng = rng;
   const bonus = hasStrat(s, "hambre", unitId) ? 2 : 0;                 // Hambre voraz (#123)
@@ -102,7 +104,7 @@ export function chargeInto(s: GameState, unitId: string, targetId: string, roll:
  * como mucho `max` pulgadas, parando en contacto de peana. Sin solapes.
  */
 function advanceInto(s: GameState, unitId: string, targetId: string, max: number, onlyFree = false, whole = false) {
-  const targets = unitModels(s, targetId);
+  const targets = targetModelsLeft(s, targetId);
   if (!targets.length) return;
   const models = (whole ? formationModels(s, unitId) : unitModels(s, unitId))
     .map((p) => ({ p, d: Math.min(...targets.map((q) => gap(disc(p), disc(q)))) }))
@@ -174,9 +176,10 @@ export function fightOptions(s: GameState, unitId: string): FightOptions {
   const models = unitModels(s, unitId);
   const fought = (s.turnLog.fought ?? []).includes(unitId);
   if (!models.length) return { blocked: "La unidad ha sido destruida.", targets: [], fought };
+  // 11.ª: una unidad unida es un solo objetivo (la escolta con sus personajes)
   const targets = s.units
-    .filter((u) => u.faction !== unit.faction && unitModels(s, u.id).length && withinReach(models, unitModels(s, u.id)))
-    .map((u) => ({ unit: u.id, name: DATASHEETS[u.datasheet].name }));
+    .filter((u) => u.faction !== unit.faction && unitModels(s, u.id).length && !isGuarded(s, u.id) && withinReach(models, formationModels(s, u.id)))
+    .map((u) => ({ unit: u.id, name: attachedName(s, u.id) }));
   let blocked: string | undefined;
   if (fought) blocked = "Ya ha combatido esta fase.";
   else if (!targets.length) blocked = "No está trabada.";
@@ -236,14 +239,14 @@ export function fightSteps(s0: GameState, unitId: string, targetId: string) {
   const o = fightOptions(s, unitId);
   if (o.blocked || !o.targets.some((t) => t.unit === targetId)) return { state: s, steps: [] };
   advanceInto(s, unitId, targetId, PILE_IN, true);
-  const groups = fightGroups(s, unitId, targetId);
-  return { state: s, steps: [...groups].map(([wid, attackers]) => ({ kind: "combate" as const, unit: unitId, attackers, weapon: WEAPONS[wid], target: targetId })) };
+  const members = formation(s, unitId).filter((id) => !(s.turnLog.fought ?? []).includes(id));
+  return { state: s, steps: members.flatMap((m) => [...fightGroups(s, m, targetId)].map(([wid, attackers]) => ({ kind: "combate" as const, unit: m, attackers, weapon: WEAPONS[wid], target: targetId }))) };
 }
 
 /** Miniaturas que golpean (las trabadas con el objetivo), agrupadas por su arma de combate. */
 function fightGroups(s: GameState, unitId: string, targetId: string): Map<string, Piece[]> {
   const ds = DATASHEETS[s.units.find((u) => u.id === unitId)!.datasheet];
-  const foes = unitModels(s, targetId);
+  const foes = targetModelsLeft(s, targetId);
   const mine = unitModels(s, unitId);
   // 11.ª: golpea cada miniatura trabada (a 2") con el objetivo
   const front = mine.filter((p) => foes.some((q) => gap(disc(p), disc(q)) <= ENGAGEMENT + 1e-6));
@@ -264,32 +267,35 @@ export function applyFight(s: GameState, unitId: string, targetId: string): Atta
   if (o.blocked || !o.targets.some((t) => t.unit === targetId)) return null;
   advanceInto(s, unitId, targetId, PILE_IN, true);                       // agruparse
 
-  // Golpean las trabadas con el objetivo, agrupadas por arma de combate
-  const groups = fightGroups(s, unitId, targetId);
+  // 11.ª: la unidad unida combate entera. Golpean las miniaturas trabadas con el objetivo, cada
+  // unidad de la formación con sus armas de combate
+  const members = formation(s, unitId).filter((id) => !(s.turnLog.fought ?? []).includes(id));
   const entries: AttackLogEntry[] = [];
-  for (const [wid, group] of groups) {
-    if (!unitModels(s, targetId).length) break;                         // el objetivo ya cayó
-    const alive = group.filter((p) => s.pieces.includes(p));
-    if (!alive.length) continue;
-    const hit = performAttack(s, "combate", unitId, alive, WEAPONS[wid], targetId);
-    entries.push(hit);
-    if (!unitModels(s, unitId).length) break;                           // una explosión acabó con ella
+  for (const m of members) {
+    for (const [wid, group] of fightGroups(s, m, targetId)) {
+      if (!targetModelsLeft(s, targetId).length) break;                 // el objetivo ya cayó
+      const alive = group.filter((p) => s.pieces.includes(p));
+      if (!alive.length) continue;
+      entries.push(performAttack(s, "combate", m, alive, WEAPONS[wid], targetId));
+      if (!unitModels(s, m).length) break;                              // una explosión acabó con ella
+    }
+    // Hora gloriosa: una vez por partida, se gasta la primera vez que combate
+    const mu = s.units.find((u) => u.id === m)!;
+    if (DATASHEETS[mu.datasheet].abilities.includes("horaGloriosa") && !(mu.spent ?? []).includes("horaGloriosa")) {
+      mu.spent = [...(mu.spent ?? []), "horaGloriosa"];
+      note(s, "combate", `${unitName(s, m)} vive su hora gloriosa`);
+    }
   }
-  // Hora gloriosa: una vez por partida, se gasta la primera vez que combate
   const me = s.units.find((u) => u.id === unitId)!;
-  if (DATASHEETS[me.datasheet].abilities.includes("horaGloriosa") && !(me.spent ?? []).includes("horaGloriosa")) {
-    me.spent = [...(me.spent ?? []), "horaGloriosa"];
-    note(s, "combate", `${unitName(s, unitId)} vive su hora gloriosa`);
-  }
   // Espectáculo horrendo: si destruye la unidad, los enemigos a 6" chequean moral
-  if (!unitModels(s, targetId).length && DATASHEETS[me.datasheet].abilities.includes("espectaculo")) {
+  if (!targetModelsLeft(s, targetId).length && members.some((m) => DATASHEETS[s.units.find((u) => u.id === m)!.datasheet].abilities.includes("espectaculo"))) {
     const mine = unitModels(s, unitId);
     for (const e of s.units.filter((u) => u.faction !== me.faction && unitModels(s, u.id).some((p) => mine.some((q) => gap(disc(p), disc(q)) <= 6 + 1e-6))))
       battleShockTest(s, e.id, 0, "Espectáculo horrendo");
   }
 
   consolidate(s, unitId);
-  s.turnLog.fought = [...(s.turnLog.fought ?? []), unitId];
+  s.turnLog.fought = [...(s.turnLog.fought ?? []), ...members.filter((m) => !(s.turnLog.fought ?? []).includes(m)), ...((s.turnLog.fought ?? []).includes(unitId) || members.includes(unitId) ? [] : [unitId])];
   s.turnLog.fightPick = (1 - PLAYERS.indexOf(me.faction)) as 0 | 1;   // ahora elige el otro
   if (s.turnLog.counter === unitId) delete s.turnLog.counter;
   return entries;

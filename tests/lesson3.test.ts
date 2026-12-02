@@ -23,7 +23,7 @@ test("lección 3: listas válidas y los francotiradores infiltrados pueden apunt
   bus.dispatch({ type: "moveMany", moves: r.moves });
   while (bus.state.phase !== "disparo") bus.dispatch({ type: "nextPhase" });
   const rifle = shootingOptions(bus.state, sn.id).weapons.find((w) => w.weapon.id === "rifleFrancotirador")!;
-  const t = rifle.targets.find((x) => x.unit === mind.id);
-  assert.ok(t, "la Mente es un objetivo posible");
+  const t = rifle.targets.find((x) => x.unit === mind.attachedTo);   // 11.ª: la Mente va con sus Garras
+  assert.ok(t, "la Mente (con sus Garras) es un objetivo posible");
   assert.equal(t!.blocked, undefined, `bloqueado: ${t!.blocked}`);
 });

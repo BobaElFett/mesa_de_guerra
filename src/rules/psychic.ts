@@ -1,3 +1,4 @@
+import { formationModels, isGuarded } from "./leaders";
 import { GameState, PLAYERS } from "../core/state";
 import { rollDice } from "../core/rng";
 import { DATASHEETS, WEAPONS } from "./datasheets";
@@ -29,8 +30,8 @@ export function powerOf(s: GameState, unitId: string) {
 export function psychicTargets(s: GameState, unitId: string): string[] {
   const mine = unitModels(s, unitId), u = s.units.find((x) => x.id === unitId);
   if (!u || !mine.length) return [];
-  return s.units.filter((e) => e.faction !== u.faction && s.pieces.some((p) => p.unit === e.id)).filter((e) => {
-    const theirs = unitModels(s, e.id);
+  return s.units.filter((e) => e.faction !== u.faction && s.pieces.some((p) => p.unit === e.id) && !isGuarded(s, e.id)).filter((e) => {
+    const theirs = formationModels(s, e.id);
     return mine.some((a) => theirs.some((b) => gap(disc(a), disc(b)) <= PSYCHIC_RANGE + 1e-6 && sight(disc(a), disc(b), s.terrain) !== "oculta"));
   }).map((e) => e.id);
 }

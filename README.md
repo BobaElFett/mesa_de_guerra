@@ -5,7 +5,7 @@ la **Legión Astral** (super soldados con servoarmadura) contra **El Enjambre** 
 Se juega como en una mesa de verdad (mover, medir y tirar dados) o con el **modo reglas**, que guía las fases y resuelve las tiradas.
 Three.js + TypeScript, compilado con esbuild a un único `dist/index.html`.
 
-Versión **0.54**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
+Versión **0.55**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
 
 ## Jugar
 Abre `dist/index.html` con doble clic (Chrome, Edge o Firefox). No hace falta servidor ni conexión.
@@ -37,7 +37,7 @@ Cada bando tiene un ejército de **1.000 puntos** (*Incursión*, como en la 11.�
 ## Ejércitos
 Desde la versión 0.49 los perfiles, las armas y los puntos de cada unidad son los de su hoja **equivalente de la 11.ª edición de Warhammer 40.000** (sacados de la exportación de datos de Wahapedia del 23-11-2026). Los nombres y los textos de las habilidades son de *Mesa de Guerra*: cada habilidad está redactada con sus propias palabras, con el mismo efecto.
 
-Listas de **1.000 puntos** (*Incursión*, por defecto) o **500** (*Escaramuza*): como mucho **2 unidades con el mismo nombre** (4 de **línea de batalla**); algunas cuestan más a partir de la 3.ª igual. Al menos un personaje. Cada escuadra puede llevar **un líder y un personaje de apoyo** (Médico o Portaestandarte). El **equipo opcional** se elige con casillas en Ejércitos (casi todo es gratis, como en la 11.ª) y cualquier unidad puede empezar **en reserva** (hasta la mitad de los puntos; los personajes, con su escuadra).
+Listas de **1.000 puntos** (*Incursión*, por defecto) o **500** (*Escaramuza*): como mucho **2 unidades con el mismo nombre** (4 de **línea de batalla**); algunas cuestan más a partir de la 3.ª igual. Al menos un personaje. Cada escuadra puede llevar **un líder y un personaje de apoyo** (Médico o Portaestandarte); juntos forman **una sola unidad**, como en la 11.ª: las heridas van primero a la escolta (con Precisión, a los personajes), la Resistencia es la de la escolta y cuenta como destruida al caer su última miniatura. El **equipo opcional** se elige con casillas en Ejércitos (casi todo es gratis, como en la 11.ª) y cualquier unidad puede empezar **en reserva** (hasta la mitad de los puntos; los personajes, con su escuadra).
 
 **Reglas de ejército:** la Legión activa una **doctrina de combate** en cada mando (devastadora, de asalto, táctica y otra vez devastadora: Fuerza de tarea Gladius). El Enjambre tiene **sinapsis** (a 6" de una miniatura sináptica: moral con 3D6 y +1 F en combate), los **instintos de enjambre** (Sostenida 1 contra infantería, Flota de invasión) y, una vez por partida en la ronda 2, la **Sombra en la disformidad** (toda la Legión chequea moral).
 

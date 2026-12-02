@@ -51,3 +51,16 @@ export function underCommand(s: GameState, unitId: string): boolean {
   const u = s.units.find((x) => x.id === unitId);
   return !!u && DATASHEETS[u.datasheet].type === "infanteria" && nearAura(s, unitId, "sabiduria");
 }
+
+/** Nombre de una unidad unida: «Escuadra de asalto + Capitán». */
+export function attachedName(s: GameState, unitId: string): string {
+  return formation(s, unitId).map((id) => DATASHEETS[s.units.find((x) => x.id === id)!.datasheet].name).join(" + ");
+}
+
+/** La unidad unida de origen (la escolta y quien se unió a ella), aunque ya no quede nadie. */
+export function attachedGroup(s: GameState, unitId: string): string[] {
+  const u = s.units.find((x) => x.id === unitId);
+  if (!u) return [unitId];
+  const root = u.attachedTo ?? unitId;
+  return [root, ...s.units.filter((x) => x.attachedTo === root && x.id !== root).map((x) => x.id)];
+}

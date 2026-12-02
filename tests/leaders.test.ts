@@ -61,20 +61,20 @@ test("11.ª: una escuadra lleva un líder y un personaje de apoyo a la vez", () 
   assert.deepEqual(outOfCoherency(formationModels(s, squad)), []);
 });
 
-test("no se puede disparar al líder mientras quede alguien de su escuadra", () => {
+test("11.ª: la unidad unida es un solo objetivo; el líder sale aparte cuando cae su escuadra", () => {
   const bus = game();
   const { cap, squad } = ids(bus);
   for (let i = 0; i < 7; i++) bus.dispatch({ type: "nextPhase" });   // turno del Enjambre, disparo
   assert.equal(bus.state.phase, "disparo");
   const spitters = bus.state.units.find((u) => u.datasheet === "escupidores")!.id;
-  const t = shootingOptions(bus.state, spitters).weapons[0].targets.find((x) => x.unit === cap)!;
-  assert.match(t.blocked!, /Protegido/);
+  const targets = shootingOptions(bus.state, spitters).weapons[0].targets;
+  assert.equal(targets.find((x) => x.unit === cap), undefined);     // el capitán no se apunta aparte
+  assert.match(targets.find((x) => x.unit === squad)!.name, /\+/);   // «Escuadra… + Capitán»
   assert.equal(isGuarded(bus.state, cap), true);
   bus.dispatch({ type: "removePieces", ids: bus.state.pieces.filter((p) => p.unit === squad).map((p) => p.id) });
   assert.equal(isGuarded(bus.state, cap), false);
   assert.deepEqual(formation(bus.state, cap), [cap]);
-  const t2 = shootingOptions(bus.state, spitters).weapons[0].targets.find((x) => x.unit === cap)!;
-  assert.doesNotMatch(t2.blocked ?? "", /Protegido/);
+  assert.ok(shootingOptions(bus.state, spitters).weapons[0].targets.some((x) => x.unit === cap));
 });
 
 test("Sabiduría de los antiguos: la infantería a 6\" del Andador repite los 1 al impactar", () => {

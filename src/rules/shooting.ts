@@ -6,7 +6,7 @@ import { recordDamage } from "./stats";
 import { note } from "./history";
 import { hasStrat } from "./stratagems";
 import { recordCasualties } from "./missions";
-import { formation, isGuarded, ledBy, underCommand } from "./leaders";
+import { attachedGroup, attachedName, formation, formationModels, isGuarded, ledBy, underCommand } from "./leaders";
 import { inSynapse } from "./morale";
 import { battleShockTest, deadlyDemise, doctrine, hazardRolls, swarmingInstincts, turnIndex } from "./eleventh";
 import { objectiveInRange } from "./missions";
@@ -169,9 +169,10 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
 
     const blast = hasAbility(weapon, "explosiva");
     for (const e of enemies) {
-      const targetModels = unitModels(s, e.id);
+      if (isGuarded(s, e.id)) continue;                 // 11.ª: el personaje va con su escolta
+      const targetModels = formationModels(s, e.id);
       const eds = DATASHEETS[e.datasheet];
-      const t: TargetOption = { unit: e.id, name: eds.name, distance: Infinity, attackers: [], cover: false };
+      const t: TargetOption = { unit: e.id, name: attachedName(s, e.id), distance: Infinity, attackers: [], cover: false };
       const engagedWithMe = engaged(models, targetModels);
       const targetBig = eds.type === "vehiculo" || eds.type === "monstruo";
       let anyClear = false, anySeen = false;
@@ -206,8 +207,7 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
       const targetEngaged = engagedWithAny(s, e.id);
       if (selfEngaged ? !(pistol && engagedWithMe) : targetEngaged && targetBig) t.penalty = true;
       if (opt.blocked) t.blocked = opt.blocked;
-      else if (isGuarded(s, e.id) && !hasAbility(weapon, "precision")) t.blocked = "Protegido por su escuadra: primero hay que acabar con ella.";
-      else if (eds.abilities.includes("solitario") && !isGuarded(s, e.id) && t.distance > LONE_RANGE + 1e-6)
+      else if (eds.abilities.includes("solitario") && formation(s, e.id).length === 1 && t.distance > LONE_RANGE + 1e-6)
         t.blocked = `Operativo solitario: solo se le puede disparar a ${LONE_RANGE}" o menos.`;
       else if (selfEngaged && !bigUnit && !engagedWithMe) t.blocked = "Trabada: solo puede disparar a quien la traba.";
       else if (selfEngaged && bigUnit && !engagedWithMe && targetEngaged && !targetBig) t.blocked = "Está trabada con tus tropas.";
@@ -279,7 +279,7 @@ export function applyShootAll(s: GameState, unitId: string, targetId: string, we
   const out: AttackLogEntry[] = [];
   const allowed = new Set(shootSteps(s, unitId, targetId, weaponIds).map((st) => st.weapon.id));   // Corto alcance
   for (const id of weaponIds.filter((x) => allowed.has(x))) {
-    if (!unitModels(s, targetId).length) break;
+    if (!targetModelsLeft(s, targetId).length) break;
     const e = applyShoot(s, unitId, id, targetId);
     if (e) out.push(e);
   }
@@ -290,20 +290,26 @@ export function applyShootAll(s: GameState, unitId: string, targetId: string, we
 export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: string, attackers: Piece[],
   weapon: Weapon, targetId: string, extra: AttackExtra = {}): AttackInput & { notes: string[] } {
   const attacker = s.units.find((u) => u.id === unitId)!;
+  targetId = attackTarget(s, targetId);
   const target = s.units.find((u) => u.id === targetId)!;
   const tds = DATASHEETS[target.datasheet];
 
-  // Reparto: primero las heridas y luego las más cercanas a los atacantes
+  // Reparto: primero las heridas y luego las más cercanas a los atacantes. En una unidad unida
+  // (11.ª, 19.02) entran todas sus miniaturas, cada una con su perfil, y los personajes al final.
   const near = (p: Piece) => Math.min(...attackers.map((a) => gap(disc(a), disc(p))));
-  const targetModels = unitModels(s, targetId)
-    .map((p) => ({ p, d: near(p), left: tds.profile.W - (p.damage ?? 0) }))
+  const group = formation(s, targetId);
+  const attached = group.length > 1;
+  const dsOf = (p: Piece) => DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet];
+  const targetModels = group.flatMap((id) => unitModels(s, id))
+    .map((p) => ({ p, d: near(p), ds: dsOf(p) }))
     .sort((a, b) => a.d - b.d)
-    .map((x) => ({ id: x.p.id, woundsLeft: x.left }));
+    .map((x) => ({ id: x.p.id, woundsLeft: x.ds.profile.W - (x.p.damage ?? 0),
+      ...(attached ? { profile: x.ds.profile, character: !!x.ds.character } : {}) }));
 
   const ads = DATASHEETS[attacker.datasheet];
   const ranged = kind === "disparo" && !extra.mortal;
   const melee = kind === "combate" && !extra.mortal;
-  const dist = attackers.length ? Math.min(...attackers.flatMap((a) => unitModels(s, targetId).map((p) => gap(disc(a), disc(p))))) : Infinity;
+  const dist = attackers.length ? Math.min(...attackers.flatMap((a) => formationModels(s, targetId).map((p) => gap(disc(a), disc(p))))) : Infinity;
   const charged = !!s.turnLog.charges?.[unitId]?.success;
   // Modificadores con su motivo (#127: el panel de ataque los enseña)
   const notes: string[] = [];
@@ -357,11 +363,14 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
   if (dome) notes.push("invulnerable 4+ (Cúpula de fuerza)");
   if (underCommand(s, unitId) && !extra.overwatch) notes.push("repite los 1 al impactar (Sabiduría de los antiguos)");
   if (attacker.veteran && !extra.mortal) notes.push("repite los 1 al herir (veterana)");
+  // Resistencia de la unidad unida: la más alta de la escolta (o de los personajes si ya no queda)
+  const T = attached ? attachedToughness(s, targetId) : tds.profile.T;
+  const domed = (m: (typeof targetModels)[number]) => (dome && m.profile ? { ...m, profile: { ...m.profile, Inv: Math.min(m.profile.Inv ?? 7, 4) } } : m);
   return {
     weapon: w, attackers: attackers.length,
     target: {
-      profile: dome ? { ...tds.profile, Inv: 4 } : tds.profile,
-      models: targetModels, type: tds.type,
+      profile: { ...(dome ? { ...tds.profile, Inv: 4 } : tds.profile), T },
+      models: targetModels.map(domed), type: tds.type,
     },
     distance: extra.distance, stationary: extra.stationary, cover: extra.cover,
     rerollHitOnes: underCommand(s, unitId) && !extra.overwatch && !extra.indirect,
@@ -372,6 +381,29 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
     woundMod, extraAttacks, hitMod, apMod, damageMod,
     notes,
   };
+}
+
+/**
+ * 11.ª (19.02): un ataque a una unidad unida va a la unidad entera. Si se apunta a un personaje que
+ * aún tiene escolta, el objetivo es la escolta (con sus personajes).
+ */
+export function attackTarget(s: GameState, targetId: string): string {
+  const root = formation(s, targetId)[0];
+  if (unitModels(s, root).length) return root;
+  // La escolta ya cayó: el ataque sigue contra lo que quede de la unidad unida
+  return unitModels(s, targetId).length ? targetId : attachedGroup(s, targetId).find((id) => unitModels(s, id).length) ?? targetId;
+}
+
+/** Miniaturas que quedan del objetivo (toda la unidad unida). */
+export const targetModelsLeft = (s: GameState, targetId: string) => formationModels(s, attackTarget(s, targetId));
+
+/** Resistencia de una unidad unida: la más alta de la escolta viva; si no queda, la de los personajes. */
+export function attachedToughness(s: GameState, unitId: string): number {
+  const group = formation(s, unitId);
+  const ds = (id: string) => DATASHEETS[s.units.find((u) => u.id === id)!.datasheet];
+  const guards = group.filter((id) => !ds(id).character && unitModels(s, id).length);
+  const pool = guards.length ? guards : group;
+  return Math.max(...pool.map((id) => ds(id).profile.T));
 }
 
 /** Furia de la Primera (11.ª): alcance en el que mejora la penetración. */
@@ -392,6 +424,7 @@ export interface AttackExtra {
 export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId: string, attackers: Piece[],
   weapon: Weapon, targetId: string, extra: AttackExtra = {}): AttackLogEntry {
   const attacker = s.units.find((u) => u.id === unitId)!;
+  targetId = attackTarget(s, targetId);
   const target = s.units.find((u) => u.id === targetId)!;
   const tds = DATASHEETS[target.datasheet];
   const input = attackInput(s, kind, unitId, attackers, weapon, targetId, extra);
@@ -401,13 +434,19 @@ export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId
   s.rng = dice.state;
 
   const before = targetModels.reduce((a, m) => a + m.woundsLeft, 0);
-  for (const p of s.pieces) if (p.unit === targetId && res.woundsLeft[p.id] !== undefined) p.damage = tds.profile.W - res.woundsLeft[p.id];
+  const group = new Set(formation(s, targetId));
+  const Wof = (p: Piece) => DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet].profile.W;
+  for (const p of s.pieces) if (p.unit && group.has(p.unit) && res.woundsLeft[p.id] !== undefined) p.damage = Wof(p) - res.woundsLeft[p.id];
   const slain = new Set(res.slain);
   const after = targetModels.reduce((a, m) => a + (slain.has(m.id) ? 0 : (res.woundsLeft[m.id] ?? m.woundsLeft)), 0);
   recordDamage(s, unitId, targetId, before - after, slain.size);
   const fallen = s.pieces.filter((p) => slain.has(p.id));
   s.pieces = s.pieces.filter((p) => !slain.has(p.id));
-  if (slain.size) recordCasualties(s, PLAYERS.indexOf(attacker.faction) as 0 | 1, targetId, slain.size, unitId);
+  // Bajas por unidad de la formación (la escolta y cada personaje cuentan aparte)
+  for (const id of group) {
+    const n = fallen.filter((p) => p.unit === id).length;
+    if (n) recordCasualties(s, PLAYERS.indexOf(attacker.faction) as 0 | 1, id, n, unitId);
+  }
   // Guardia de la hoja: el objetivo la usa para defenderse de la primera unidad que lo ataca
   if (kind === "combate" && !extra.mortal && tds.abilities.includes("guardiaHoja") && !(s.turnLog.fought ?? []).includes(targetId)
     && s.turnLog.guarded?.[targetId] === undefined) s.turnLog.guarded = { ...(s.turnLog.guarded ?? {}), [targetId]: unitId };
@@ -442,16 +481,19 @@ function afterAttack(s: GameState, kind: AttackLogEntry["kind"], unitId: string,
   targetId: string, extra: AttackExtra, res: AttackResult, fallen: Piece[]) {
   const ads = DATASHEETS[s.units.find((u) => u.id === unitId)!.datasheet];
   const tds = DATASHEETS[s.units.find((u) => u.id === targetId)!.datasheet];
-  for (const p of fallen) deadlyDemise(s, targetId, p);
+  for (const p of fallen) deadlyDemise(s, p.unit ?? targetId, p);
   if (!extra.mortal) hazardRolls(s, unitId, weapon, attackers.length);
   if (extra.mortal) return;
-  if (fallen.length && tds.character && ads.abilities.includes("tentaculos")) {
+  const charDown = fallen.find((p) => DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet].character);
+  if (charDown && ads.abilities.includes("tentaculos")) {
+    const cds = DATASHEETS[s.units.find((u) => u.id === charDown.unit)!.datasheet];
     const i = PLAYERS.indexOf(s.units.find((u) => u.id === unitId)!.faction);
     s.cp = [...s.cp] as [number, number];
     s.cp[i] += 1;
-    note(s, "estratagema", `${ads.name} devora a ${tds.name}: +1 PM (Tentáculos devoradores)`, i as 0 | 1);
+    note(s, "estratagema", `${ads.name} devora a ${cds.name}: +1 PM (Tentáculos devoradores)`, i as 0 | 1);
   }
-  if (kind === "disparo" && !extra.overwatch && res.hits > 0 && ads.abilities.includes("gritoMortal") && unitModels(s, targetId).length)
+  void tds;
+  if (kind === "disparo" && !extra.overwatch && res.hits > 0 && ads.abilities.includes("gritoMortal") && formation(s, targetId).some((id) => unitModels(s, id).length))
     battleShockTest(s, targetId, -1, "Grito de muerte");
 }
 

@@ -31,8 +31,9 @@ export const SECONDARY_CAP = 20;
 export const CENTRE_RANGE = 6;
 
 /** Unidades enemigas destruidas en el turno en curso por el jugador activo. */
-function killsThisTurn(s: GameState, p: 0 | 1): string[] {
-  return (s.kills ?? []).filter((k) => k.turn === s.turn && k.by === p && k.during === p).map((k) => k.unit);
+/** Unidades destruidas en tu turno (con las partes de las unidades unidas, para ver si había personajes). */
+function killsThisTurn(s: GameState, p: 0 | 1, parts = false): string[] {
+  return (s.kills ?? []).filter((k) => k.turn === s.turn && k.by === p && k.during === p && (parts || !k.part)).map((k) => k.unit);
 }
 
 function dsOf(s: GameState, unitId: string) {
@@ -68,7 +69,7 @@ export const SECONDARIES: Record<SecondaryId, Secondary> = {
   decapitar: {
     id: "decapitar", name: "Decapitar", kind: "bajas", vp: 4,
     text: "Destruye en tu turno una unidad enemiga de personaje (Capitán, Psíquico, Tirano, Mente).",
-    done: (s, p) => killsThisTurn(s, p).some((id) => dsOf(s, id)?.character),
+    done: (s, p) => killsThisTurn(s, p, true).some((id) => dsOf(s, id)?.character),
     possible: (s, p) => enemyUnits(s, p).some((u) => DATASHEETS[u.datasheet].character),
   },
   golpe: {
@@ -85,7 +86,7 @@ export const SECONDARIES: Record<SecondaryId, Secondary> = {
   coloso: {
     id: "coloso", name: "Abatir al coloso", kind: "bajas", vp: 4,
     text: "Destruye en tu turno una unidad enemiga grande (Andador, Tirano, Carnífice).",
-    done: (s, p) => killsThisTurn(s, p).some((id) => dsOf(s, id)?.big),
+    done: (s, p) => killsThisTurn(s, p, true).some((id) => dsOf(s, id)?.big),
     possible: (s, p) => enemyUnits(s, p).some((u) => DATASHEETS[u.datasheet].big),
   },
   frentes: {
