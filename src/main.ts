@@ -12,7 +12,7 @@ import { CommandBus } from "./core/commands";
 import { freshSeed } from "./core/rng";
 import { readTable, writeTable } from "./core/save";
 import { BASE_RADIUS, GameState } from "./core/state";
-import { hasStrat, STRATAGEMS } from "./rules/stratagems";
+import { hasStrat, STRATAGEMS, stratCost } from "./rules/stratagems";
 import { TableCamera } from "./camera/tableCamera";
 import { Table } from "./world/table";
 import { PiecesView } from "./view/piecesView";
@@ -652,10 +652,12 @@ function updateReaction() {
   const opts = reactionOptions(s, r.kind, r.player).map((o) => ({ o, d: dmg(o) })).sort((a, b) => b.d - a.d).map((x) => x.o);
   const value = (o: ReactionOption) => o.id !== "fuegoDefensivo" ? ""
     : ` <span class="dim">(≈ ${dmg(o).toLocaleString("es-ES", { maximumFractionDigits: 1 })} heridas)</span>`;
-  const label = (o: ReactionOption) => `${STRATAGEMS[o.id].name}: ${nm(o.unit)}${o.target ? ` → ${nm(o.target)}` : ""} · ${STRATAGEMS[o.id].cost} PM${value(o)}`;
-  el.innerHTML = `<h3>${WINDOW_NAME[r.kind]}</h3>
-    <div>Puedes usar una estratagema en su turno (te quedan ${s.cp[r.player]} PM).</div>
-    <div class="dim" style="margin-top:4px">${STRATAGEMS[WINDOW_STRATS[r.kind][0]].text}</div>
+  const label = (o: ReactionOption) => `${STRATAGEMS[o.id].name}: ${nm(o.unit)}${o.target ? ` ${o.id === "tacticas" ? "se aparta de" : "→"} ${nm(o.target)}` : ""} · ${stratCost(s, o.id, o.unit)} PM${value(o)}`;
+  const head = r.kind === "objetivo" && r.attacker && r.target ? `${nm(r.attacker)} va a atacar a ${nm(r.target)}` : WINDOW_NAME[r.kind];
+  const texts = [...new Set(opts.map((o) => o.id))].map((id) => `<div class="dim" style="margin-top:4px"><b>${STRATAGEMS[id].name}</b>: ${STRATAGEMS[id].text}</div>`).join("");
+  el.innerHTML = `<h3>${head}</h3>
+    <div>Puedes usar una estratagema${r.kind === "objetivo" ? " antes del ataque" : " en su turno"} (te quedan ${s.cp[r.player]} PM).</div>
+    ${texts}
     <div class="row" style="flex-wrap:wrap">${opts.slice(0, 6).map((o, i) => `<button data-react="${i}" class="${i ? "" : "primary"}">${label(o)}</button>`).join("")}<button data-react="-1">No hacer nada</button></div>`;
   (el as HTMLElement & { opts?: ReactionOption[] }).opts = opts;
 }

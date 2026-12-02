@@ -5,7 +5,7 @@ la **Legión Astral** (super soldados con servoarmadura) contra **El Enjambre** 
 Se juega como en una mesa de verdad (mover, medir y tirar dados) o con el **modo reglas**, que guía las fases y resuelve las tiradas.
 Three.js + TypeScript, compilado con esbuild a un único `dist/index.html`.
 
-Versión **0.56**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
+Versión **0.57**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
 
 ## Jugar
 Abre `dist/index.html` con doble clic (Chrome, Edge o Firefox). No hace falta servidor ni conexión.
@@ -31,6 +31,8 @@ Cada bando tiene un ejército de **1.000 puntos** (*Incursión*, como en la 11.�
 **Destacamentos (11.ª):** la Legión juega como *Fuerza de tarea Gladius* (doctrinas de combate: cada una una vez y una de ellas dos veces) y el Enjambre como *Flota de invasión* (una hiperadaptación para toda la partida), cada uno con sus 3–4 estratagemas y 4 mejoras para personajes.
 
 **Estratagemas (11.ª):** cada una cuesta PM y se usa una vez por fase; una unidad solo recibe una por fase. Las básicas: *Repetición de mando*, *Desafío épico*, *Valor demente*, *Explosivos*, *Impacto aplastante* y *Contraofensiva*. En el turno del rival se abren **ventanas de reacción**: al acabar su movimiento, *Fuego defensivo* (impacta a 6); al empezar su disparo, *Cortina de humo*; al acabar su carga, *Intervención heroica*. La partida espera a que decidas.
+
+**Al ser elegido como objetivo:** cuando el rival va a disparar o combatir contra una de tus unidades, la partida se para y puedes responder: *Blindaje del desprecio* (Legión: cada ataque empeora su FP en 1), *Muerte digna* (Legión, combate: las miniaturas que caen siguen en pie con 4+ hasta combatir), *Regeneración rápida* (Enjambre: No hay dolor 6+, 5+ en sinapsis) y *Frenesí mortal* (Enjambre, combate: las que caen con 4+ golpean después del atacante). Al acabar el movimiento rival, la infantería a 8" o menos de la unidad que ha movido puede usar *Tácticas de respuesta* (Legión: se aparta hasta D6").
 
 **Misiones:** por defecto, **Disposición de fuerzas** como en la 11.ª: cada bando elige una de las cinco disposiciones (*Tomar y mantener*, *Disrupción*, *Purgar al enemigo*, *Reconocimiento* u *Objetivos prioritarios*) y la del rival le da su misión primaria, una de 25, hasta 45 PV y 15 por ronda. Muchas tienen una **acción** (se empieza en la fase de disparo; ese turno la unidad no dispara ni carga) y **marcadores de operación**. El control de los objetivos se decide al acabar cada fase y cada turno. Siguen las misiones clásicas: *Toma y mantén*, *Corazón del frente*, *Caza de presas* (PV por puntos destruidos), *Reliquia* (se recoge y se lleva), *Asalto* (asimétrica: uno ataca y otro defiende) y *Cabeza de la serpiente* (PV por cada personaje enemigo destruido). Gana quien tenga más PV tras la ronda 5.
 **Mapas:** de ejemplo, aleatorio, *Ruinas urbanas*, *Llanura* y *Bosque* (los bosques se atraviesan, dan cobertura y tapan la visión si se cruzan más de 3"), todos simétricos.

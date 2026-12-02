@@ -125,7 +125,7 @@ test("combate: la unidad unida golpea entera y quedan las dos como ya combatidas
   s.phase = "combate"; s.active = 0;
   s.turnLog.charges = { [squad]: { target: g, roll: 9, need: 3, success: true } };
   bus.state = s as never;
-  bus.dispatch({ type: "fight", unit: squad, target: g });
+  bus.dispatch({ type: "fight", unit: squad, target: g }); if (bus.state.reaction) bus.dispatch({ type: "react" });
   const t = bus.state;
   assert.ok((t.turnLog.fought ?? []).includes(squad) && (t.turnLog.fought ?? []).includes(cap));
   assert.ok(t.combatLog.some((e) => e.attacker === cap) && t.combatLog.some((e) => e.attacker === squad));

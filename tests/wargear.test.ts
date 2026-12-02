@@ -52,7 +52,7 @@ test("equipo: al desplegar, cada miniatura lleva lo elegido (cambios de varias a
 
 test("equipo: se dispara con las armas nuevas y la IA juega con ellas", () => {
   const used = new Set<string>();
-  for (const seed of [6, 7]) {
+  for (const seed of [6, 7, 8, 9]) {
     const bus = new CommandBus(seed);
     bus.dispatch({ type: "setArmies", legion: LEG, swarm: SWA, mission: "caza" });
     bus.dispatch({ type: "setRulesMode", on: true });

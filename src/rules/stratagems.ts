@@ -1,9 +1,9 @@
 import { performing } from "./operations";
 import { note, unitName } from "./history";
-import { BASE_RADIUS, Faction, GameState, Piece, PLAYERS } from "../core/state";
+import { BASE_RADIUS, BOARD, Faction, GameState, Piece, PLAYERS } from "../core/state";
 import type { Phase } from "./turn";
 import { DATASHEETS, pieceWeaponIds, WEAPONS } from "./datasheets";
-import { disc, gap, sight, onForbiddenTerrain, ENGAGEMENT } from "./geometry";
+import { crossesSolid, disc, gap, sight, onForbiddenTerrain, ENGAGEMENT } from "./geometry";
 import { isEngaged, unitModels, enemyModels } from "./movement";
 import { performAttack, seen } from "./shooting";
 import { formation, formationModels, isGuarded } from "./leaders";
@@ -22,11 +22,12 @@ import { respawn } from "./special";
 
 export type StratId = "repeticion" | "desafio" | "valor" | "granadas" | "impacto" | "fuegoDefensivo" | "humo"
   | "intervencion" | "contraofensiva"
-  | "poderAngeles" | "estrategiaAdaptativa" | "tormenta"
+  | "poderAngeles" | "estrategiaAdaptativa" | "tormenta" | "blindaje" | "muerteDigna" | "tacticas"
+  | "regeneracion" | "frenesiMortal"
   | "oleadaAdrenal" | "arrollar" | "imperativo" | "enjambreSinFin";
 
 /** Ventanas de reacción en el turno del rival (11.ª). */
-export type ReactionKind = "finMovimiento" | "inicioDisparo" | "finCarga";
+export type ReactionKind = "finMovimiento" | "inicioDisparo" | "finCarga" | "objetivo";
 
 export interface Stratagem {
   id: StratId; name: string; cost: number; phase: Phase; text: string;
@@ -34,6 +35,8 @@ export interface Stratagem {
   turn: "propio" | "rival" | "ambos";
   /** Se usa en esta ventana de reacción del turno del rival. */
   window?: ReactionKind;
+  /** Ventana «objetivo»: en qué fases (si no, la de `phase`). */
+  phases?: Phase[];
   /** Solo para este bando (#52). */
   faction?: Faction;
   /** Necesita un objetivo enemigo (se elige en la mesa). */
@@ -74,7 +77,17 @@ export const STRATAGEMS: Record<StratId, Stratagem> = {
     text: "En tu mando: elige una doctrina de combate para una unidad de la Legión; está activa para ella hasta tu siguiente mando." },
   tormenta: { id: "tormenta", name: "Tormenta de devastación", cost: 1, phase: "disparo", turn: "propio", faction: "legion",
     text: "Al elegir una unidad de la Legión para disparar: sus armas a distancia ganan Ignora cobertura esta fase." },
+  blindaje: { id: "blindaje", name: "Blindaje del desprecio", cost: 1, phase: "disparo", phases: ["disparo", "combate"], turn: "rival", window: "objetivo", faction: "legion",
+    text: "Cuando una unidad enemiga elige como objetivo a una de la Legión, en su disparo o su combate: hasta que acabe de atacar, cada ataque contra tu unidad empeora su FP en 1." },
+  muerteDigna: { id: "muerteDigna", name: "Muerte digna", cost: 1, phase: "combate", phases: ["combate"], turn: "ambos", window: "objetivo", faction: "legion",
+    text: "En combate, cuando una unidad enemiga elige como objetivo a una de la Legión que aún no ha combatido: cada miniatura que caiga sigue en la mesa con un 4+ y combate con su unidad; se retira cuando esta ha combatido o al acabar la fase." },
+  tacticas: { id: "tacticas", name: "Tácticas de respuesta", cost: 1, phase: "movimiento", turn: "rival", window: "finMovimiento", faction: "legion", needsTarget: true,
+    text: "Al acabar el movimiento del rival, si una unidad enemiga ha acabado a 8\" o menos de una de tu infantería no trabada: tu unidad mueve hasta D6\" (se aparta de ella)." },
   // --- Flota de invasión (Enjambre) ------------------------------------------------------
+  regeneracion: { id: "regeneracion", name: "Regeneración rápida", cost: 1, phase: "disparo", phases: ["disparo", "combate"], turn: "rival", window: "objetivo", faction: "swarm",
+    text: "Cuando una unidad enemiga elige como objetivo a una del Enjambre, en su disparo o su combate: hasta acabar la fase, No hay dolor 6+ (5+ si está en sinapsis). No sirve contra heridas mortales." },
+  frenesiMortal: { id: "frenesiMortal", name: "Frenesí mortal", cost: 1, phase: "combate", phases: ["combate"], turn: "ambos", window: "objetivo", faction: "swarm",
+    text: "En combate, cuando una unidad enemiga elige como objetivo a una del Enjambre: cada miniatura que caiga sin haber combatido sigue en la mesa con un 4+, combate en cuanto acabe el atacante y luego se retira." },
   oleadaAdrenal: { id: "oleadaAdrenal", name: "Oleada adrenal", cost: 2, phase: "combate", turn: "ambos", faction: "swarm",
     text: "Una unidad del Enjambre (y, si está en sinapsis, otra en sinapsis que aún pueda combatir): sus impactos críticos en combate salen con 5+ esta fase." },
   arrollar: { id: "arrollar", name: "Arrollar", cost: 1, phase: "combate", turn: "ambos", faction: "swarm",
@@ -85,6 +98,40 @@ export const STRATAGEMS: Record<StratId, Stratagem> = {
   enjambreSinFin: { id: "enjambreSinFin", name: "Enjambre sin fin", cost: 1, phase: "mando", turn: "propio", faction: "swarm",
     text: "En tu mando: una unidad de Multitud sin fin (Garras Menores, Escupidores, Gárgolas) que haya perdido miniaturas recupera D3+3 (y, si está en sinapsis, otra en sinapsis también)." },
 };
+
+/**
+ * Tácticas de respuesta: la unidad mueve hasta D6" apartándose de la unidad enemiga que la ha
+ * provocado (sin acabar trabada, sin salirse de la mesa ni meterse en escenografía sólida).
+ */
+function responsiveMove(s: GameState, unitId: string, from: string) {
+  const [[d], rng] = rollDice(s.rng, 1, 6);
+  s.rng = rng;
+  s.rolls.push({ player: ownerOf(s, unitId), turn: s.turn, sides: 6, results: [d] });
+  const mine = formationModels(s, unitId), theirs = formationModels(s, from);
+  if (!mine.length || !theirs.length) return;
+  const cx = mine.reduce((n, p) => n + p.x, 0) / mine.length, cz = mine.reduce((n, p) => n + p.z, 0) / mine.length;
+  const ex = theirs.reduce((n, p) => n + p.x, 0) / theirs.length, ez = theirs.reduce((n, p) => n + p.z, 0) / theirs.length;
+  const len = Math.hypot(cx - ex, cz - ez) || 1;
+  const ux = (cx - ex) / len, uz = (cz - ez) / len;
+  const ids = new Set(mine.map((p) => p.id));
+  const foes = s.pieces.filter((p) => p.faction !== mine[0].faction).map((p) => ({ x: p.x, z: p.z, r: BASE_RADIUS[p.model] + ENGAGEMENT }));
+  const friends = s.pieces.filter((p) => p.faction === mine[0].faction && !ids.has(p.id)).map((p) => ({ x: p.x, z: p.z, r: BASE_RADIUS[p.model] }));
+  // Lo más lejos posible hasta D6": se prueba la distancia entera y se acorta si no cabe
+  for (let k = d; k >= 0.5; k -= 0.5) {
+    const moves = mine.map((p) => ({ id: p.id, x: p.x + ux * (k - 0.05), z: p.z + uz * (k - 0.05) }));
+    const ok = moves.every((m) => {
+      const p = mine.find((q) => q.id === m.id)!, r = BASE_RADIUS[p.model];
+      return Math.abs(m.x) <= BOARD.w / 2 - r && Math.abs(m.z) <= BOARD.d / 2 - r && !onForbiddenTerrain(s.terrain, m.x, m.z, r)
+        && !crossesSolid(s.terrain, p.x, p.z, m.x, m.z, r) && !foes.some((f) => Math.hypot(f.x - m.x, f.z - m.z) < f.r + r)
+        && !friends.some((f) => Math.hypot(f.x - m.x, f.z - m.z) < f.r + r);
+    });
+    if (!ok) continue;
+    for (const m of moves) { const p = s.pieces.find((q) => q.id === m.id)!; p.x = m.x; p.z = m.z; }
+    note(s, "estratagema", `${unitName(s, unitId)} se aparta ${k.toFixed(1).replace(".", ",")}" (D6: ${d})`, ownerOf(s, unitId));
+    return;
+  }
+  note(s, "estratagema", `${unitName(s, unitId)} no tiene sitio para apartarse (D6: ${d})`, ownerOf(s, unitId));
+}
 
 /** Nombres de las opciones (doctrinas e hiperadaptaciones). */
 export const CHOICE_NAME: Record<string, string> = {
@@ -152,7 +199,17 @@ export function stratBlocked(s: GameState, id: StratId, unitId: string): string 
   if (st.turn === "propio" && !mine) return "Solo en tu turno.";
   if (st.turn === "rival" && mine) return "Solo en el turno del rival.";
   if (st.faction && u.faction !== st.faction) return "No es de tu bando.";
-  if (st.window) { if (s.reaction?.kind !== st.window || s.reaction.player !== me) return "Solo en su momento del turno del rival."; }
+  if (st.window) {
+    if (s.reaction?.kind !== st.window || s.reaction.player !== me) return st.window === "objetivo" ? "Solo cuando el rival la elige como objetivo." : "Solo en su momento del turno del rival.";
+    if (st.window === "objetivo") {
+      if (!(st.phases ?? [st.phase]).includes(s.phase)) return `Solo en la fase de ${(st.phases ?? [st.phase]).join(" o ")}.`;
+      if (!s.reaction.target || !formation(s, s.reaction.target).includes(unitId)) return "Solo la unidad atacada.";
+      if ((id === "muerteDigna" || id === "frenesiMortal") && (s.turnLog.fought ?? []).includes(unitId)) return "Ya ha combatido.";
+    }
+    if (id === "tacticas") {
+      if (DATASHEETS[u.datasheet].type !== "infanteria") return "Solo infantería.";
+      if (isEngaged(s, unitId)) return "Trabada en combate.";
+    } }
   else if (s.phase !== st.phase) return `Solo en la fase de ${st.phase}.`;
   const used = thisPhase(s);
   if (used.some((x) => x.id === id && ownerOf(s, x.unit) === me)) return "Ya usada esta fase.";
@@ -264,6 +321,18 @@ export function applyStratagem(s: GameState, id: StratId, unitId: string, target
   if (id === "valor") for (const f of formation(s, unitId)) s.units.find((x) => x.id === f)!.shocked = false;
   if (id === "granadas") throwGrenades(s, unitId, target!);
   if (id === "enjambreSinFin") for (const g of withSecond(s, unitId, (x) => multitude(s, x) && unitModels(s, x).length < s.units.find((q) => q.id === x)!.startingModels)) endlessWave(s, g);
+  if (id === "blindaje" && s.reaction?.attacker) {
+    s.turnLog.contempt = [...(s.turnLog.contempt ?? []), { attacker: s.reaction.attacker, target: formation(s, unitId)[0] }];
+  }
+  if (id === "regeneracion") {
+    const fnp = inSynapse(s, unitId) ? 5 : 6;
+    for (const g of formation(s, unitId)) s.turnLog.regen = { ...(s.turnLog.regen ?? {}), [g]: fnp };
+    note(s, "estratagema", `${unitName(s, unitId)}: No hay dolor ${fnp}+ esta fase`, me);
+  }
+  if (id === "muerteDigna" || id === "frenesiMortal") {
+    for (const g of formation(s, unitId)) s.turnLog.undying = { ...(s.turnLog.undying ?? {}), [g]: id };
+  }
+  if (id === "tacticas" && target) responsiveMove(s, unitId, target);
   if (id === "estrategiaAdaptativa" && choice) {
     s.unitDoctrines = { ...(s.unitDoctrines ?? {}), [unitId]: choice as "devastador" | "tactica" | "asalto" };
   }

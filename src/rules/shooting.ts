@@ -1,3 +1,4 @@
+import { rollDice } from "../core/rng";
 import { performing } from "./operations";
 import { nearAura } from "./auras";
 import { conditionHitMod, reach } from "./conditions";
@@ -306,7 +307,7 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
     .sort((a, b) => a.d - b.d)
     .map((x) => ({ id: x.p.id, woundsLeft: x.ds.profile.W - (x.p.damage ?? 0),
       ...(attached ? { profile: modelProfile(s, x.p), character: !!x.ds.character } : {}),
-      ...(modelFnp(s, x.p) ? { fnp: modelFnp(s, x.p) } : {}) }));
+      ...(modelFnp(s, x.p, !!extra.mortal) ? { fnp: modelFnp(s, x.p, !!extra.mortal) } : {}) }));
 
   const ads = DATASHEETS[attacker.datasheet];
   const ranged = kind === "disparo" && !extra.mortal;
@@ -368,7 +369,9 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
   if (extra.indirect) notes.push(`sin visión (Indirecto): fallan los ${extra.failBelow === 4 ? "1–3" : "1–5"} y no se repite`);
   const apMod = add(ranged && ads.abilities.includes("destructor") && tds.type === "infanteria", 1, "+1 penetración (Destructor)")
     + add(!extra.mortal && ads.abilities.includes("furiaPrimera") && dist <= FURY_RANGE + 1e-6, 1, "+1 penetración (Furia de la Primera, a 9\")")
-    + laurels;
+    + laurels
+    // Blindaje del desprecio: cada ataque contra esa unidad empeora su FP en 1
+    - add(!extra.mortal && (s.turnLog.contempt ?? []).some((c) => c.attacker === unitId && c.target === formation(s, targetId)[0]), 1, "−1 penetración (Blindaje del desprecio)");
   const damageMod = add(melee && charged && !hammer && ads.abilities.includes("aceleron"), 1, "+1 daño (Asalto a todo gas)");
   const extraAttacks = add(kind === "combate" && !extra.mortal && exhortation(s, unitId), 1, "+1 ataque (Exhortación del Estandarte)")
     + add(glory && !hasAbility(weapon, "ataquesExtra"), 3, "+3 ataques (Hora gloriosa)");
@@ -436,9 +439,10 @@ const targetProfile = (s: GameState, unitId: string) => {
   return p ? modelProfile(s, p) : DATASHEETS[s.units.find((x) => x.id === unitId)!.datasheet].profile;
 };
 
-/** No hay dolor de una miniatura (mejoras; Regeneración rápida en la fase 38). */
-export function modelFnp(s: GameState, p: Piece): number | undefined {
-  return enhancementFnp(s, p);
+/** No hay dolor de una miniatura: mejoras y Regeneración rápida (esta, no contra heridas mortales). */
+export function modelFnp(s: GameState, p: Piece, mortal = false): number | undefined {
+  const all = [enhancementFnp(s, p), mortal ? undefined : s.turnLog.regen?.[p.unit ?? ""]].filter((x): x is number => !!x);
+  return all.length ? Math.min(...all) : undefined;
 }
 
 /** Exhortación del Estandarte del Emperador ascendente: una vez por partida, +1 A al combatir su unidad. */
@@ -482,6 +486,16 @@ export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId
   const Wof = (p: Piece) => DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet].profile.W;
   for (const p of s.pieces) if (p.unit && group.has(p.unit) && res.woundsLeft[p.id] !== undefined) p.damage = Wof(p) - res.woundsLeft[p.id];
   const slain = new Set(res.slain);
+  // Muerte digna / Frenesí mortal: cada miniatura que cae sin haber combatido sigue con un 4+
+  if (kind === "combate" && s.turnLog.undying) {
+    for (const id of [...slain]) {
+      const p = s.pieces.find((q) => q.id === id);
+      if (!p?.unit || !s.turnLog.undying[p.unit] || (s.turnLog.fought ?? []).includes(p.unit)) continue;
+      const [[d], rng] = rollDice(s.rng, 1, 6);
+      s.rng = rng;
+      if (d >= 4) { slain.delete(id); p.doomed = true; }
+    }
+  }
   const after = targetModels.reduce((a, m) => a + (slain.has(m.id) ? 0 : (res.woundsLeft[m.id] ?? m.woundsLeft)), 0);
   recordDamage(s, unitId, targetId, before - after, slain.size);
   const fallen = s.pieces.filter((p) => slain.has(p.id));

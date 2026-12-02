@@ -51,6 +51,11 @@ export interface TurnLog {
   swept?: (0 | 1)[];
   /** Perfectamente adaptado: unidades que ya han repetido su fallo este turno. */
   adapted?: string[];
+  /** Ventana «objetivo»: pares ya preguntados (fase|atacante>objetivo) y estratagemas activas. */
+  asked?: string[];
+  contempt?: { attacker: string; target: string }[];
+  regen?: Record<string, number>;
+  undying?: Record<string, "muerteDigna" | "frenesiMortal">;
 }
 
 export const emptyTurnLog = (): TurnLog => ({ moves: {}, origins: {} });

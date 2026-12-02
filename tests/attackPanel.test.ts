@@ -58,7 +58,9 @@ test("Disparar con todas las armas: una orden, varias tiradas, hasta que cae", (
   const ws = shootingOptions(bus.state, sq).weapons.map((w) => w.weapon.id);
   const n = bus.length;
   bus.dispatch({ type: "shootAll", unit: sq, target: g, weapons: ws });
-  assert.equal(bus.length, n + 1);
+  const asked = !!bus.state.reaction;                    // 11.ª: el rival puede reaccionar antes
+  if (asked) bus.dispatch({ type: "react" });
+  assert.equal(bus.length, n + (asked ? 2 : 1));
   const log = bus.state.combatLog.filter((e) => e.attacker === sq);
   assert.ok(log.length >= 1);
   assert.deepEqual(bus.state.turnLog.shot?.[sq]?.sort(), log.map((e) => e.weapon).sort());

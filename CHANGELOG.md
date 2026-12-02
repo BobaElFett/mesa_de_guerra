@@ -2,6 +2,20 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.57 · fase 38, reacciones al ser elegido como objetivo (#162–#165)
+- **Ventana «al ser elegido como objetivo» (#162):** cuando el rival dispara o combate contra una unidad tuya, la partida se para antes de tirar y el cuadro dice quién va a atacar a quién. Se pregunta una vez por atacante y objetivo en cada fase; si no hay PM ni estratagemas posibles, no se abre. La IA también la usa, según las bajas que espera.
+- **Estratagemas de la Legión (#163):**
+  - *Blindaje del desprecio* (1 PM, disparo o combate del rival): cada ataque contra la unidad empeora su FP en 1.
+  - *Muerte digna* (1 PM, combate): las miniaturas que caen siguen en pie con 4+ y se retiran después de combatir.
+  - *Tácticas de respuesta* (1 PM, al acabar el movimiento rival): infantería no trabada a 8" o menos de la unidad que ha movido se aparta hasta D6" en línea recta, recortando si no cabe.
+- **Estratagemas del Enjambre (#164):**
+  - *Regeneración rápida* (1 PM, disparo o combate del rival): No hay dolor 6+, o 5+ en sinapsis.
+  - *Frenesí mortal* (2 PM, combate): las que caen siguen en pie con 4+ y golpean después del atacante.
+- **Motor e IA (#165):** miniaturas «condenadas» que siguen en el tablero hasta su turno de golpear; No hay dolor por fase; la IA resuelve las ventanas en mitad de sus disparos y combates, y en local espera a que el humano decida. Una unidad unida se aparta entera, sin pisar miniaturas propias.
+- Reglas leídas en Wahapedia (Gladius Task Force e Invasion Fleet, con la errata de *Blindaje del desprecio*).
+- Equilibrio con disposiciones (150 partidas IA contra IA): Legión 67 % – Enjambre 33 % (sin cambio).
+- Pruebas nuevas en `tests/reactions38.test.ts`.
+
 ## 0.56 · fase 37, destacamentos de la 11.ª: Gladius y Flota de invasión (#158–#161)
 - **Reglas de destacamento (#158):**
   - Legión, *Fuerza de tarea Gladius* (Disciplina del Códice): en su mando elige una doctrina de combate (devastadora, táctica o de asalto), cada una una vez por partida y una de ellas dos veces. Barra arriba en su mando; la IA sigue su orden.

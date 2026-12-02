@@ -1,4 +1,8 @@
 import { aiAction } from "./actionAi";
+import { fightSteps } from "../rules/melee";
+import { attackTarget, shootSteps } from "../rules/shooting";
+import { inSynapse } from "../rules/morale";
+import type { Weapon } from "../rules/datasheets";
 import { reach } from "../rules/conditions";
 import { pieceWeaponIds } from "../rules/datasheets";
 import { arriveStep } from "./arrival";
@@ -713,9 +717,27 @@ export function aiReactionChoice(s: GameState, level: AiLevel): ReactionOption |
       for (const [w, n] of ws) v += attackValue(s, o.target!, expectedAttack(s, WEAPONS[w], n, o.target!, { onlySixes: true }));
     } else if (o.id === "humo") v = unitCost(s, o.unit) / 15;
     else if (o.id === "intervencion") v = 12;
+    else if (o.id === "tacticas") v = s.units.find((u) => u.id === o.target)?.faction === "swarm" ? 7 : 4;   // apartarse de quien quiere cargar
+    else if (r.kind === "objetivo") {
+      // Lo que haría el ataque en espera: cuanto más daño, más compensa
+      const kills = pendingKills(s);
+      const cost = unitCost(s, o.unit) / Math.max(1, unitModels(s, o.unit).length);
+      if (o.id === "blindaje") v = kills * cost / 25;
+      else if (o.id === "regeneracion") v = kills * cost / (inSynapse(s, o.unit) ? 18 : 30);
+      else v = kills >= 2 ? kills * cost / 20 : 0;              // Muerte digna / Frenesí mortal
+    }
     if (!best || v > best.v) best = { o, v };
   }
   return best && best.v >= 6 ? best.o : undefined;
+}
+
+/** Miniaturas que mataría (de media) el ataque que espera en la ventana «objetivo». */
+function pendingKills(s: GameState): number {
+  const r = s.reaction, c = r?.pending;
+  if (!r || !c || !r.target) return 0;
+  const steps = c.type === "fight" ? fightSteps(s, c.unit, c.target).steps
+    : c.type === "shoot" || c.type === "shootAll" ? shootSteps(s, c.unit, c.target, c.type === "shoot" ? [c.weapon] : c.weapons) : [];
+  return steps.reduce((n: number, st: { weapon: Weapon; attackers: Piece[] }) => n + expectedAttack(s, st.weapon, st.attackers.length, attackTarget(s, r.target!)).kills, 0);
 }
 
 /** Si hay una ventana de reacción abierta, decide su jugador (la IA de nivel `level`). */
@@ -755,19 +777,30 @@ export function aiPlayPhase(bus: CommandBus, level: AiLevel, other: AiLevel = le
   if (!s.rulesMode || s.gameOver) return;
   setReactHook(opts.humanDefends ? () => {} : (b) => aiReact(b, other));
   const reactAfter = () => { for (let guard = 0; guard < 4 && bus.state.reaction && !opts.humanDefends; guard++) aiReact(bus, other); };
+  // Ventana «objetivo» en mitad de la fase: decide la IA del que es atacado (si no es un jugador)
+  const midReact = (): boolean => {
+    const r = bus.state.reaction;
+    if (!r) return true;
+    if (opts.humanDefends && r.player !== bus.state.active) return false;   // espera al jugador
+    aiReact(bus, r.player === bus.state.active ? level : other);
+    return true;
+  };
   if (level === "facil" && s.phase !== "combate") { simplePhase(bus); reactAfter(); return; }
   if (s.phase === "combate") {
     const act = mine(s), opp: Faction = act === "legion" ? "swarm" : "legion";
     let side: Faction = opp;
     for (let guard = 0; guard < 60; guard++) {
+      if (!midReact()) return;
       if (!canFight(bus.state, act) && !canFight(bus.state, opp)) break;
       const lvl = side === act ? level : other;
-      if (!fightStep(bus, side, lvl)) fightStep(bus, side === act ? opp : act, side === act ? other : level);
+      if (!fightStep(bus, side, lvl)) { if (!midReact()) return; fightStep(bus, side === act ? opp : act, side === act ? other : level); }
       side = side === act ? opp : act;
     }
+    if (!midReact()) return;
   } else {
     for (let guard = 0; guard < 200; guard++) {
-      if (!aiStep(bus, level)) break;
+      if (!midReact()) return;
+      if (!aiStep(bus, level)) { if (bus.state.reaction) continue; break; }
     }
   }
   bus.dispatch({ type: "nextPhase" });

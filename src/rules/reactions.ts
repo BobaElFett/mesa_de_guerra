@@ -2,6 +2,10 @@ import { note } from "./history";
 import { GameState, PLAYERS } from "../core/state";
 import { applyCharge } from "./melee";
 import { applyStratagem, STRATAGEMS, StratId, stratBlocked, snapTargets, heroicTargets, ReactionKind } from "./stratagems";
+import type { Command } from "../core/commands";
+import { unitModels } from "./movement";
+import { formation } from "./leaders";
+import { disc, gap } from "./geometry";
 
 // Ventanas de reacción (11.ª, fase 32): en ciertos momentos del turno del rival, el jugador que no
 // juega puede usar una estratagema: Fuego defensivo al acabar el movimiento, Cortina de humo al
@@ -9,27 +13,30 @@ import { applyStratagem, STRATAGEMS, StratId, stratBlocked, snapTargets, heroicT
 
 /** Qué estratagemas se usan en cada ventana. */
 export const WINDOW_STRATS: Record<ReactionKind, StratId[]> = {
-  finMovimiento: ["fuegoDefensivo"],
+  finMovimiento: ["fuegoDefensivo", "tacticas"],
   inicioDisparo: ["humo"],
   finCarga: ["intervencion"],
+  objetivo: ["blindaje", "muerteDigna", "regeneracion", "frenesiMortal"],
 };
 
 export const WINDOW_NAME: Record<ReactionKind, string> = {
   finMovimiento: "El rival ha acabado de mover",
   inicioDisparo: "El rival va a disparar",
   finCarga: "El rival ha acabado de cargar",
+  objetivo: "El rival va a atacar a tu unidad",
 };
 
 export interface ReactionOption { id: StratId; unit: string; target?: string }
 
 /** Lo que puede hacer el jugador `player` en la ventana `kind` (sin comprobar PM de más). */
-export function reactionOptions(s: GameState, kind: ReactionKind, player: 0 | 1): ReactionOption[] {
+export function reactionOptions(s: GameState, kind: ReactionKind, player: 0 | 1, ctx?: { target?: string; attacker?: string }): ReactionOption[] {
   const saved = s.reaction;
-  s.reaction = { kind, player };
+  s.reaction = { kind, player, ...(ctx ?? (saved?.kind === kind ? { target: saved.target, attacker: saved.attacker } : {})) };
   const out: ReactionOption[] = [];
   for (const id of WINDOW_STRATS[kind]) for (const u of s.units) {
     if (u.faction !== PLAYERS[player] || stratBlocked(s, id, u.id)) continue;
-    const targets = id === "fuegoDefensivo" ? snapTargets(s, u.id) : id === "intervencion" ? heroicTargets(s, u.id) : [undefined];
+    if (kind === "objetivo" && formation(s, u.id)[0] !== u.id) continue;   // la unidad unida, una vez
+    const targets = id === "fuegoDefensivo" ? snapTargets(s, u.id) : id === "intervencion" ? heroicTargets(s, u.id) : id === "tacticas" ? responsiveTargets(s, u.id) : [undefined];
     for (const t of targets) out.push({ id, unit: u.id, target: t });
   }
   s.reaction = saved;
@@ -58,9 +65,39 @@ export function resolveReactionWindow(s: GameState, choice?: ReactionOption): Re
     if (choice.id === "humo") s.turnLog.smoke = [...(s.turnLog.smoke ?? []), choice.unit];
   }
   s.reaction = null;
-  s.turnLog.reacted = [...(s.turnLog.reacted ?? []), r.kind];
+  // La ventana «objetivo» se abre una vez por atacante y objetivo en cada fase
+  if (r.kind !== "objetivo") s.turnLog.reacted = [...(s.turnLog.reacted ?? []), r.kind];
   return r.kind;
 }
+
+/**
+ * Ventana «objetivo» (11.ª, fase 38): una unidad elige como objetivo a otra del rival. Si su dueño
+ * tiene una estratagema que usar en ese momento (y no se le ha preguntado ya por este par en la
+ * fase), la partida espera con el ataque en suspenso. Devuelve true si la ha abierto. Muta `s`.
+ */
+export function openTargetReaction(s: GameState, attacker: string, target: string, pending: Command): boolean {
+  if (!s.rulesMode || s.gameOver || s.reaction) return false;
+  const a = s.units.find((u) => u.id === attacker), t = s.units.find((u) => u.id === target);
+  if (!a || !t || a.faction === t.faction) return false;
+  const key = `${s.phase}|${attacker}>${target}`;
+  if ((s.turnLog.asked ?? []).includes(key)) return false;
+  const player = PLAYERS.indexOf(t.faction) as 0 | 1;
+  if (!reactionOptions(s, "objetivo", player, { target, attacker }).length) return false;
+  s.turnLog.asked = [...(s.turnLog.asked ?? []), key];
+  s.reaction = { kind: "objetivo", player, target, attacker, pending };
+  return true;
+}
+
+/** Tácticas de respuesta: enemigos que han acabado de mover a 8" o menos de esta unidad. */
+export function responsiveTargets(s: GameState, unitId: string): string[] {
+  const mine = unitModels(s, unitId);
+  return Object.keys(s.turnLog.moves).filter((id) => {
+    const e = s.units.find((u) => u.id === id);
+    if (!e || e.faction === s.units.find((u) => u.id === unitId)?.faction) return false;
+    return unitModels(s, id).some((b) => mine.some((a) => gap(disc(a), disc(b)) <= RESPONSIVE_RANGE + 1e-6));
+  });
+}
+export const RESPONSIVE_RANGE = 8;
 
 /** La orden de carga (11.ª: ya no hay fuego defensivo al declararla). */
 export function declareCharge(s: GameState, unit: string, target: string) {

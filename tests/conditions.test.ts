@@ -40,7 +40,7 @@ test("noche: no se dispara a más de 24\"", () => {
 test("tormenta: −1 a impactar a más de 12\" (se ve en la tirada)", () => {
   const far = at(20, "tormenta"), near = at(8, "tormenta");
   for (const [x, mod] of [[far, -1], [near, 0]] as const) {
-    x.bus.dispatch({ type: "shoot", unit: x.fp, weapon: "cohetesFrag", target: x.gr });
+    x.bus.dispatch({ type: "shoot", unit: x.fp, weapon: "cohetesFrag", target: x.gr }); if (x.bus.state.reaction) x.bus.dispatch({ type: "react" });
     const e = x.bus.state.combatLog.at(-1)!;
     // Lanzacohetes de fragmentación HP3 y Pesada (+1 sin moverse): 2+ normalmente, 3+ con tormenta a más de 12".
     const need = mod ? 3 : 2;

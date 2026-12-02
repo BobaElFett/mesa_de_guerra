@@ -36,7 +36,7 @@ test("opciones: rifle al alcance y pistolas fuera de alcance", () => {
 test("disparo: aplica daño, quita bajas, gasta el arma y es determinista", () => {
   const bus = setup({ clear: true, gapZ: 10 });
   const before = bus.state.pieces.filter((p) => p.unit === "U2").length;
-  bus.dispatch({ type: "shoot", unit: "U1", weapon: "rifleBolter", target: "U2" });
+  bus.dispatch({ type: "shoot", unit: "U1", weapon: "rifleBolter", target: "U2" }); if (bus.state.reaction) bus.dispatch({ type: "react" });
   const e = bus.state.combatLog.at(-1)!;
   assert.equal(e.attackers, 5);
   assert.equal(e.result.attacks, 15);  // Ráfaga 1 a media distancia
@@ -50,7 +50,7 @@ test("disparo: aplica daño, quita bajas, gasta el arma y es determinista", () =
   // la misma arma no dispara dos veces
   assert.equal(shootingOptions(bus.state, "U1").weapons.find((w) => w.weapon.id === "rifleBolter")!.fired, true);
   const n = bus.state.combatLog.length;
-  bus.dispatch({ type: "shoot", unit: "U1", weapon: "rifleBolter", target: "U2" });
+  bus.dispatch({ type: "shoot", unit: "U1", weapon: "rifleBolter", target: "U2" }); if (bus.state.reaction) bus.dispatch({ type: "react" });
   assert.equal(bus.state.combatLog.length, n);
   // deshacer devuelve las Garras; rehacer da exactamente lo mismo
   const slain = e.result.slain.join(",");

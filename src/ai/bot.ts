@@ -80,7 +80,7 @@ function shootPhase(bus: CommandBus) {
       const pick = o.weapons.flatMap((w) => w.targets.filter((t) => !t.blocked).map((t) => ({ w, t })))
         .sort((a, b) => b.t.attackers.length - a.t.attackers.length || a.t.distance - b.t.distance)[0];
       if (!pick) break;
-      bus.dispatch({ type: "shoot", unit: u.id, weapon: pick.w.weapon.id, target: pick.t.unit });
+      bus.dispatch({ type: "shoot", unit: u.id, weapon: pick.w.weapon.id, target: pick.t.unit }); reactHook(bus);
     }
   }
 }
@@ -108,7 +108,7 @@ function fightPhase(bus: CommandBus) {
     if (!ready.length) return;
     const mine = ready.filter((u) => u.faction === PLAYERS[side]);
     const u = (mine.length ? mine : ready)[0];
-    bus.dispatch({ type: "fight", unit: u.id, target: fightOptions(s, u.id).targets[0].unit });
+    bus.dispatch({ type: "fight", unit: u.id, target: fightOptions(s, u.id).targets[0].unit }); reactHook(bus);
     side = side === 0 ? 1 : 0;
   }
 }

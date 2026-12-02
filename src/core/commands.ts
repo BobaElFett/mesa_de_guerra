@@ -10,6 +10,9 @@ import { applyStratagem, StratId } from "../rules/stratagems";
 import type { MissionId } from "../rules/missions";
 import { ForceDisposition, primaryAction, setupDispositions } from "../rules/primaries";
 import { ActionId, cancelActions, startAction } from "../rules/operations";
+import { openTargetReaction } from "../rules/reactions";
+import { attackTarget, shootingOptions } from "../rules/shooting";
+import { fightOptions } from "../rules/melee";
 import { AdaptationId, DoctrineId, setAdaptation, setDoctrine } from "../rules/detachments";
 import { formation } from "../rules/leaders";
 import { GameState, BOARD, cloneState, createInitialState, TerrainKind, TerrainPiece, TERRAIN, PLAYERS } from "./state";
@@ -78,6 +81,25 @@ export interface PieceMove { id: string; x: number; z: number; rot?: number }
 const MAX_ROLLS = 30;
 
 /** Aplica una orden y devuelve un estado nuevo. Pura: no modifica `state`. */
+/**
+ * 11.ª: antes de un ataque válido, el dueño del objetivo puede reaccionar (ventana «objetivo»).
+ * Devuelve true si la partida queda esperando su decisión. Muta `s`.
+ */
+function targetWindow(s: GameState, cmd: Command, unit: string, target: string): boolean {
+  if (!s.rulesMode || s.reaction) return false;
+  const t = attackTarget(s, target);
+  if (cmd.type === "fight") {
+    const o = fightOptions(s, unit);
+    if (o.blocked || !o.targets.some((x) => x.unit === t)) return false;
+  } else {
+    const o = shootingOptions(s, unit);
+    if (o.blocked) return false;
+    const ws = cmd.type === "shoot" ? [cmd.weapon] : cmd.type === "shootAll" ? cmd.weapons : [];
+    if (!o.weapons.some((w) => ws.includes(w.weapon.id) && w.targets.some((x) => x.unit === t && !x.blocked))) return false;
+  }
+  return openTargetReaction(s, unit, t, cmd);
+}
+
 export function applyCommand(state: GameState, cmd: Command): GameState {
   // Con una carga en espera de la decisión del defensor, solo vale esa decisión (y dados sueltos)
   if (state.pendingCharge && cmd.type !== "reactCharge" && cmd.type !== "roll" && cmd.type !== "reroll") return state;
@@ -209,10 +231,12 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       break;
     }
     case "shoot": {
+      if (targetWindow(s, cmd, cmd.unit, cmd.target)) break;
       applyShoot(s, cmd.unit, cmd.weapon, cmd.target);
       break;
     }
     case "shootAll": {
+      if (targetWindow(s, cmd, cmd.unit, cmd.target)) break;
       applyShootAll(s, cmd.unit, cmd.target, cmd.weapons);
       break;
     }
@@ -229,11 +253,14 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       break;
     }
     case "react": {
+      const pending = s.reaction?.pending;
       const kind = resolveReactionWindow(s, cmd.id && cmd.unit ? { id: cmd.id, unit: cmd.unit, target: cmd.target } : undefined);
       if (kind === "finMovimiento" || kind === "finCarga") advancePhase(s);   // sigue el paso de fase que esperaba
+      if (kind === "objetivo" && pending) return applyCommand(s, pending);   // y ahora, el ataque que esperaba
       break;
     }
     case "fight": {
+      if (targetWindow(s, cmd, cmd.unit, cmd.target)) break;
       applyFight(s, cmd.unit, cmd.target);
       break;
     }

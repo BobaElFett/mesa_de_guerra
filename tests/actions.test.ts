@@ -50,7 +50,7 @@ test("acciones contra un enemigo: disparo con daño esperado y carga con probabi
   assert.ok(ok.length >= 1);
   assert.match(ok[0].detail, /heridas/);
   assert.ok(validTargets(bus.state, [pesado]).has(garras));
-  bus.dispatch(ok[0].cmd!);
+  bus.dispatch(ok[0].cmd!); if (bus.state.reaction) bus.dispatch({ type: "react" });
   assert.equal(bus.state.combatLog.length, 1);
   bus.dispatch({ type: "nextPhase" });            // carga
   const asl = bus.state.units.find((u) => u.datasheet === "asalto" && !bus.state.units.some((x) => x.attachedTo === u.id))!.id;

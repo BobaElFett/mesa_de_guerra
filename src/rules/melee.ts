@@ -1,3 +1,4 @@
+import { recordCasualties } from "./missions";
 import { performing } from "./operations";
 import { meleeWeaponIds, pieceWeaponIds } from "./datasheets";
 import { note, unitName } from "./history";
@@ -297,6 +298,21 @@ export function applyFight(s: GameState, unitId: string, targetId: string): Atta
       battleShockTest(s, e.id, 0, "Espectáculo horrendo");
   }
 
+  // Muerte digna: las que seguían en pie combatían con su unidad; ya se retiran
+  releaseDoomed(s, members);
+  // Frenesí mortal: las del objetivo que cayeron golpean ahora al atacante y luego se retiran
+  const frenzied = formation(s, targetId).concat(s.units.filter((u) => s.turnLog.undying?.[u.id] === "frenesiMortal").map((u) => u.id));
+  for (const id of [...new Set(frenzied)]) {
+    if (s.turnLog.undying?.[id] !== "frenesiMortal") continue;
+    const dead = s.pieces.filter((p) => p.unit === id && p.doomed);
+    if (!dead.length) continue;
+    const ds = DATASHEETS[s.units.find((u) => u.id === id)!.datasheet];
+    const byWeapon = new Map<string, Piece[]>();
+    for (const p of dead) for (const w of pieceWeaponIds(ds, p)) if (WEAPONS[w].range === "CC") byWeapon.set(w, [...(byWeapon.get(w) ?? []), p]);
+    note(s, "combate", `${unitName(s, id)}: ${dead.length} caídas golpean antes de retirarse (Frenesí mortal)`);
+    for (const [w, ps] of byWeapon) { if (!unitModels(s, unitId).length) break; entries.push(performAttack(s, "combate", id, ps, WEAPONS[w], unitId)); }
+    releaseDoomed(s, [id]);
+  }
   // Exhortación del Estandarte: se gasta la primera vez que combate su unidad
   for (const m of members) { const mu = s.units.find((u) => u.id === m)!; if (mu.enhancement === "estandarte" && !(mu.spent ?? []).includes("exhortacion")) mu.spent = [...(mu.spent ?? []), "exhortacion"]; }
   consolidate(s, unitId);
@@ -304,4 +320,16 @@ export function applyFight(s: GameState, unitId: string, targetId: string): Atta
   s.turnLog.fightPick = (1 - PLAYERS.indexOf(me.faction)) as 0 | 1;   // ahora elige el otro
   if (s.turnLog.counter === unitId) delete s.turnLog.counter;
   return entries;
+}
+
+/** Retira las miniaturas «caídas pero en pie» (Muerte digna, Frenesí mortal) de estas unidades. */
+export function releaseDoomed(s: GameState, unitIds: string[]) {
+  for (const id of unitIds) {
+    const dead = s.pieces.filter((p) => p.unit === id && p.doomed);
+    if (!dead.length) continue;
+    s.pieces = s.pieces.filter((p) => !(p.unit === id && p.doomed));
+    const u = s.units.find((x) => x.id === id)!;
+    recordCasualties(s, (1 - PLAYERS.indexOf(u.faction)) as 0 | 1, id, dead.length);
+    note(s, "baja", `${unitName(s, id)}: se retiran ${dead.length} caída${dead.length === 1 ? "" : "s"}`);
+  }
 }

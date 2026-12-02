@@ -68,7 +68,7 @@ test("combate: primero quien cargó; golpean, consolidan y no repiten", () => {
   assert.deepEqual(pendingChargers(bus!.state), ["U1"]);
   assert.match(fightOptions(bus!.state, "U2").blocked!, /rival|golpean primero/);   // empieza el activo
   const before = U(bus!, "U2").length;
-  bus!.dispatch({ type: "fight", unit: "U1", target: "U2" });
+  bus!.dispatch({ type: "fight", unit: "U1", target: "U2" }); if (bus!.state.reaction) bus!.dispatch({ type: "react" });
   const log = bus!.state.combatLog.filter((e) => e.kind === "combate");
   assert.ok(log.length >= 1);
   assert.ok(log.every((e) => e.attacker === "U1" && e.target === "U2"));

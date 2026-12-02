@@ -51,6 +51,8 @@ export interface Piece {
   unit?: string;
   /** Heridas perdidas; la miniatura cae cuando llegan a su H. */
   damage?: number;
+  /** Muerte digna / Frenesí mortal: ya ha caído, pero sigue en la mesa hasta combatir. */
+  doomed?: boolean;
   /** Armas propias (equipo opcional, #63); si no, las de su hoja de datos. */
   weapons?: string[];
 }
@@ -161,7 +163,11 @@ export interface GameState {
   adaptation?: "instintos" | "hiperagresion" | "depredadores";
   unitAdaptations?: Record<string, "instintos" | "hiperagresion" | "depredadores">;
   /** Ventana de reacción abierta en el turno del rival (11.ª): quién decide y en qué momento. */
-  reaction?: { kind: "finMovimiento" | "inicioDisparo" | "finCarga"; player: 0 | 1 } | null;
+  reaction?: {
+    kind: "finMovimiento" | "inicioDisparo" | "finCarga" | "objetivo"; player: 0 | 1;
+    /** Ventana «objetivo»: la unidad atacada, la atacante y la orden de ataque que espera. */
+    target?: string; attacker?: string; pending?: import("./commands").Command;
+  } | null;
   /** Estratagemas de una vez por partida ya usadas por cada jugador. */
   oncePerBattle?: [string[], string[]];
   /** Movimientos de oleada hechos (ronda|jugador|fase|unidad): uno por fase. */

@@ -5,6 +5,7 @@ import { runMoraleTests } from "./morale";
 import { determineControl, scoreObjectives, updateSecured } from "./missions";
 import { primaryEndBattle, primaryEndCommand, primaryEndTurn, primaryStartBattle, primaryStartTurn } from "./primaries";
 import { surveilSweep } from "./operations";
+import { releaseDoomed } from "./melee";
 import { forceDomes, selectDoctrine, shadowInTheWarp } from "./eleventh";
 import { adaptiveBiology, bestAdaptation } from "./detachments";
 import { openReaction } from "./reactions";
@@ -53,6 +54,8 @@ export function advancePhase(s: GameState) {
   if (s.gameOver) return;
   if (s.phase === "despliegue") { startBattle(s); return; }
   const i = PHASES.indexOf(s.phase);
+  // Muerte digna / Frenesí mortal: al acabar la fase se retiran las que seguían en pie
+  if (s.phase === "combate") releaseDoomed(s, s.units.map((u) => u.id));
   // Vigilar al enemigo: quien acaba de mover a alcance de un objetivo con marcadores rivales, los quita
   if (s.primaries?.[s.active] === "vigilar" && s.rulesMode) {
     const moved = s.phase === "movimiento" ? Object.keys(s.turnLog.moves) : s.phase === "carga" ? Object.keys(s.turnLog.charges ?? {}) : s.phase === "combate" ? s.turnLog.fought ?? [] : [];
@@ -66,6 +69,8 @@ export function advancePhase(s: GameState) {
   if (s.rulesMode) updateSecured(s, s.phase === "movimiento");   // Alzar el estandarte, al acabar el movimiento
   if (i < PHASES.length - 1) {
     if (s.phase === "mando") primaryEndCommand(s);
+    // Lo que dura «hasta acabar la fase» (Regeneración rápida, Blindaje del desprecio, Muerte digna…)
+    delete s.turnLog.regen; delete s.turnLog.contempt; delete s.turnLog.undying;
     s.phase = PHASES[i + 1];
     if (s.phase === "movimiento") enterMovement(s);
     if (s.phase === "combate") { s.turnLog.fought = []; delete s.turnLog.fightPick; delete s.turnLog.counter; }
