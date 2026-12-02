@@ -143,7 +143,7 @@ export class ArmyDialog {
     const errs = SIDES.flatMap((f) => validateList(this.lists[f], f, settings.gameSize));
     if (errs.length) { this.notify("Corrige las listas antes de desplegar."); return; }
     applyMap(this.bus);
-    this.bus.dispatch({ type: "setArmies", legion: clone(this.lists.legion), swarm: clone(this.lists.swarm), mission: settings.mission, dispositions: settings.dispositions.map((f) => (f === "azar" ? null : f)) as [ForceDisposition | null, ForceDisposition | null], secondaries: settings.secondaries, ...(settings.conditions ? { conditions: settings.conditions } : {}) });
+    this.bus.dispatch({ type: "setArmies", legion: clone(this.lists.legion), swarm: clone(this.lists.swarm), mission: settings.mission, dispositions: settings.dispositions.map((f) => (f === "azar" ? null : f)) as [ForceDisposition | null, ForceDisposition | null], secondaries: settings.secondaries, firstTurn: "tirada", ...(settings.conditions ? { conditions: settings.conditions } : {}) });
     if (!this.bus.state.rulesMode) this.bus.dispatch({ type: "setRulesMode", on: true });
     this.hide();
     this.notify(`Ejércitos desplegados: ${listPoints(this.lists.legion)} y ${listPoints(this.lists.swarm)} puntos`);

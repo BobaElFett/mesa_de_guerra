@@ -1,6 +1,7 @@
+import { rollDice } from "../core/rng";
 import { LAST_ARRIVAL_ROUND, loseLateReserves } from "./reserves";
 import { note } from "./history";
-import type { GameState } from "../core/state";
+import { firstPlayer, GameState, secondPlayer } from "../core/state";
 import { runMoraleTests } from "./morale";
 import { determineControl, scoreObjectives, updateSecured } from "./missions";
 import { primaryEndBattle, primaryEndCommand, primaryEndTurn, primaryStartBattle, primaryStartTurn } from "./primaries";
@@ -81,16 +82,32 @@ export function advancePhase(s: GameState) {
   scoreObjectives(s, "final");
   primaryEndTurn(s);
   scoreSecondaries(s);
-  if (s.active === 1 && s.turn === LAST_ARRIVAL_ROUND) loseLateReserves(s);
-  if (s.active === 1 && s.turn >= MAX_ROUNDS) { primaryEndBattle(s); s.gameOver = true; return; }
+  if (s.active === secondPlayer(s) && s.turn === LAST_ARRIVAL_ROUND) loseLateReserves(s);
+  if (s.active === secondPlayer(s) && s.turn >= MAX_ROUNDS) { primaryEndBattle(s); s.gameOver = true; return; }
   endTurn(s);
 }
 
-/** Fin del despliegue: ronda 1, mando de la Legión (los PM iniciales ya están puestos). */
+/** 11.ª: al acabar el despliegue se tira (1D6 cada uno, empates se repiten) y quien gana juega el primer turno. */
+function rollFirstTurn(s: GameState) {
+  for (let g = 0; g < 20; g++) {
+    const [[a, b], rng] = rollDice(s.rng, 2, 6);
+    s.rng = rng;
+    s.rolls.push({ player: 0, turn: 0, sides: 6, results: [a] }, { player: 1, turn: 0, sides: 6, results: [b] });
+    if (a === b) continue;
+    s.first = a > b ? 0 : 1;
+    note(s, "turno", `Tirada para el primer turno: Legión ${a}, Enjambre ${b}. Empieza ${a > b ? "la Legión Astral" : "el Enjambre"}`, s.first);
+    return;
+  }
+  s.first = 0;
+}
+
+/** Fin del despliegue: tirada para el primer turno (11.ª) y ronda 1 (los PM iniciales ya están puestos). */
 function startBattle(s: GameState) {
-  if (s.rulesMode) note(s, "turno", "Empieza la batalla. Ronda 1: turno de la Legión Astral", 0);
+  if (s.rulesMode && s.firstTurnRoll) rollFirstTurn(s);
+  const f = firstPlayer(s);
+  if (s.rulesMode) note(s, "turno", `Empieza la batalla. Ronda 1: turno ${f === 0 ? "de la Legión Astral" : "del Enjambre"}`, f);
   s.turn = 1;
-  s.active = 0;
+  s.active = f;
   s.phase = "mando";
   s.turnLog = { moves: {}, origins: {} };
   primaryStartBattle(s);
@@ -103,7 +120,7 @@ function startBattle(s: GameState) {
 export function endTurn(s: GameState) {
   if (s.gameOver) return;
   if (s.phase === "despliegue") { startBattle(s); return; }
-  if (s.active === 1) {
+  if (s.active === secondPlayer(s)) {
     if (s.rulesMode && s.turn >= MAX_ROUNDS) { s.gameOver = true; return; }
     s.turn += 1;
   }

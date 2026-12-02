@@ -1,4 +1,4 @@
-import { GameState, PLAYERS } from "../core/state";
+import { firstPlayer, GameState, PLAYERS } from "../core/state";
 import { nextRandom } from "../core/rng";
 import { note, unitName } from "./history";
 import { addVp, controller, KillEntry, Objective, objectiveInRange } from "./missions";
@@ -101,7 +101,7 @@ const victimOf = (s: GameState, k: KillEntry) => s.units.find((u) => u.id === k.
 const enemyKillsNow = (s: GameState, p: P) => killsIn(s, s.turn, s.active).filter((k) => victimOf(s, k)?.faction !== PLAYERS[p]);
 /** Unidades de `p` destruidas en el turno anterior (el del rival). */
 function ownKillsPrev(s: GameState, p: P): KillEntry[] {
-  const prev = s.active === 0 ? { turn: s.turn - 1, during: 1 as P } : { turn: s.turn, during: 0 as P };
+  const prev = s.active === firstPlayer(s) ? { turn: s.turn - 1, during: opp(s.active) } : { turn: s.turn, during: opp(s.active) };
   return killsIn(s, prev.turn, prev.during).filter((k) => victimOf(s, k)?.faction === PLAYERS[p]);
 }
 const startedOnObjective = (s: GameState, unitId: string) => (s.turnStart?.onObjective ?? []).includes(unitId);

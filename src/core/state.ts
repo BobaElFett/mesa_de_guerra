@@ -143,6 +143,10 @@ export interface GameState {
   kills?: KillEntry[];       // unidades destruidas, en orden
   /** Misión asimétrica (#90): quién defiende. */
   defender?: 0 | 1;
+  /** Quién juega el primer turno de cada ronda (11.ª: tirada tras desplegar; sin valor, la Legión). */
+  first?: 0 | 1;
+  /** Se tira quién empieza al acabar el despliegue (las partidas normales; tutoriales y pruebas, la Legión). */
+  firstTurnRoll?: boolean;
   /** Batalla de la campaña que se juega (1-3, #70). */
   campaignBattle?: number;
   /** Condiciones de batalla (#68). */
@@ -193,6 +197,9 @@ export interface GameState {
 }
 
 export const PLAYERS: Faction[] = ["legion", "swarm"];
+/** Jugador del primer turno de cada ronda y el del segundo. */
+export const firstPlayer = (s: Pick<GameState, "first">): 0 | 1 => s.first ?? 0;
+export const secondPlayer = (s: Pick<GameState, "first">): 0 | 1 => (1 - (s.first ?? 0)) as 0 | 1;
 
 /** Mesa inicial: una escuadra de la Legión y un enjambre de Garras desplegados. */
 export function createInitialState(seed: number): GameState {

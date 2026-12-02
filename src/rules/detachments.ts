@@ -92,7 +92,8 @@ export function bestAdaptation(s: GameState, faction: Faction = "swarm"): Adapta
 }
 
 /** Se puede cambiar durante la ronda 1 hasta que acaba el mando del Enjambre. */
-export const adaptationOpen = (s: GameState) => !!s.rulesMode && s.turn === 1 && !(s.active === 1 && s.phase !== "mando");
+/** En la ronda 1, hasta que acaba el primer mando del Enjambre. */
+export const adaptationOpen = (s: GameState) => !!s.rulesMode && s.turn === 1 && (s.active === 1 ? s.phase === "mando" : (s.first ?? 0) === 0);
 
 export function setAdaptation(s: GameState, a: AdaptationId): boolean {
   if (!adaptationOpen(s)) return false;

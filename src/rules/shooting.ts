@@ -380,7 +380,7 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
   const adapted = !extra.mortal && attacker.enhancement === "adaptado" && !(s.turnLog.adapted ?? []).includes(unitId);
   if (adapted) notes.push("repite un fallo al impactar (Perfectamente adaptado)");
   if (extra.cover) notes.push("objetivo en cobertura (−1 a la HP)");
-  const dome = (target.domeUntil ?? 0) > s.turn * 2 + s.active && (tds.profile.Inv ?? 7) > 4;
+  const dome = (target.domeUntil ?? 0) > turnIndex(s) && (tds.profile.Inv ?? 7) > 4;
   if (dome) notes.push("invulnerable 4+ (Cúpula de fuerza)");
   if (underCommand(s, unitId) && !extra.overwatch) notes.push("repite los 1 al impactar (Sabiduría de los antiguos)");
   if (attacker.veteran && !extra.mortal) notes.push("repite los 1 al herir (veterana)");

@@ -99,7 +99,8 @@ export function battleShockTest(s: GameState, unitId: string, mod: number, why: 
 }
 
 /** Índice del turno en curso (ronda·2 + jugador), para efectos «hasta tu siguiente turno». */
-export const turnIndex = (s: GameState) => s.turn * 2 + s.active;
+/** Índice del turno en curso (crece de turno en turno, empiece quien empiece la ronda). */
+export const turnIndex = (s: GameState) => s.turn * 2 + (s.active === (s.first ?? 0) ? 0 : 1);
 
 /** Cúpula de fuerza: al empezar el movimiento, cada psíquico tira 1D6 (1: su formación, desmoralizada). */
 export function forceDomes(s: GameState) {

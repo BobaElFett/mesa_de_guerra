@@ -3,6 +3,7 @@ import { nextRandom } from "../core/rng";
 import { ArmyEntry, ArmyList, listPoints, POINTS_LIMIT, unitLimit, validateList } from "./armies";
 import { DATASHEETS, Datasheet, DatasheetId } from "./datasheets";
 import { canReserve, deepStrikes } from "./reserves";
+import { ENHANCEMENT_IDS, ENHANCEMENTS } from "./detachments";
 
 // Listas al azar (#82): una lista válida de hasta 1.000 puntos (o los que se pidan), con un personaje (que lidera si
 // puede), equipo opcional y, a veces, reservas. Con semilla, para repetirla y para las pruebas.
@@ -47,6 +48,17 @@ export function randomList(faction: Faction, seed: number, limit = POINTS_LIMIT)
         && !units.some((o) => o !== c && o.leads === units.indexOf(u) && !!DATASHEETS[o.datasheet].support === !!cd.support));
       if (i >= 0) c.leads = i;
     });
+    // Mejoras (11.ª): cada personaje, con un 60 %, una que pueda llevar y quepa (con otra semilla, para no
+    // cambiar el resto de la lista)
+    let st2 = (seed ^ 0x5bd1e995) >>> 0;
+    const rnd2 = () => { const [r, s] = nextRandom(st2); st2 = s; return r; };
+    for (const u of units) {
+      const ds = DATASHEETS[u.datasheet];
+      if (!ds.character || rnd2() >= 0.6) continue;
+      const free = ENHANCEMENT_IDS.filter((e) => ENHANCEMENTS[e].faction === faction && ENHANCEMENTS[e].who(ds)
+        && !units.some((o) => o.enhancement === e) && listPoints({ units }) + ENHANCEMENTS[e].points <= limit);
+      if (free.length) u.enhancement = free[Math.floor(rnd2() * free.length)];
+    }
     // Reservas (a veces), sin pasar de la mitad de los puntos
     for (const u of units) {
       if (u.leads !== undefined || !canReserve(DATASHEETS[u.datasheet]) || rnd() < (deepStrikes(DATASHEETS[u.datasheet]) ? 0.5 : 0.88)) continue;

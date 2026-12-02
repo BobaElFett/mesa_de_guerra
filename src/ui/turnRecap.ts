@@ -1,4 +1,4 @@
-import { GameState, PLAYERS } from "../core/state";
+import { firstPlayer, GameState, PLAYERS, secondPlayer } from "../core/state";
 import { recapHtml, turnRecap } from "../rules/recap";
 
 // Resumen del turno rival (#100): al volver a tu turno, una tarjeta con lo que hizo la IA (o tu
@@ -23,7 +23,7 @@ export class TurnRecapBox {
     const changed = s.active !== this.lastActive || s.turn !== this.lastTurn;
     if (!changed) { if (!this.el.hidden && s.phase !== "mando") this.hide(); return; }
     // Retroceso (deshacer o repetición): se olvida el resumen
-    const back = this.lastTurn > s.turn || (this.lastTurn === s.turn && this.lastActive === 1 && s.active === 0);
+    const back = this.lastTurn > s.turn || (this.lastTurn === s.turn && this.lastActive === secondPlayer(s) && s.active === firstPlayer(s));
     this.lastActive = s.active; this.lastTurn = s.turn;
     if (back) { this.start = null; this.hide(); return; }
     const other = (1 - s.active) as 0 | 1;

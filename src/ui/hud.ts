@@ -7,7 +7,7 @@ import { pieceWeaponIds, unitCost, abilityLabel } from "../rules/datasheets";
 import { isPsyker, powerOf, psychicBlocked } from "../rules/psychic";
 import { CHOICE_NAME, hasStrat, STRAT_IDS, StratId, STRATAGEMS, stratBlocked, stratCost } from "../rules/stratagems";
 import { formation, underCommand } from "../rules/leaders";
-import { DOCTRINES } from "../rules/eleventh";
+import { DOCTRINES, turnIndex } from "../rules/eleventh";
 import { ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
 import { CommandBus } from "../core/commands";
 import { FACTIONS, GameState, PLAYERS, RollRecord, TERRAIN } from "../core/state";
@@ -67,7 +67,7 @@ function singleCard(s: GameState, uid: string, inFormation = false): string {
     unit.faction === "legion" && s.unitDoctrines?.[uid] ? `<span class="badge lead" title="Estrategia adaptativa: ${DOCTRINES[s.unitDoctrines[uid]].text}">${DOCTRINES[s.unitDoctrines[uid]].name} (propia)</span>` : "",
     (() => { const a = adaptationOf(s, uid); return a ? `<span class="badge${s.unitAdaptations?.[uid] ? " lead" : ""}" title="Flota de invasión: ${ADAPTATIONS[a].text}">${ADAPTATIONS[a].name}</span>` : ""; })(),
     unit.enhancement ? `<span class="badge lead" title="${ENHANCEMENTS[unit.enhancement].text}">${ENHANCEMENTS[unit.enhancement].name}</span>` : "",
-    (unit.domeUntil ?? 0) > s.turn * 2 + s.active ? `<span class="badge lead" title="${UNIT_ABILITY_TEXT.cupula.text}">Cúpula 4+</span>` : "",
+    (unit.domeUntil ?? 0) > turnIndex(s) ? `<span class="badge lead" title="${UNIT_ABILITY_TEXT.cupula.text}">Cúpula 4+</span>` : "",
     leaderBadge(s, uid),
   ].join("");
   const F = FACTIONS[unit.faction];

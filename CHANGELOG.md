@@ -2,6 +2,13 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.58 · fase 39, primer turno por tirada y mejoras en las listas al azar (#166–#168)
+- **Primer turno (#166):** como en la 11.ª, al acabar el despliegue cada bando tira 1D6 (los empates se repiten) y quien gana juega el primer turno de todas las rondas. Hasta ahora empezaba siempre la Legión. La partida acaba tras el 5.º turno del que juega segundo, y lo que dependía del orden (puntuar al acabar la ronda, la cúpula, las reservas que no llegan, los retos de ronda) sigue al jugador que empieza. En los tutoriales y los retos empieza la Legión, como antes.
+- **Listas al azar con mejoras (#167):** cada personaje lleva, con un 60 %, una mejora que pueda llevar y quepa en los puntos. La IA las usa en sus partidas.
+- **Equilibrio (#168):** 150 partidas IA contra IA con disposiciones, tirada y mejoras: Legión 58 % – Enjambre 42 % (antes 67–33). Quien empieza gana el 66 % de las partidas: la Legión, el 75 % cuando empieza; el Enjambre, el 58 %.
+- Reglas leídas en Wahapedia (Mission Deck 2026-27, paso 10: *Determine First Turn*).
+- Pruebas nuevas en `tests/firstTurn39.test.ts`.
+
 ## 0.57 · fase 38, reacciones al ser elegido como objetivo (#162–#165)
 - **Ventana «al ser elegido como objetivo» (#162):** cuando el rival dispara o combate contra una unidad tuya, la partida se para antes de tirar y el cuadro dice quién va a atacar a quién. Se pregunta una vez por atacante y objetivo en cada fase; si no hay PM ni estratagemas posibles, no se abre. La IA también la usa, según las bajas que espera.
 - **Estratagemas de la Legión (#163):**

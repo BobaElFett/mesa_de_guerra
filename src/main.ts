@@ -762,7 +762,7 @@ document.addEventListener("visibilitychange", () => net.refresh());
 document.getElementById("test-armies")!.addEventListener("click", () => {
   applyMap(bus);
   const t = testLists(settings.gameSize);
-  bus.dispatch({ type: "setArmies", legion: t.legion, swarm: t.swarm, mission: settings.mission });
+  bus.dispatch({ type: "setArmies", legion: t.legion, swarm: t.swarm, mission: settings.mission, firstTurn: "tirada" });
   if (!bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: true });
   tables.hide();
   cam.reset();
@@ -1023,7 +1023,7 @@ menu.onQuick = (q) => {
   settings.conditions = q.conditions ?? ""; saveSettings();
   const myFd = q.disposition && q.disposition !== "azar" ? q.disposition : null;
   const fds: [ForceDisposition | null, ForceDisposition | null] = q.side === "legion" ? [myFd, null] : q.side === "swarm" ? [null, myFd] : [null, null];
-  bus.dispatch({ type: "setArmies", legion: lists.legion, swarm: lists.swarm, mission: q.mission, dispositions: fds, secondaries: q.secondaries ?? true, ...(q.conditions ? { conditions: q.conditions } : {}) });
+  bus.dispatch({ type: "setArmies", legion: lists.legion, swarm: lists.swarm, mission: q.mission, dispositions: fds, secondaries: q.secondaries ?? true, firstTurn: "tirada", ...(q.conditions ? { conditions: q.conditions } : {}) });
   if (!bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: true });
   ai.paused = false;
   controls.selected.clear(); controls.onSelectionChange();
@@ -1048,7 +1048,7 @@ campaign.onPlay = (c, n) => {
   settings.aiLevel = c.level;
   saveSettings();
   bus.dispatch({ type: "setTerrain", pieces: randomMap(c.seed + n * 7919) });
-  bus.dispatch({ type: "setArmies", legion: c.lists.legion, swarm: c.lists.swarm, mission: b.mission, campaign: n, ...(b.conditions ? { conditions: b.conditions } : {}) });
+  bus.dispatch({ type: "setArmies", legion: c.lists.legion, swarm: c.lists.swarm, mission: b.mission, campaign: n, firstTurn: "tirada", ...(b.conditions ? { conditions: b.conditions } : {}) });
   if (!bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: true });
   ai.paused = false;
   controls.selected.clear(); controls.onSelectionChange();

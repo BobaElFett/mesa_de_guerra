@@ -40,7 +40,7 @@ export type Command =
   /** Sustituye la escenografía por un mapa entero (#51). */
   | { type: "setTerrain"; pieces: TerrainPiece[] }
   /** Sustituye los ejércitos por dos listas desplegadas en sus zonas. */
-  | { type: "setArmies"; legion: ArmyList; swarm: ArmyList; mission?: MissionId; dispositions?: [ForceDisposition | null, ForceDisposition | null]; conditions?: "noche" | "tormenta"; campaign?: number; secondaries?: boolean }
+  | { type: "setArmies"; legion: ArmyList; swarm: ArmyList; mission?: MissionId; dispositions?: [ForceDisposition | null, ForceDisposition | null]; conditions?: "noche" | "tormenta"; campaign?: number; secondaries?: boolean; firstTurn?: "tirada" }
   /** Objetivos secundarios (#97): descartar una orden de la mano por 1 PM. */
   | { type: "startAction"; unit: string; action: ActionId; objective?: string; area?: string; target?: string }
   | { type: "discardSecondary"; id: SecondaryId }
@@ -167,6 +167,8 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       if (cmd.conditions) s.conditions = cmd.conditions; else delete s.conditions;
       if (cmd.campaign) s.campaignBattle = cmd.campaign; else delete s.campaignBattle;
       setupSecondaries(s, !!cmd.secondaries);
+      delete s.first;
+      if (cmd.firstTurn === "tirada") s.firstTurnRoll = true; else delete s.firstTurnRoll;
       break;
     }
     case "discardSecondary": discardSecondary(s, cmd.id); break;

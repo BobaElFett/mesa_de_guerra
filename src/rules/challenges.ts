@@ -1,5 +1,5 @@
 import type { CommandBus, PieceMove } from "../core/commands";
-import { Faction, GameState, TerrainPiece } from "../core/state";
+import { Faction, firstPlayer, GameState, TerrainPiece } from "../core/state";
 import type { ArmyList } from "./armies";
 import { MissionId, objectiveStatus } from "./missions";
 
@@ -34,7 +34,7 @@ const alive = (s: GameState, f: Faction) => s.pieces.filter((p) => p.faction ===
 const wiped = (s: GameState, unitId: string | undefined) => !!unitId && !s.pieces.some((p) => p.unit === unitId);
 const NOT_YET: ChallengeResult = { over: false, stars: 0, text: "" };
 /** ¿Acaba de empezar la ronda `r` (turno de la Legión)? */
-const roundStarted = (s: GameState, r: number) => s.turn >= r && s.active === 0;
+const roundStarted = (s: GameState, r: number) => s.turn >= r && s.active === firstPlayer(s);
 
 export const CHALLENGES: Challenge[] = [
   {
@@ -95,7 +95,7 @@ export const CHALLENGES: Challenge[] = [
       // Al acabar el turno del Enjambre (empieza el de la Legión), ¿es suya la base?
       const base = (s.objectives ?? []).find((o) => o.name === "Base Legión");
       const key = `${s.turn}`;
-      if (base && s.active === 0 && s.turn >= 2 && !memo[key]) {
+      if (base && s.active === firstPlayer(s) && s.turn >= 2 && !memo[key]) {
         memo[key] = 1;
         if (objectiveStatus(s, base).holder === 1) { const r = s.turn - 1; return { over: true, stars: (r <= 1 ? 3 : r === 2 ? 2 : 1), text: `La base cae en la ronda ${r}.` }; }
       }
@@ -141,7 +141,7 @@ export const CHALLENGES: Challenge[] = [
     check(s, memo) {
       const heart = (s.objectives ?? []).find((o) => o.name === "Corazón");
       const key = `${s.turn}`;
-      if (heart && s.active === 0 && s.turn >= 2 && s.turn <= 4 && !memo[key]) {
+      if (heart && s.active === firstPlayer(s) && s.turn >= 2 && s.turn <= 4 && !memo[key]) {
         memo[key] = 1;
         if (objectiveStatus(s, heart).holder === 0) memo.held = (memo.held ?? 0) + 1;
       }
