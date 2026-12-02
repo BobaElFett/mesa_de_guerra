@@ -1,3 +1,4 @@
+import { APP_VERSION } from "./version";
 import { desperateEscape, floatingDeath } from "../rules/eleventh";
 import { discardSecondary, SecondaryId, setupSecondaries } from "../rules/secondaries";
 import { applyArrival } from "../rules/reserves";
@@ -297,6 +298,8 @@ function clamp(v: number, lo: number, hi: number) {
 
 export interface SavedTable {
   v: 1;
+  /** Versión del juego que la guardó (desde la 0.58.1): con otras reglas, las órdenes no dan lo mismo. */
+  app?: string;
   seed: number;
   log: Command[];
   cursor: number;
@@ -353,11 +356,17 @@ export class CommandBus {
   }
 
   private applyLoad(saved: SavedTable) {
+    const before = { seed: this.seed, initial: this.initial, log: this.log, cursor: this.cursor, state: this.state };
     this.seed = saved.seed;
     this.initial = createInitialState(saved.seed);
     this.log = saved.log.slice();
     this.cursor = Math.min(saved.cursor, this.log.length);
-    this.state = this.replay();
+    try { this.state = this.replay(); } catch (err) {
+      // Una mesa que no se puede rehacer (de otra versión): se queda la de antes
+      Object.assign(this, before);
+      console.error(err);
+      throw new Error("No se puede cargar esta mesa: es de otra versión del juego y sus órdenes ya no valen.");
+    }
     this.emit(null);
   }
 
@@ -477,7 +486,7 @@ export class CommandBus {
   get nextCommand(): Command | null { return this.cursor < this.log.length ? this.log[this.cursor] : null; }
 
   serialize(): SavedTable {
-    return { v: 1, seed: this.seed, log: this.log.slice(), cursor: this.cursor };
+    return { v: 1, app: APP_VERSION, seed: this.seed, log: this.log.slice(), cursor: this.cursor };
   }
 
   private replay(): GameState {

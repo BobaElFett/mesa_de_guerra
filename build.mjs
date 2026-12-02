@@ -5,6 +5,7 @@ import * as esbuild from "esbuild";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 
 const watch = process.argv.includes("--watch");
+const { version } = JSON.parse(await readFile("package.json", "utf8"));
 
 async function inline(result) {
   const js = result.outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
@@ -22,6 +23,7 @@ const options = {
   minify: !watch && !process.env.NOMIN,
   sourcemap: watch ? "inline" : false,
   write: false,
+  define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [{ name: "inline-html", setup(b) { b.onEnd((r) => r.errors.length || inline(r)); } }],
 };
 

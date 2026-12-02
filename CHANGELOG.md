@@ -2,6 +2,12 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.58.1 · arreglos: arranque con una partida guardada antigua y juego en línea entre versiones (#169, #170)
+- **El juego no cargaba (#169):** al abrirlo se rehacía la partida a medias guardada en el navegador con las órdenes de una versión anterior; con las reglas nuevas podían fallar y el juego se quedaba sin cargar (los botones no respondían; en incógnito sí funcionaba). Ahora cada partida guardada lleva la versión del juego: si es de otra versión, o falla al rehacerse, se aparta a *Mesas guardadas* («Partida a medias (v0.xx)»), se empieza con la mesa limpia y un aviso lo explica. Las mesas guardadas de otra versión se pueden abrir, con un aviso de que pueden no quedar igual; si no se pueden rehacer, se queda la mesa de antes.
+- **En línea (#170):** al conectar se comprueba que los dos tenéis la misma versión del juego; si no, los dos veis qué versión tiene cada uno, en lugar de unas mesas que no coinciden y se resincronizan sin parar. Protocolo 2: una versión anterior a esta también avisa de la diferencia.
+- Comprobado con dos pestañas: una partida entera en línea IA contra IA, con las ventanas de reacción, acaba igual en los dos lados y sin resincronizar.
+- La versión sale de `package.json` al compilar.
+
 ## 0.58 · fase 39, primer turno por tirada y mejoras en las listas al azar (#166–#168)
 - **Primer turno (#166):** como en la 11.ª, al acabar el despliegue cada bando tira 1D6 (los empates se repiten) y quien gana juega el primer turno de todas las rondas. Hasta ahora empezaba siempre la Legión. La partida acaba tras el 5.º turno del que juega segundo, y lo que dependía del orden (puntuar al acabar la ronda, la cúpula, las reservas que no llegan, los retos de ronda) sigue al jugador que empieza. En los tutoriales y los retos empieza la Legión, como antes.
 - **Listas al azar con mejoras (#167):** cada personaje lleva, con un 60 %, una mejora que pueda llevar y quepa en los puntos. La IA las usa en sus partidas.

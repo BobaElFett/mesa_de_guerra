@@ -10,13 +10,14 @@ import type { MissionId } from "../rules/missions";
 // queda. Como todo es determinista (la semilla va en el estado), los dos llegan a la misma
 // mesa; si alguna vez la huella no coincide, el invitado pide la partida entera.
 
-export const PROTOCOL = 1;
+// 2 (v0.58.1): el saludo lleva la versión del juego; con reglas distintas las mesas no coinciden.
+export const PROTOCOL = 2;
 
 export type Role = "host" | "guest";
 
 export type NetMsg =
-  | { t: "hello"; v: number; name: string }
-  | { t: "welcome"; v: number; name: string; hostSide: Faction; snapshot: SavedTable; issuers: Role[]; seq: number }
+  | { t: "hello"; v: number; name: string; app?: string }
+  | { t: "welcome"; v: number; app?: string; name: string; hostSide: Faction; snapshot: SavedTable; issuers: Role[]; seq: number }
   | { t: "req"; op: BusOp }
   | { t: "op"; seq: number; op: BusOp; by: Role; hash: string }
   | { t: "reject"; reason: string }

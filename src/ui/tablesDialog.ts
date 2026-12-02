@@ -1,3 +1,4 @@
+import { APP_VERSION, shortVersion } from "../core/version";
 import { CommandBus } from "../core/commands";
 import {
   readLibrary, saveToLibrary, removeFromLibrary, toFile, parseFile, fileName,
@@ -104,11 +105,12 @@ export class TablesDialog {
 
   // --- Interno -----------------------------------------------------------
   private load(e: LibraryEntry) {
-    this.bus.load(e.table);
+    try { this.bus.load(e.table); } catch (err) { this.msg(err instanceof Error ? err.message : "No se pudo cargar.", true); return; }
     this.setName(e.name);
     this.onLoaded();
     this.hide();
-    toast(`Cargada «${e.name}»`);
+    const other = e.table.app !== APP_VERSION && APP_VERSION !== "dev";
+    toast(`Cargada «${e.name}»${other ? `. Se guardó con ${e.table.app ? shortVersion(e.table.app) : "una versión anterior"}: con las reglas de ahora puede no quedar igual` : ""}`);
   }
 
   private download(name: string, table: ReturnType<CommandBus["serialize"]>) {

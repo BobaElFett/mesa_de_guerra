@@ -10,7 +10,8 @@ import { formation, formationModels } from "./rules/leaders";
 import * as THREE from "three";
 import { CommandBus } from "./core/commands";
 import { freshSeed } from "./core/rng";
-import { readTable, writeTable } from "./core/save";
+import { clearTable, readTable, saveToLibrary, writeTable } from "./core/save";
+import { APP_VERSION, shortVersion } from "./core/version";
 import { BASE_RADIUS, GameState } from "./core/state";
 import { hasStrat, STRATAGEMS, stratCost } from "./rules/stratagems";
 import { TableCamera } from "./camera/tableCamera";
@@ -148,8 +149,26 @@ function applyGraphics() {
 const table = new Table();
 scene.add(table.group);
 
-const saved = readTable();
-const bus = saved ? CommandBus.restore(saved) : new CommandBus(freshSeed());
+// La mesa a medias se rehace con sus órdenes. Si la guardó otra versión (otras reglas), no se rehace:
+// se aparta a Mesas guardadas y se empieza con la mesa limpia; si algo falla al rehacerla, igual.
+let startupNotice: string | null = null;
+const bus = (() => {
+  const saved = readTable();
+  if (!saved) return new CommandBus(freshSeed());
+  const keep = (why: string) => {
+    const from = saved.app ? shortVersion(saved.app) : "una versión anterior";
+    const name = `Partida a medias (${from})`;
+    saveToLibrary(name, saved, { round: 0, active: 0, commands: saved.log.length });
+    clearTable();
+    startupNotice = `${why} Está en Mesas guardadas como «${name}».`;
+    return new CommandBus(freshSeed());
+  };
+  if (saved.app !== APP_VERSION && APP_VERSION !== "dev") return keep("La partida a medias era de otra versión del juego y no se puede seguir con las reglas de ahora.");
+  try { return CommandBus.restore(saved); } catch (err) {
+    console.error(err);
+    return keep("No se pudo rehacer la partida a medias.");
+  }
+})();
 
 const pieces = new PiecesView();
 scene.add(pieces.group);
@@ -859,6 +878,7 @@ function refresh(_s?: unknown, cmd?: Command | null) {
 }
 bus.onChange(refresh);
 refresh();
+if (startupNotice) { const t = startupNotice; setTimeout(() => toast(t), 1200); }
 
 // --- Teclado -------------------------------------------------------------
 window.addEventListener("keydown", (e) => {
