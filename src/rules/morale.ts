@@ -1,3 +1,5 @@
+import { nearLinchpin } from "./detachments";
+import { unitLd } from "./eleventh";
 import { attachedGroup, formation, ledBy } from "./leaders";
 import { note, unitName } from "./history";
 import { GameState, PLAYERS } from "../core/state";
@@ -65,7 +67,7 @@ export function synapticUnit(s: GameState, unitId: string): boolean {
 
 /** ¿Está esta unidad del Enjambre a 6" de una miniatura sináptica (también ella misma)? */
 export function inSynapse(s: GameState, unitId: string): boolean {
-  return within(s, unitId, (id) => synapticUnit(s, id));
+  return within(s, unitId, (id) => synapticUnit(s, id)) || (s.units.find((x) => x.id === unitId)?.faction === "swarm" && nearLinchpin(s, unitId));
 }
 
 /** Aterrador (#62): ¿hay un enemigo con Aterrador a 6" o menos? Entonces −1 al Liderazgo. */
@@ -92,7 +94,7 @@ export function runMoraleTests(s: GameState): MoraleEntry[] {
     const members = group.map((id) => s.units.find((x) => x.id === id)!);
     const shocked = members.some((m) => m.shocked);
     if (!shocked && !belowHalf(s, u.id)) continue;
-    const need = Math.min(...members.map((m) => DATASHEETS[m.datasheet].profile.Ld)) + (nearTerror(s, u.id) ? 1 : 0);
+    const need = Math.min(...members.map((m) => unitLd(s, m.id))) + (nearTerror(s, u.id) ? 1 : 0);
     // Sinapsis (11.ª): 3D6
     const [d, rng] = rollDice(s.rng, inSynapse(s, u.id) ? 3 : 2, 6);
     s.rng = rng;

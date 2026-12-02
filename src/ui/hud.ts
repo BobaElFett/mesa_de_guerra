@@ -5,9 +5,10 @@ import { outcome } from "../rules/missions";
 import { adjustingArrival, arrivalBlocked, ENEMY_ZONE_ROUND, groupDeepStrikes, reserveUnits, LAST_ARRIVAL_ROUND } from "../rules/reserves";
 import { pieceWeaponIds, unitCost, abilityLabel } from "../rules/datasheets";
 import { isPsyker, powerOf, psychicBlocked } from "../rules/psychic";
-import { hasStrat, STRAT_IDS, StratId, STRATAGEMS, stratBlocked, stratCost } from "../rules/stratagems";
+import { CHOICE_NAME, hasStrat, STRAT_IDS, StratId, STRATAGEMS, stratBlocked, stratCost } from "../rules/stratagems";
 import { formation, underCommand } from "../rules/leaders";
 import { DOCTRINES } from "../rules/eleventh";
+import { ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
 import { CommandBus } from "../core/commands";
 import { FACTIONS, GameState, PLAYERS, RollRecord, TERRAIN } from "../core/state";
 import { PHASES, PHASE_INFO, MAX_ROUNDS, Phase } from "../rules/turn";
@@ -63,7 +64,9 @@ function singleCard(s: GameState, uid: string, inFormation = false): string {
     belowHalf(s, uid) && !unit.shocked ? `<span class="badge warnb">A la mitad o menos</span>` : "",
     unit.faction === "swarm" && inSynapse(s, uid) ? `<span class="badge syn" title="${UNIT_ABILITY_TEXT.sinaptico.text}">En sinapsis</span>` : "",
     unit.faction === "legion" && s.rulesMode && s.doctrine ? `<span class="badge" title="${DOCTRINES[s.doctrine].text}">${DOCTRINES[s.doctrine].name}</span>` : "",
-    unit.faction === "swarm" && s.rulesMode ? `<span class="badge" title="Flota de invasión: Sostenida 1 contra infantería">Instintos de enjambre</span>` : "",
+    unit.faction === "legion" && s.unitDoctrines?.[uid] ? `<span class="badge lead" title="Estrategia adaptativa: ${DOCTRINES[s.unitDoctrines[uid]].text}">${DOCTRINES[s.unitDoctrines[uid]].name} (propia)</span>` : "",
+    (() => { const a = adaptationOf(s, uid); return a ? `<span class="badge${s.unitAdaptations?.[uid] ? " lead" : ""}" title="Flota de invasión: ${ADAPTATIONS[a].text}">${ADAPTATIONS[a].name}</span>` : ""; })(),
+    unit.enhancement ? `<span class="badge lead" title="${ENHANCEMENTS[unit.enhancement].text}">${ENHANCEMENTS[unit.enhancement].name}</span>` : "",
     (unit.domeUntil ?? 0) > s.turn * 2 + s.active ? `<span class="badge lead" title="${UNIT_ABILITY_TEXT.cupula.text}">Cúpula 4+</span>` : "",
     leaderBadge(s, uid),
   ].join("");
@@ -194,7 +197,7 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
       if (o.blocked) html += `<div class="dim">${o.blocked}</div>`;
       else if (!o.targets.length) html += `<div class="dim">No hay enemigos.</div>`;
       else for (const t of o.targets) {
-        const p = chance2d6(t.need - (hasStrat(s, "hambre", uid) ? 2 : 0), hasStrat(s, "repeticion", uid));
+        const p = chance2d6(t.need, hasStrat(s, "repeticion", uid));
         html += `<div class="shoot-row"><button data-aim="${t.unit}" data-target="${t.unit}"${t.blocked ? " disabled" : ""}>${t.name}</button> <span class="dim">${fmtIn(t.distance)}${t.blocked ? ` · ${t.blocked}` : ` · ${t.need}+ en 2D6 · ${Math.round(p * 100)} %`}</span></div>`;
       }
     }
@@ -258,6 +261,9 @@ function stratButtons(s: GameState, uid: string): string {
     if (hasStrat(s, id, uid)) return `<span class="badge lead" title="${st.text}">${st.name} activa</span>`;
     const why = stratBlocked(s, id, uid);
     if (st.needsTarget) return `<span class="badge" title="${st.text}${why ? ` — ${why}` : ""}">${st.name} · ${stratCost(s, id, uid)} PM: ${why ?? "haz clic en el enemigo"}</span>`;
+    // Con opciones (doctrina, hiperadaptación): un botón por opción
+    if (st.choices) return st.choices.filter((c) => !(id === "imperativo" && c === s.adaptation)).map((c) =>
+      `<button data-strat="${id}|${uid}|${c}"${why ? " disabled" : ""} title="${st.text}${why ? ` — ${why}` : ""}">${st.name}: ${CHOICE_NAME[c]} · ${stratCost(s, id, uid)} PM</button>`).join(" ");
     return `<button data-strat="${id}|${uid}"${why ? " disabled" : ""} title="${st.text}${why ? ` — ${why}` : ""}">${st.name} · ${stratCost(s, id, uid)} PM</button>`;
   }).join(" ") + `</div>`;
 }
@@ -304,7 +310,7 @@ export class Hud {
       const am = (e.target as HTMLElement).closest("button[data-aim]") as HTMLButtonElement | null;
       if (am && !am.disabled) this.onAim(am.dataset.aim!);
       const st = (e.target as HTMLElement).closest("button[data-strat]") as HTMLButtonElement | null;
-      if (st && !st.disabled) { const [id, u] = st.dataset.strat!.split("|"); bus.dispatch({ type: "stratagem", id: id as StratId, unit: u }); }
+      if (st && !st.disabled) { const [id, u, choice] = st.dataset.strat!.split("|"); bus.dispatch({ type: "stratagem", id: id as StratId, unit: u, ...(choice ? { choice } : {}) }); }
       const ac = (e.target as HTMLElement).closest("button[data-action]") as HTMLButtonElement | null;
       if (ac && !ac.disabled) {
         const [id, u, objective, area, target] = ac.dataset.action!.split("|");
@@ -314,6 +320,10 @@ export class Hud {
     $("reserves").addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest("button[data-arrive]") as HTMLButtonElement | null;
       if (b && !b.disabled) this.onArrive(b.dataset.arrive!);
+      const d = (e.target as HTMLElement).closest("button[data-doctrine]") as HTMLButtonElement | null;
+      if (d && !d.disabled) bus.dispatch({ type: "setDoctrine", doctrine: (d.dataset.doctrine || null) as DoctrineId | null });
+      const a = (e.target as HTMLElement).closest("button[data-adapt]") as HTMLButtonElement | null;
+      if (a && !a.disabled) bus.dispatch({ type: "setAdaptation", adaptation: a.dataset.adapt as AdaptationId });
     });
     $("sel").addEventListener("mouseover", (e) => {
       const b = (e.target as HTMLElement).closest("button[data-target]") as HTMLButtonElement | null;
@@ -408,7 +418,9 @@ export class Hud {
   private renderReserves(s: GameState) {
     const el = $("reserves");
     const list = s.rulesMode && !s.gameOver ? reserveUnits(s) : [];
-    if (!list.length) { el.hidden = true; el.innerHTML = ""; return; }
+    const det = this.detachmentChoices(s);
+    if (!list.length && !det) { el.hidden = true; el.innerHTML = ""; return; }
+    if (!list.length) { if (el.innerHTML !== det) el.innerHTML = det; el.hidden = false; return; }
     const name = (u: (typeof list)[number]) => `<b style="color:${FACTIONS[u.faction].color}">${DATASHEETS[u.datasheet]?.name ?? u.datasheet}</b>`;
     let html = "";
     if (s.phase === "despliegue") {
@@ -423,8 +435,26 @@ export class Hud {
         html = `<span class="dim">En reserva: ${list.map(name).join(", ")}</span>`;
       }
     }
+    html = det + html;
     if (el.innerHTML !== html) el.innerHTML = html;
     el.hidden = false;
+  }
+
+  /** Doctrina de la Legión (en su mando) e hiperadaptación del Enjambre (en la ronda 1). */
+  private detachmentChoices(s: GameState): string {
+    if (!s.rulesMode || s.gameOver) return "";
+    const can = (f: "legion" | "swarm") => s.units.some((u) => u.faction === f && this.canAct(u.id));
+    let html = "";
+    if (PLAYERS[s.active] === "legion" && s.phase === "mando" && can("legion")) {
+      html += `<span title="Disciplina del Códice: cada doctrina una vez por partida y una de ellas dos veces">Doctrina:</span> `
+        + DOCTRINE_IDS.map((d) => `<button data-doctrine="${d}"${s.doctrine === d ? ' class="on"' : ""}${doctrineAvailable(s, d) || s.doctrine === d ? "" : " disabled"} title="${DOCTRINES[d].text} (usada ${s.doctrineUses?.[d] ?? 0} vez/veces)">${DOCTRINES[d].name.replace("Doctrina ", "")}</button>`).join(" ")
+        + ` <button data-doctrine=""${!s.doctrine ? ' class="on"' : ""}>Ninguna</button> `;
+    }
+    if (adaptationOpen(s) && can("swarm")) {
+      html += `<span title="Flota de invasión: se elige al empezar la ronda 1 y vale toda la partida">Hiperadaptación:</span> `
+        + ADAPTATION_IDS.map((a) => `<button data-adapt="${a}"${s.adaptation === a ? ' class="on"' : ""} title="${ADAPTATIONS[a].text}">${ADAPTATIONS[a].name}</button>`).join(" ") + " ";
+    }
+    return html;
   }
 
   /** Abrir el Códice en una unidad (#91). */

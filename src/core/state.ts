@@ -80,6 +80,8 @@ export interface Unit {
   spent?: string[];
   /** Cúpula de fuerza (11.ª): invulnerable 4+ hasta el comienzo del turno indicado (ronda·2 + jugador). */
   domeUntil?: number;
+  /** Mejora del destacamento que lleva (11.ª). */
+  enhancement?: "estandarte" | "laureles" | "adepto" | "artesanal" | "astucia" | "adaptado" | "enlace" | "biologia";
 }
 
 export type TerrainKind = "ruina" | "ruinaGrande" | "cajas" | "crater" | "bunker" | "barricada" | "bosque" | "colina";
@@ -150,6 +152,14 @@ export interface GameState {
   hiveWillRound?: number;
   /** Doctrina de combate activa de la Legión (11.ª, Fuerza de tarea Gladius). */
   doctrine?: "devastador" | "tactica" | "asalto" | null;
+  /** Disciplina del Códice: veces que se ha elegido cada doctrina y en qué ronda la de ahora. */
+  doctrineUses?: Partial<Record<"devastador" | "tactica" | "asalto", number>>;
+  doctrineTurn?: number;
+  /** Estrategia adaptativa: doctrina propia de cada unidad hasta el siguiente mando de la Legión. */
+  unitDoctrines?: Record<string, "devastador" | "tactica" | "asalto">;
+  /** Hiperadaptación del Enjambre (Flota de invasión) y las de cada unidad (Imperativo depredador). */
+  adaptation?: "instintos" | "hiperagresion" | "depredadores";
+  unitAdaptations?: Record<string, "instintos" | "hiperagresion" | "depredadores">;
   /** Ventana de reacción abierta en el turno del rival (11.ª): quién decide y en qué momento. */
   reaction?: { kind: "finMovimiento" | "inicioDisparo" | "finCarga"; player: 0 | 1 } | null;
   /** Estratagemas de una vez por partida ya usadas por cada jugador. */

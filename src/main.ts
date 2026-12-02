@@ -561,7 +561,7 @@ function buildTargetLabels(s: GameState, a: string[] | null, targets: string[]) 
       text = expectText(pv.kills, pv.damage, W(t));
     } else if (s.phase === "carga") {
       const o = chargeOptions(s, a[0]).targets.find((x) => x.unit === attackTarget(s, t) || x.unit === t);
-      if (o) text = `${o.need}+ · ${Math.round(chance2d6(o.need - (hasStrat(s, "hambre", a[0]) ? 2 : 0), hasStrat(s, "repeticion", a[0])) * 100)} %`;
+      if (o) text = `${o.need}+ · ${Math.round(chance2d6(o.need, hasStrat(s, "repeticion", a[0])) * 100)} %`;
     } else if (s.phase === "combate") {
       const u = a.find((x) => fightOptions(s, x).targets.some((y) => y.unit === attackTarget(s, t)));
       if (u) { const { state, steps } = fightSteps(s, u, t); const pv = previewAttacks(state, steps, 100); text = expectText(pv.kills, pv.damage, W(t)); }

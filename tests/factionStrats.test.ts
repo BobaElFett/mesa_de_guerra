@@ -39,13 +39,13 @@ test("Granadas: solo Legión, a 8\" y visible; heridas mortales sin salvación",
   assert.match(stratBlocked(bus.state, "granadas", asl) ?? "", /Ya usada/);
 });
 
-test("Oleada sin fin: Garras en sinapsis recuperan D3+1, sin pasar de las iniciales", () => {
+test("Enjambre sin fin: Garras recuperan D3+3, sin pasar de las iniciales", () => {
   const bus = base();
   for (let i = 0; i < 5; i++) bus.dispatch({ type: "nextPhase" });   // al mando del Enjambre
   assert.equal(bus.state.active, 1);
   const s = bus.state;
   const gar = s.units.find((u) => u.datasheet === "garras" && u.startingModels === 20)!.id;
-  assert.match(stratBlocked(s, "oleada", gar) ?? "", /No ha perdido/);
+  assert.match(stratBlocked(s, "enjambreSinFin", gar) ?? "", /No ha perdido/);
   const gone = s.pieces.filter((p) => p.unit === gar).slice(0, 6).map((p) => p.id);
   bus.dispatch({ type: "removePieces", ids: gone });
   // El Tirano (sináptico) al lado
@@ -53,10 +53,10 @@ test("Oleada sin fin: Garras en sinapsis recuperan D3+1, sin pasar de las inicia
   const g0 = bus.state.pieces.find((p) => p.unit === gar)!;
   const tp = bus.state.pieces.find((p) => p.unit === tir)!;
   bus.dispatch({ type: "move", id: tp.id, x: g0.x + 3, z: g0.z - 3 });
-  assert.equal(stratBlocked(bus.state, "oleada", gar), null);
-  bus.dispatch({ type: "stratagem", id: "oleada", unit: gar });
+  assert.equal(stratBlocked(bus.state, "enjambreSinFin", gar), null);
+  bus.dispatch({ type: "stratagem", id: "enjambreSinFin", unit: gar });
   const back = bus.state.pieces.filter((p) => p.unit === gar).length - 14;
-  assert.ok(back >= 2 && back <= 4, `vuelven ${back}`);
+  assert.ok(back >= 4 && back <= 6, `vuelven ${back}`);
   const ids = bus.state.pieces.map((p) => p.id);
   assert.equal(new Set(ids).size, ids.length);
 });

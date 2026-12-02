@@ -5,7 +5,7 @@ la **Legión Astral** (super soldados con servoarmadura) contra **El Enjambre** 
 Se juega como en una mesa de verdad (mover, medir y tirar dados) o con el **modo reglas**, que guía las fases y resuelve las tiradas.
 Three.js + TypeScript, compilado con esbuild a un único `dist/index.html`.
 
-Versión **0.55**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
+Versión **0.56**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
 
 ## Jugar
 Abre `dist/index.html` con doble clic (Chrome, Edge o Firefox). No hace falta servidor ni conexión.
@@ -27,6 +27,8 @@ Cada bando tiene un ejército de **1.000 puntos** (*Incursión*, como en la 11.�
 3. **Disparo:** elige tu unidad y haz clic en un enemigo (cada uno lleva una etiqueta con las bajas esperadas). El **panel de ataque** muestra todas las armas con lo que necesitan para impactar, herir y salvar, los modificadores y las bajas esperadas; un botón dispara todas las marcadas. Impactar (HP), herir (Fuerza contra Resistencia), salvar (armadura o invulnerable) y daño. La **cobertura** empeora en 1 la HP del que dispara; la infantería dispara o sus armas de **corto alcance** o las demás. La escenografía ligera o densa tapa la visión, y la infantería **oculta** dentro de ella solo se ve a 15".
 4. **Carga:** a 12" o menos, 2D6 para llegar (el panel da la probabilidad).
 5. **Combate:** los dos jugadores se alternan eligiendo unidad, empezando por las que golpean primero (han cargado o tienen Golpea primero); una tira muestra el orden. Cada miniatura golpea con su mejor arma de combate y, además, con las de *Ataques extra*.
+
+**Destacamentos (11.ª):** la Legión juega como *Fuerza de tarea Gladius* (doctrinas de combate: cada una una vez y una de ellas dos veces) y el Enjambre como *Flota de invasión* (una hiperadaptación para toda la partida), cada uno con sus 3–4 estratagemas y 4 mejoras para personajes.
 
 **Estratagemas (11.ª):** cada una cuesta PM y se usa una vez por fase; una unidad solo recibe una por fase. Las básicas: *Repetición de mando*, *Desafío épico*, *Valor demente*, *Explosivos*, *Impacto aplastante* y *Contraofensiva*. En el turno del rival se abren **ventanas de reacción**: al acabar su movimiento, *Fuego defensivo* (impacta a 6); al empezar su disparo, *Cortina de humo*; al acabar su carga, *Intervención heroica*. La partida espera a que decidas.
 

@@ -49,6 +49,8 @@ export interface TurnLog {
   actions?: ActionRun[];
   surveilled?: string[];
   swept?: (0 | 1)[];
+  /** Perfectamente adaptado: unidades que ya han repetido su fallo este turno. */
+  adapted?: string[];
 }
 
 export const emptyTurnLog = (): TurnLog => ({ moves: {}, origins: {} });

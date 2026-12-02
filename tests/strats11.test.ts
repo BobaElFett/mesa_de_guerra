@@ -24,12 +24,12 @@ test("cada estratagema una vez por fase por jugador; una unidad, una estratagema
   if (bus.state.reaction) bus.dispatch({ type: "nextPhase" });
   const s = cloneState(bus.state);
   const fp = idOf(bus, "fuegoPesado"), a5 = bus.state.units.find((u) => u.datasheet === "asalto" && u.startingModels === 5)!.id;
-  assert.equal(stratBlocked(s, "fuegoSostenido", fp), null);
-  assert.ok(applyStratagem(s, "fuegoSostenido", fp));
-  assert.match(stratBlocked(s, "fuegoSostenido", a5) ?? "", /Ya usada esta fase/);
+  assert.equal(stratBlocked(s, "tormenta", fp), null);
+  assert.ok(applyStratagem(s, "tormenta", fp));
+  assert.match(stratBlocked(s, "tormenta", a5) ?? "", /Ya usada esta fase/);
   // Otra estratagema para la misma unidad, tampoco
   s.cp = [5, 5];
-  assert.match(stratBlocked(s, "avanceTactico", fp) ?? "", /Solo en la fase|ya ha recibido/);
+  assert.match(stratBlocked(s, "estrategiaAdaptativa", fp) ?? "", /Solo en la fase|ya ha recibido/);
 });
 
 test("Valor demente: solo desmoralizada, una vez por partida", () => {
@@ -52,7 +52,7 @@ test("una unidad desmoralizada no recibe estratagemas (salvo Valor demente)", ()
   const fp = idOf(bus, "fuegoPesado");
   s.units.find((u) => u.id === fp)!.shocked = true;
   s.phase = "disparo";
-  assert.match(stratBlocked(s, "fuegoSostenido", fp) ?? "", /Desmoralizada/);
+  assert.match(stratBlocked(s, "tormenta", fp) ?? "", /Desmoralizada/);
 });
 
 test("Desafío épico: hace falta un personaje en la unidad", () => {

@@ -25,57 +25,43 @@ function place(s: GameState, unit: string, x: number, z: number) {
 }
 const away = (s: GameState, keep: string[]) => s.pieces.forEach((p, i) => { if (!keep.includes(p.unit!)) { p.x = -28 + (i % 40) * 1.4; p.z = p.faction === "legion" ? 20 : -20; } });
 
-test("estratagemas de bando: solo del bando y en su fase", () => {
+test("estratagemas de destacamento: solo del bando y en su fase", () => {
   const bus = game();
   bus.dispatch({ type: "nextPhase" });
   while (bus.state.phase !== "disparo") bus.dispatch({ type: "nextPhase" });
   const s = bus.state;
   const fp = units(s, "fuegoPesado")[0];
-  assert.equal(stratBlocked(s, "fuegoSostenido", fp), null);
-  assert.ok(stratBlocked(s, "frenesi", fp));
-  assert.ok(stratBlocked(s, "avanceTactico", fp));      // fase de movimiento
+  assert.equal(stratBlocked(s, "tormenta", fp), null);
+  assert.ok(stratBlocked(s, "oleadaAdrenal", fp));        // del Enjambre
+  assert.ok(stratBlocked(s, "estrategiaAdaptativa", fp));  // fase de mando
 });
 
-test("Fuego sostenido: cada 6 para impactar da un impacto más", () => {
+test("Tormenta de devastación: las armas a distancia ignoran la cobertura", () => {
   const bus = game();
   while (bus.state.phase !== "disparo") bus.dispatch({ type: "nextPhase" });
   const s = cloneState(bus.state);
-  s.objectives = [];   // sin objetivos: que no cuente la Disciplina bólter
   const fp = units(s, "asalto")[1], g = units(s, "garras")[0];
   away(s, [fp, g]); place(s, fp, 0, 10); place(s, g, -6, -4);
-  const plain = cloneState(s);
-  assert.ok(applyStratagem(s, "fuegoSostenido", fp));
-  const w = shootingOptions(s, fp).weapons.find((x) => x.weapon.id === "rifleBolter")!;
-  const r0 = applyShoot(plain, fp, w.weapon.id, g)!.result;
-  const r = applyShoot(s, fp, w.weapon.id, g)!.result;
-  assert.deepEqual(r.hitRolls, r0.hitRolls);
-  assert.equal(r.hits - r0.hits, r.hitRolls.filter((x) => x === 6).length);
+  assert.ok(applyStratagem(s, "tormenta", fp));
+  const inp = attackInput(s, "disparo", fp, s.pieces.filter((p) => p.unit === fp), WEAPONS.rifleBolter, g, { cover: true });
+  assert.ok(inp.weapon.abilities.some((a) => a.kind === "ignoraCobertura"));
 });
 
-test("Frenesí: un ataque más por miniatura", () => {
+test("Oleada adrenal: en combate, críticos con 5+ (2 PM)", () => {
   const bus = game();
   while (!(bus.state.active === 1 && bus.state.phase === "combate")) bus.dispatch({ type: "nextPhase" });
   const s = cloneState(bus.state);
   const g = units(s, "garras")[0], a = units(s, "asalto")[1];
   away(s, [g, a]); place(s, a, 0, 1.3); place(s, g, 0, 0);
+  s.cp = [5, 5];
+  const cp = s.cp[1];
   const base = applyFight(cloneState(s), g, a)!;
-  assert.ok(applyStratagem(s, "frenesi", g));
+  assert.ok(applyStratagem(s, "oleadaAdrenal", g));
+  assert.ok(cp - s.cp[1] >= 1);
   const more = applyFight(s, g, a)!;
-  const atk = (es: typeof base) => es.reduce((n, e) => n + e.result.attacks, 0);
-  const fighters = base.reduce((n, e) => n + e.attackers, 0);
-  assert.equal(atk(more) - atk(base), fighters);
-});
-
-test("Hambre voraz: +2 a la carga", () => {
-  const bus = game();
-  while (!(bus.state.active === 1 && bus.state.phase === "carga")) bus.dispatch({ type: "nextPhase" });
-  const s = cloneState(bus.state);
-  const g = units(s, "garras")[0], a = units(s, "asalto")[1];
-  away(s, [g, a]); place(s, a, 0, 10); place(s, g, 0, 0);
-  const plain = cloneState(s);
-  assert.ok(applyStratagem(s, "hambre", g));
-  const r1 = applyCharge(plain, g, a)!, r2 = applyCharge(s, g, a)!;
-  assert.equal(r2.roll, r1.roll + 2);
+  const crits = (es: typeof base) => es.reduce((n, e) => n + e.result.criticalHits, 0);
+  const fives = more.reduce((n, e) => n + e.result.hitRolls.filter((r) => r >= 5).length, 0);
+  assert.equal(crits(more), fives);
 });
 
 test("Colina (11.ª): escenografía expuesta; no da +1 (no llega a 3\" de altura) y la infantería dentro está en cobertura", () => {

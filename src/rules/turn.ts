@@ -6,6 +6,7 @@ import { determineControl, scoreObjectives, updateSecured } from "./missions";
 import { primaryEndBattle, primaryEndCommand, primaryEndTurn, primaryStartBattle, primaryStartTurn } from "./primaries";
 import { surveilSweep } from "./operations";
 import { forceDomes, selectDoctrine, shadowInTheWarp } from "./eleventh";
+import { adaptiveBiology, bestAdaptation } from "./detachments";
 import { openReaction } from "./reactions";
 import { drawSecondaries, scoreSecondaries } from "./secondaries";
 import { healLedSquads, repairVehicles } from "./special";
@@ -35,7 +36,7 @@ function enterCommand(s: GameState) {
   if (s.rulesMode) note(s, "turno", `Ronda ${s.turn}: turno ${s.active === 0 ? "de la Legión Astral" : "del Enjambre"} (PM ${s.cp[s.active]})`);
   if (s.rulesMode) { healLedSquads(s); repairVehicles(s); }
   if (s.rulesMode) runMoraleTests(s);
-  if (s.rulesMode) { selectDoctrine(s); shadowInTheWarp(s); }
+  if (s.rulesMode) { selectDoctrine(s); shadowInTheWarp(s); adaptiveBiology(s); if (s.active === 1) s.unitAdaptations = {}; }
   scoreObjectives(s, "inicio");
   drawSecondaries(s);
 }
@@ -90,7 +91,7 @@ function startBattle(s: GameState) {
   primaryStartBattle(s);
   primaryStartTurn(s);
   drawSecondaries(s);
-  if (s.rulesMode) selectDoctrine(s);
+  if (s.rulesMode) { if (!s.adaptation) s.adaptation = bestAdaptation(s); selectDoctrine(s); adaptiveBiology(s); }
 }
 
 /** Salta al turno del otro jugador, a su fase de mando. En mesa libre no hay límite de rondas. */

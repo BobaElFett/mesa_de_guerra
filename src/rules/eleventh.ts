@@ -91,7 +91,7 @@ export function battleShockTest(s: GameState, unitId: string, mod: number, why: 
   // 11.ª: basta con igualar o superar el liderazgo de alguna miniatura de la unidad unida; si
   // falla, queda desmoralizada toda la unidad
   const group = formation(s, unitId);
-  const need = Math.min(...group.map((id) => DATASHEETS[s.units.find((x) => x.id === id)!.datasheet].profile.Ld));
+  const need = Math.min(...group.map((id) => unitLd(s, id)));
   const ok = total >= need;
   if (!ok) for (const id of group) s.units.find((x) => x.id === id)!.shocked = true;
   note(s, "moral", `${unitName(s, unitId)} chequea moral (${why}): ${n}D6${mod ? ` ${mod > 0 ? "+" : "−"}${Math.abs(mod)}` : ""} = ${total} (necesita ${need}) — ${ok ? "aguanta" : "desmoralizada"}`);
@@ -143,35 +143,9 @@ export function floatingDeath(s: GameState) {
 
 // --- Reglas de ejército y destacamentos (11.ª) ------------------------------------------------
 
-/** Doctrinas de combate de la Legión (Fuerza de tarea Gladius: una de ellas, dos veces). */
-export const DOCTRINES = {
-  devastador: { name: "Doctrina devastadora", text: "Las unidades de la Legión pueden disparar todas sus armas aunque hayan avanzado." },
-  tactica: { name: "Doctrina táctica", text: "Las unidades de la Legión pueden disparar y cargar aunque se hayan retirado." },
-  asalto: { name: "Doctrina de asalto", text: "Las unidades de la Legión pueden cargar aunque hayan avanzado." },
-} as const;
-export type DoctrineId = keyof typeof DOCTRINES;
-/** Orden en que la Legión activa sus doctrinas, ronda a ronda (la devastadora, dos veces). */
-export const DOCTRINE_ORDER: (DoctrineId | null)[] = ["devastador", "asalto", "tactica", "devastador", null];
-
-/** Al empezar el mando de la Legión, activa la doctrina de la ronda (hasta su siguiente mando). */
-export function selectDoctrine(s: GameState) {
-  if (PLAYERS[s.active] !== "legion") return;
-  const d = DOCTRINE_ORDER[s.turn - 1] ?? null;
-  s.doctrine = d;
-  if (d) note(s, "turno", `${DOCTRINES[d].name}: ${DOCTRINES[d].text}`, s.active);
-}
-
-/** ¿Tiene esta unidad de la Legión activa la doctrina? */
-export function doctrine(s: GameState, unitId: string, d: DoctrineId): boolean {
-  const u = s.units.find((x) => x.id === unitId);
-  return !!u && u.faction === "legion" && s.doctrine === d;
-}
-
-/** Hiperadaptación del Enjambre (Flota de invasión: instintos de enjambre): Sostenida 1 contra infantería. */
-export function swarmingInstincts(s: GameState, attackerId: string, targetId: string): boolean {
-  const a = s.units.find((x) => x.id === attackerId), t = s.units.find((x) => x.id === targetId);
-  return !!a && !!t && a.faction === "swarm" && (DATASHEETS[t.datasheet].type === "infanteria" || DATASHEETS[t.datasheet].type === "enjambre");
-}
+// Doctrinas, hiperadaptaciones y mejoras: detachments.ts (fase 37)
+export { DOCTRINES, DOCTRINE_ORDER, selectDoctrine, doctrine } from "./detachments";
+export type { DoctrineId } from "./detachments";
 
 /**
  * Sombra en la disformidad (Enjambre, una vez por partida): al empezar su mando de la ronda 2, si
@@ -212,4 +186,10 @@ export function desperateEscape(s: GameState, unitId: string): number {
     if (fails) dead += mortalWounds(s, id, fails * (big ? 3 : 1), "huida desesperada").length;
   }
   return dead;
+}
+
+/** Liderazgo de una unidad (el Estandarte del Emperador ascendente lo mejora en 1). */
+export function unitLd(s: GameState, unitId: string): number {
+  const u = s.units.find((x) => x.id === unitId)!;
+  return DATASHEETS[u.datasheet].profile.Ld - (u.enhancement === "estandarte" ? 1 : 0);
 }

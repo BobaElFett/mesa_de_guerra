@@ -10,6 +10,7 @@ import { applyStratagem, StratId } from "../rules/stratagems";
 import type { MissionId } from "../rules/missions";
 import { ForceDisposition, primaryAction, setupDispositions } from "../rules/primaries";
 import { ActionId, cancelActions, startAction } from "../rules/operations";
+import { AdaptationId, DoctrineId, setAdaptation, setDoctrine } from "../rules/detachments";
 import { formation } from "../rules/leaders";
 import { GameState, BOARD, cloneState, createInitialState, TerrainKind, TerrainPiece, TERRAIN, PLAYERS } from "./state";
 import { rollDice } from "./rng";
@@ -61,7 +62,9 @@ export type Command =
   /** Gastar puntos de mando (p. ej. 1 PM para repetir una tirada). */
   | { type: "spendCP"; player: 0 | 1; amount: number }
   /** Estratagema: gasta PM y da su efecto a una unidad del jugador activo. */
-  | { type: "stratagem"; id: StratId; unit: string; target?: string }
+  | { type: "stratagem"; id: StratId; unit: string; target?: string; choice?: string }
+  | { type: "setDoctrine"; doctrine: DoctrineId | null }
+  | { type: "setAdaptation"; adaptation: AdaptationId }
   | { type: "psychic"; unit: string; target: string }
   /** Una unidad en reserva llega a la mesa con centro en (x, z) (#56). */
   | { type: "arrive"; unit: string; x: number; z: number }
@@ -137,6 +140,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     }
     case "setArmies": {
       deployArmies(s, cmd.legion, cmd.swarm, cmd.mission);
+      delete s.doctrine; delete s.doctrineUses; delete s.doctrineTurn; delete s.unitDoctrines; delete s.adaptation; delete s.unitAdaptations;
       if (s.mission === "disposicion") setupDispositions(s, cmd.dispositions);
       if (cmd.conditions) s.conditions = cmd.conditions; else delete s.conditions;
       if (cmd.campaign) s.campaignBattle = cmd.campaign; else delete s.campaignBattle;
@@ -238,9 +242,11 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       break;
     }
     case "stratagem": {
-      applyStratagem(s, cmd.id, cmd.unit, cmd.target);
+      applyStratagem(s, cmd.id, cmd.unit, cmd.target, cmd.choice);
       break;
     }
+    case "setDoctrine": setDoctrine(s, cmd.doctrine); break;
+    case "setAdaptation": setAdaptation(s, cmd.adaptation); break;
     case "psychic": {
       applyPsychic(s, cmd.unit, cmd.target);
       break;

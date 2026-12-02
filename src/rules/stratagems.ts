@@ -17,13 +17,13 @@ import { respawn } from "./special";
 // Estratagemas (#36; 11.ª desde la fase 32). Las básicas son las de la 11.ª edición; cada una
 // dice en qué turno y fase se usa (algunas, en el turno del rival: ventanas de reacción). Cada
 // jugador usa cada estratagema como mucho una vez por fase, y cada unidad recibe una sola por fase;
-// nunca sobre una unidad desmoralizada (salvo Valor demente). Las de bando (Fuego sostenido, Avance
-// táctico, Frenesí, Hambre voraz, Oleada sin fin) son propias y se sustituirán por las de los
-// destacamentos de la 11.ª.
+// nunca sobre una unidad desmoralizada (salvo Valor demente). Las de bando son las de los
+// destacamentos de la 11.ª (fase 37): Fuerza de tarea Gladius y Flota de invasión, con nombres propios.
 
 export type StratId = "repeticion" | "desafio" | "valor" | "granadas" | "impacto" | "fuegoDefensivo" | "humo"
   | "intervencion" | "contraofensiva"
-  | "oleada" | "fuegoSostenido" | "avanceTactico" | "frenesi" | "hambre";
+  | "poderAngeles" | "estrategiaAdaptativa" | "tormenta"
+  | "oleadaAdrenal" | "arrollar" | "imperativo" | "enjambreSinFin";
 
 /** Ventanas de reacción en el turno del rival (11.ª). */
 export type ReactionKind = "finMovimiento" | "inicioDisparo" | "finCarga";
@@ -42,6 +42,8 @@ export interface Stratagem {
   oncePerBattle?: boolean;
   /** Básica de la 11.ª. */
   core?: boolean;
+  /** Hay que elegir una opción (doctrina, hiperadaptación). */
+  choices?: string[];
 }
 
 export const STRATAGEMS: Record<StratId, Stratagem> = {
@@ -64,18 +66,48 @@ export const STRATAGEMS: Record<StratId, Stratagem> = {
     text: "Al acabar la carga del rival: una unidad tuya no trabada a 12\" o menos carga contra una unidad enemiga que haya cargado esta fase (los vehículos, solo si son andadores)." },
   contraofensiva: { id: "contraofensiva", name: "Contraofensiva", cost: 2, phase: "combate", turn: "rival", core: true,
     text: "En el combate del rival, justo después de que combata una unidad enemiga: una unidad tuya que pueda combatir golpea primero y es la siguiente." },
-  // --- De bando (propias, provisionales) -------------------------------------------------
-  oleada: { id: "oleada", name: "Oleada sin fin", cost: 1, phase: "mando", turn: "propio", faction: "swarm",
-    text: "Unas Garras Menores en sinapsis que hayan perdido miniaturas recuperan D3+1, junto a la unidad." },
-  fuegoSostenido: { id: "fuegoSostenido", name: "Fuego sostenido", cost: 1, phase: "disparo", turn: "propio", faction: "legion",
-    text: "Las armas a distancia de una unidad ganan Sostenida 1 esta fase: cada 6 para impactar da un impacto más." },
-  avanceTactico: { id: "avanceTactico", name: "Avance táctico", cost: 1, phase: "movimiento", turn: "propio", faction: "legion",
-    text: "Una unidad puede disparar este turno aunque avance, como si todas sus armas fueran de Asalto." },
-  frenesi: { id: "frenesi", name: "Frenesí", cost: 1, phase: "combate", turn: "propio", faction: "swarm",
-    text: "Cada miniatura de una unidad hace 1 ataque más en combate esta fase." },
-  hambre: { id: "hambre", name: "Hambre voraz", cost: 1, phase: "carga", turn: "propio", faction: "swarm",
-    text: "+2 a la tirada de carga de una unidad esta fase." },
+  // --- Fuerza de tarea Gladius (Legión) -------------------------------------------------
+  poderAngeles: { id: "poderAngeles", name: "Poder de los ángeles", cost: 1, phase: "combate", turn: "ambos", faction: "legion",
+    text: "Al elegir una unidad de la Legión para combatir: sus armas de combate ganan Lanza esta fase (+1 para herir si ha cargado este turno)." },
+  estrategiaAdaptativa: { id: "estrategiaAdaptativa", name: "Estrategia adaptativa", cost: 1, phase: "mando", turn: "propio", faction: "legion",
+    choices: ["devastador", "tactica", "asalto"],
+    text: "En tu mando: elige una doctrina de combate para una unidad de la Legión; está activa para ella hasta tu siguiente mando." },
+  tormenta: { id: "tormenta", name: "Tormenta de devastación", cost: 1, phase: "disparo", turn: "propio", faction: "legion",
+    text: "Al elegir una unidad de la Legión para disparar: sus armas a distancia ganan Ignora cobertura esta fase." },
+  // --- Flota de invasión (Enjambre) ------------------------------------------------------
+  oleadaAdrenal: { id: "oleadaAdrenal", name: "Oleada adrenal", cost: 2, phase: "combate", turn: "ambos", faction: "swarm",
+    text: "Una unidad del Enjambre (y, si está en sinapsis, otra en sinapsis que aún pueda combatir): sus impactos críticos en combate salen con 5+ esta fase." },
+  arrollar: { id: "arrollar", name: "Arrollar", cost: 1, phase: "combate", turn: "ambos", faction: "swarm",
+    text: "Una unidad del Enjambre que va a combatir: al consolidar, mueve hasta 6\" en vez de 3\"." },
+  imperativo: { id: "imperativo", name: "Imperativo depredador", cost: 1, phase: "mando", turn: "propio", faction: "swarm",
+    choices: ["instintos", "hiperagresion", "depredadores"],
+    text: "En tu mando: una unidad del Enjambre (y, si está en sinapsis, otra en sinapsis) gana otra hiperadaptación hasta tu siguiente mando (no la del ejército)." },
+  enjambreSinFin: { id: "enjambreSinFin", name: "Enjambre sin fin", cost: 1, phase: "mando", turn: "propio", faction: "swarm",
+    text: "En tu mando: una unidad de Multitud sin fin (Garras Menores, Escupidores, Gárgolas) que haya perdido miniaturas recupera D3+3 (y, si está en sinapsis, otra en sinapsis también)." },
 };
+
+/** Nombres de las opciones (doctrinas e hiperadaptaciones). */
+export const CHOICE_NAME: Record<string, string> = {
+  devastador: "Doctrina devastadora", tactica: "Doctrina táctica", asalto: "Doctrina de asalto",
+  instintos: "Instintos de enjambre", hiperagresion: "Hiperagresión", depredadores: "Depredadores de la colmena",
+};
+
+/** Multitud sin fin (11.ª): Garras Menores, Escupidores y Gárgolas. */
+export const MULTITUDE = new Set(["garras", "escupidores", "gargolas"]);
+const multitude = (s: GameState, unitId: string) => MULTITUDE.has(s.units.find((u) => u.id === unitId)?.datasheet ?? "");
+
+/**
+ * «Hasta dos unidades en sinapsis, o una»: la elegida y, si está en sinapsis, la más cercana en
+ * sinapsis que cumpla `ok`.
+ */
+function withSecond(s: GameState, unitId: string, ok: (id: string) => boolean): string[] {
+  if (!inSynapse(s, unitId)) return [unitId];
+  const mine = unitModels(s, unitId);
+  const near = (id: string) => Math.min(...unitModels(s, id).flatMap((b) => mine.map((a) => gap(disc(a), disc(b)))));
+  const other = s.units.filter((u) => u.id !== unitId && u.faction === "swarm" && unitModels(s, u.id).length && !u.shocked && inSynapse(s, u.id) && ok(u.id))
+    .sort((a, b) => near(a.id) - near(b.id))[0];
+  return other ? [unitId, other.id] : [unitId];
+}
 
 /** Fuego defensivo (11.ª): alcance máximo del disparo rápido. */
 export const SNAP_RANGE = 24;
@@ -139,7 +171,6 @@ export function stratBlocked(s: GameState, id: StratId, unitId: string): string 
     if (!grenadeTargets(s, unitId).length) return "Ningún enemigo visible a 8\" o menos.";
   }
   if (id === "repeticion" && s.turnLog.charges?.[unitId]) return "Ya ha cargado.";
-  if (id === "hambre" && s.turnLog.charges?.[unitId]) return "Ya ha cargado.";
   if (id === "impacto") {
     if (ds.type !== "vehiculo" && ds.type !== "monstruo") return "Solo monstruos y vehículos.";
     if (!s.turnLog.charges?.[unitId]?.success) return "No ha cargado con éxito este turno.";
@@ -166,15 +197,12 @@ export function stratBlocked(s: GameState, id: StratId, unitId: string): string 
     if (ds.type === "vehiculo" && !ds.keywords?.includes("andador")) return "Solo vehículos andadores.";
     if (!heroicTargets(s, unitId).length) return `Ningún enemigo que haya cargado a ${HEROIC_RANGE}" o menos.`;
   }
-  if ((id === "frenesi") && (s.turnLog.fought ?? []).includes(unitId)) return "Ya ha combatido.";
-  if ((id === "fuegoSostenido" || id === "avanceTactico" || id === "hambre" || id === "repeticion") && performing(s, unitId)) return "Está haciendo una acción: no dispara ni carga.";
-  if (id === "fuegoSostenido" && !ranged) return "No tiene armas a distancia.";
-  if (id === "fuegoSostenido" && (s.turnLog.shot?.[unitId] ?? []).length) return "Ya ha disparado.";
-  if (id === "avanceTactico" && !ranged) return "No tiene armas a distancia.";
-  if (id === "avanceTactico" && s.turnLog.moves[unitId]?.kind === "retirarse") return "Se ha retirado.";
-  if (id === "oleada") {
-    if (u.datasheet !== "garras") return "Solo Garras Menores.";
-    if (!inSynapse(s, unitId)) return "No está en sinapsis.";
+  if ((id === "poderAngeles" || id === "oleadaAdrenal" || id === "arrollar") && ((s.turnLog.fought ?? []).includes(unitId) || !isEngaged(s, unitId))) return "Solo una unidad que va a combatir.";
+  if ((id === "tormenta" || id === "repeticion") && performing(s, unitId)) return "Está haciendo una acción: no dispara ni carga.";
+  if (id === "tormenta" && !ranged) return "No tiene armas a distancia.";
+  if (id === "tormenta" && (s.turnLog.shot?.[unitId] ?? []).length) return "Ya ha disparado.";
+  if (id === "enjambreSinFin") {
+    if (!multitude(s, unitId)) return "Solo unidades de Multitud sin fin.";
     if (unitModels(s, unitId).length >= u.startingModels) return "No ha perdido miniaturas.";
   }
   return null;
@@ -213,8 +241,11 @@ export function grenadeTargets(s: GameState, unitId: string): string[] {
 }
 
 /** Gasta los PM y deja la estratagema activa para la unidad (muta `s`). */
-export function applyStratagem(s: GameState, id: StratId, unitId: string, target?: string): boolean {
+export function applyStratagem(s: GameState, id: StratId, unitId: string, target?: string, choice?: string): boolean {
   if (stratBlocked(s, id, unitId)) return false;
+  const opts = STRATAGEMS[id].choices;
+  if (opts && (!choice || !opts.includes(choice))) return false;
+  if (id === "imperativo" && choice === s.adaptation) return false;
   if (id === "granadas" && (!target || !grenadeTargets(s, unitId).includes(target))) return false;
   if (id === "fuegoDefensivo" && (!target || !snapTargets(s, unitId).includes(target))) return false;
   if (id === "intervencion" && (!target || !heroicTargets(s, unitId).includes(target))) return false;
@@ -229,10 +260,22 @@ export function applyStratagem(s: GameState, id: StratId, unitId: string, target
     const o = s.oncePerBattle ?? [[], []];
     s.oncePerBattle = [o[0], o[1]].map((x, i) => (i === me ? [...x, id] : x)) as [string[], string[]];
   }
-  note(s, "estratagema", `Estratagema ${STRATAGEMS[id].name} (${cost} PM${will ? ", Voluntad de la colmena" : ""}) en ${unitName(s, unitId)}${target ? ` contra ${unitName(s, target)}` : ""}`, me);
+  note(s, "estratagema", `Estratagema ${STRATAGEMS[id].name} (${cost} PM${will ? ", Voluntad de la colmena" : ""}) en ${unitName(s, unitId)}${target ? ` contra ${unitName(s, target)}` : ""}${choice ? `: ${CHOICE_NAME[choice] ?? choice}` : ""}`, me);
   if (id === "valor") for (const f of formation(s, unitId)) s.units.find((x) => x.id === f)!.shocked = false;
   if (id === "granadas") throwGrenades(s, unitId, target!);
-  if (id === "oleada") endlessWave(s, unitId);
+  if (id === "enjambreSinFin") for (const g of withSecond(s, unitId, (x) => multitude(s, x) && unitModels(s, x).length < s.units.find((q) => q.id === x)!.startingModels)) endlessWave(s, g);
+  if (id === "estrategiaAdaptativa" && choice) {
+    s.unitDoctrines = { ...(s.unitDoctrines ?? {}), [unitId]: choice as "devastador" | "tactica" | "asalto" };
+  }
+  if (id === "imperativo" && choice) {
+    const also = withSecond(s, unitId, (x) => s.units.find((q) => q.id === x)?.faction === "swarm");
+    for (const g of also) s.unitAdaptations = { ...(s.unitAdaptations ?? {}), [g]: choice as "instintos" | "hiperagresion" | "depredadores" };
+    if (also.length > 1) note(s, "estratagema", `También ${unitName(s, also[1])}`, me);
+  }
+  if (id === "oleadaAdrenal") {
+    const also = withSecond(s, unitId, (x) => isEngaged(s, x) && !(s.turnLog.fought ?? []).includes(x) && s.units.find((q) => q.id === x)?.faction === "swarm");
+    if (also[1]) { s.turnLog.strats = [...s.turnLog.strats!, { id, unit: also[1], phase: s.phase }]; note(s, "estratagema", `También ${unitName(s, also[1])}`, me); }
+  }
   if (id === "impacto") crushingImpact(s, unitId);
   if (id === "fuegoDefensivo") snapShoot(s, unitId, target!);
   if (id === "intervencion") heroicCharge(s, unitId, target!);
@@ -310,7 +353,8 @@ function endlessWave(s: GameState, unitId: string) {
   const [d, rng] = rollDice(s.rng, 1, 3);
   s.rng = rng;
   s.rolls.push({ player: s.active, turn: s.turn, sides: 3, results: d });
-  const roll = d[0] + 1;
+  const roll = d[0] + 3;                                                   // Enjambre sin fin: D3+3
   const n = Math.min(roll, u.startingModels - models.length);
   respawn(s, unitId, n, models[0]);
+  note(s, "estratagema", `${unitName(s, unitId)} recupera ${n} miniatura${n === 1 ? "" : "s"} (${d[0]}+3)`);
 }

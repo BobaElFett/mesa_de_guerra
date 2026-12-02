@@ -207,7 +207,7 @@ export function objectiveStatus(s: GameState, o: Objective): { oc: [number, numb
     if (!u || u.shocked) continue;
     if (gap({ x: p.x, z: p.z, r: BASE_RADIUS[p.model] }, marker) > OBJECTIVE_RANGE + 1e-6) continue;
     if (!banner.has(u.id)) banner.set(u.id, ledBy(s, u.id, "estandarte"));   // Honor de la compañía (11.ª)
-    oc[PLAYERS.indexOf(p.faction)] += DATASHEETS[u.datasheet].profile.OC + (banner.get(u.id) ? 1 : 0);
+    oc[PLAYERS.indexOf(p.faction)] += DATASHEETS[u.datasheet].profile.OC + (banner.get(u.id) ? 1 : 0) + (u.enhancement === "estandarte" ? 1 : 0);
   }
   let holder: 0 | 1 | null = oc[0] > oc[1] ? 0 : oc[1] > oc[0] ? 1 : null;
   if (holder === null && o.secured !== undefined) holder = o.secured;   // asegurado (Alzar el estandarte)

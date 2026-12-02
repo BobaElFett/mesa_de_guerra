@@ -63,7 +63,9 @@ export function saveTarget(p: Profile, ap: number): number | null {
  * Una miniatura del objetivo. En una unidad unida (11.ª, 19.02) cada miniatura lleva su perfil
  * (salvación, invulnerable, heridas) y si es personaje: se reparte primero a las que no lo son.
  */
-export interface TargetModel { id: string; woundsLeft: number; profile?: Profile; character?: boolean }
+export interface TargetModel { id: string; woundsLeft: number; profile?: Profile; character?: boolean;
+  /** No hay dolor X+: cada punto de daño se ignora con un X+ en 1D6. */
+  fnp?: number }
 
 export interface AttackInput {
   weapon: Weapon;
@@ -96,6 +98,12 @@ export interface AttackInput {
   damageMod?: number;
   /** Indirecto (11.ª): los dados sin modificar por debajo de este número fallan siempre. */
   failBelow?: number;
+  /** Impacto crítico con este número sin modificar o más (Oleada adrenal: 5+). */
+  critHitOn?: number;
+  /** Si hay algún impacto crítico, el ataque gana Precisión (Depredadores de la colmena). */
+  precisionOnCrit?: boolean;
+  /** Repite un dado para impactar fallado (Perfectamente adaptado). */
+  rerollOneHit?: boolean;
 }
 
 /** Tirada para impactar del arma con la cobertura de la 11.ª: el objetivo en cobertura empeora 1 la HP. */
@@ -129,6 +137,8 @@ export interface AttackResult {
   saveRolls: number[];
   failedSaves: number;
   damageRolls: number[];
+  /** Tiradas de No hay dolor. */
+  fnpRolls?: number[];
   /** Daño final por miniatura y si cae. */
   allocations: { id: string; damage: number; slain: boolean }[];
   slain: string[];
@@ -162,12 +172,16 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
     hits = res.attacks;
   } else {
     const mod = clamp1((input.hitMod ?? 0) + (hasAbility(weapon, "pesada") && input.stationary ? 1 : 0));
+    let oneReroll = !!input.rerollOneHit;
+    const critOnHit = input.critHitOn ?? 6;
     for (let i = 0; i < res.attacks; i++) {
       let r = dice.d6();
       if (r === 1 && input.rerollHitOnes) r = dice.d6();
+      const okRoll = (x: number) => (input.onlySixes ? x === 6 : x !== 1 && x >= (input.failBelow ?? 2) && (x >= critOnHit || x + mod >= skill));
+      if (!okRoll(r) && oneReroll) { oneReroll = false; r = dice.d6(); }
       res.hitRolls.push(r);
-      const crit = r === 6;
-      const ok = input.onlySixes ? crit : r !== 1 && r >= (input.failBelow ?? 2) && (crit || r + mod >= skill);
+      const crit = input.onlySixes ? r === 6 : r >= critOnHit;
+      const ok = okRoll(r);
       if (!ok) continue;
       hits++;
       if (crit && !input.onlySixes) crits++;   // 11.ª: los impactos del disparo rápido no son críticos
@@ -207,7 +221,8 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
   const sv = svOf(undefined);
   res.saveTarget = sv;
   const devastating = hasAbility(weapon, "devastadora") ? critWounds : 0;
-  const order = allocationOrder(target.models, res.woundsLeft, target.profile.W, hasAbility(weapon, "precision"));
+  const order = allocationOrder(target.models, res.woundsLeft, target.profile.W, hasAbility(weapon, "precision") || (!!input.precisionOnCrit && crits > 0));
+  const fnpOf = new Map(target.models.map((m) => [m.id, m.fnp]));
   const dmgBy = new Map<string, number>();
   let cursor = 0;
   for (let i = 0; i < wounds; i++) {
@@ -230,6 +245,14 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
     res.damageRolls.push(dmg);
     if (target.armored) dmg = Math.max(1, dmg - 1);
     const id = order[cursor];
+    // No hay dolor: cada punto de daño se puede ignorar
+    const fnp = fnpOf.get(id);
+    if (fnp) {
+      let kept = 0;
+      for (let k = 0; k < dmg; k++) { const r = dice.d6(); res.fnpRolls = [...(res.fnpRolls ?? []), r]; if (r < fnp) kept++; }
+      dmg = kept;
+      if (!dmg) continue;
+    }
     const dealt = Math.min(dmg, res.woundsLeft[id]);   // el daño que sobra se pierde
     res.woundsLeft[id] -= dealt;
     dmgBy.set(id, (dmgBy.get(id) ?? 0) + dealt);

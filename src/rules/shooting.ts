@@ -8,7 +8,8 @@ import { hasStrat } from "./stratagems";
 import { recordCasualties } from "./missions";
 import { attachedGroup, attachedName, formation, formationModels, isGuarded, ledBy, underCommand } from "./leaders";
 import { inSynapse } from "./morale";
-import { battleShockTest, deadlyDemise, doctrine, hazardRolls, swarmingInstincts, turnIndex } from "./eleventh";
+import { battleShockTest, deadlyDemise, doctrine, hazardRolls, turnIndex } from "./eleventh";
+import { adaptationOf, enhancementFnp } from "./detachments";
 import { objectiveInRange } from "./missions";
 import { GameState, Piece, PLAYERS } from "../core/state";
 import { DATASHEETS, Weapon, WEAPONS, hasAbility } from "./datasheets";
@@ -159,7 +160,7 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
     const opt: WeaponOption = { weapon, carriers: ids, fired: fired.has(wid), targets: [] };
     const pistol = hasAbility(weapon, "pistola");
     if (opt.fired) opt.blocked = "Ya ha disparado esta fase.";
-    else if (!canShootAfter(move, hasAbility(weapon, "asalto") || hasStrat(s, "avanceTactico", unitId) || nearAura(s, unitId, "embate") || doctrine(s, unitId, "devastador"))
+    else if (!canShootAfter(move, hasAbility(weapon, "asalto") || nearAura(s, unitId, "embate") || doctrine(s, unitId, "devastador"))
       && !(move?.kind === "retirarse" && (ds.abilities.includes("depredadores") || doctrine(s, unitId, "tactica"))))
       opt.blocked = move?.kind === "retirarse" ? "Se ha retirado este turno." : "Ha avanzado: solo dispara con armas de Asalto.";
     else if (selfEngaged && !pistol && !bigUnit) opt.blocked = "Trabada: solo dispara con armas de corto alcance.";
@@ -304,7 +305,8 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
     .map((p) => ({ p, d: near(p), ds: dsOf(p) }))
     .sort((a, b) => a.d - b.d)
     .map((x) => ({ id: x.p.id, woundsLeft: x.ds.profile.W - (x.p.damage ?? 0),
-      ...(attached ? { profile: x.ds.profile, character: !!x.ds.character } : {}) }));
+      ...(attached ? { profile: modelProfile(s, x.p), character: !!x.ds.character } : {}),
+      ...(modelFnp(s, x.p) ? { fnp: modelFnp(s, x.p) } : {}) }));
 
   const ads = DATASHEETS[attacker.datasheet];
   const ranged = kind === "disparo" && !extra.mortal;
@@ -319,18 +321,28 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
   const gain = (cond: boolean, a: Weapon["abilities"][number], label: string) => {
     if (cond && !weapon.abilities.some((x) => x.kind === a.kind)) { gained.push(a); notes.push(label); }
   };
-  gain(ranged && hasStrat(s, "fuegoSostenido", unitId), { kind: "sostenida", x: 1 }, "Sostenida 1 (Fuego sostenido)");
+  gain(ranged && hasStrat(s, "tormenta", unitId), { kind: "ignoraCobertura" }, "Ignora cobertura (Tormenta de devastación)");
   gain(!extra.mortal && ledBy(s, unitId, "alfa"), { kind: "sostenida", x: 1 }, "Sostenida 1 (Guerrero alfa)");
   gain(melee && charged && ads.abilities.includes("aceleron"), { kind: "sostenida", x: 1 }, "Sostenida 1 (Asalto a todo gas)");
   gain(ranged && nearAura(s, unitId, "embate"), { kind: "letal" }, "Letal (Embate)");
-  gain(!extra.mortal && swarmingInstincts(s, unitId, targetId), { kind: "sostenida", x: 1 }, "Sostenida 1 (Instintos de enjambre)");
+  // Hiperadaptaciones del Enjambre (Flota de invasión)
+  const adapt = extra.mortal ? null : adaptationOf(s, unitId);
+  const tTypes = formation(s, targetId).map((id) => DATASHEETS[s.units.find((u) => u.id === id)!.datasheet]);
+  gain(adapt === "instintos" && (tds.type === "infanteria" || tds.type === "enjambre"), { kind: "sostenida", x: 1 }, "Sostenida 1 (Instintos de enjambre)");
+  gain(adapt === "hiperagresion" && (tds.type === "monstruo" || tds.type === "vehiculo"), { kind: "letal" }, "Letal (Hiperagresión)");
+  const predators = adapt === "depredadores" && tTypes.some((d) => d.character);
+  if (predators) notes.push("Precisión con críticos (Depredadores de la colmena)");
   const glory = melee && ads.abilities.includes("horaGloriosa") && !(attacker.spent ?? []).includes("horaGloriosa");
   gain(glory, { kind: "devastadora" }, "Devastadora (Hora gloriosa)");
   gain(melee && hasStrat(s, "desafio", unitId), { kind: "precision" }, "Precisión (Desafío épico)");
   // Sinapsis (11.ª): +1 a la Fuerza en combate
   const synapse = melee && inSynapse(s, unitId);
   if (synapse) notes.push("+1 Fuerza (sinapsis)");
-  const w = gained.length || synapse ? { ...weapon, strength: weapon.strength + (synapse ? 1 : 0), abilities: [...weapon.abilities, ...gained] } : weapon;
+  // Laureles del triunfo: +1 F y +1 FP en combate (+2 con la Doctrina de asalto)
+  const laurels = melee && !extra.mortal && attacker.enhancement === "laureles" ? (doctrine(s, unitId, "asalto") ? 2 : 1) : 0;
+  if (laurels) notes.push(`+${laurels} F y +${laurels} FP (Laureles del triunfo)`);
+  const sBonus = (synapse ? 1 : 0) + laurels;
+  const w = gained.length || sBonus ? { ...weapon, strength: weapon.strength + sBonus, abilities: [...weapon.abilities, ...gained] } : weapon;
 
   const storm = kind === "disparo" && !extra.overwatch && !extra.mortal ? conditionHitMod(s, extra.distance) : 0;
   const nearObj = (id: string) => objectiveInRange(s, id);
@@ -351,13 +363,19 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
     + add(bladeDef, -1, "−1 impactar (Guardia de la hoja del objetivo)")
     + add(damaged, -1, "−1 impactar (dañado)");
   if (hasAbility(weapon, "pesada") && extra.stationary) notes.push("+1 impactar (Pesada: no ha movido más de 3\")");
-  const woundMod = 0;
+  // Poder de los ángeles: Lanza (+1 para herir si la unidad ha cargado este turno)
+  const woundMod = add(melee && charged && hasStrat(s, "poderAngeles", unitId), 1, "+1 herir (Lanza: Poder de los ángeles)");
   if (extra.indirect) notes.push(`sin visión (Indirecto): fallan los ${extra.failBelow === 4 ? "1–3" : "1–5"} y no se repite`);
   const apMod = add(ranged && ads.abilities.includes("destructor") && tds.type === "infanteria", 1, "+1 penetración (Destructor)")
-    + add(!extra.mortal && ads.abilities.includes("furiaPrimera") && dist <= FURY_RANGE + 1e-6, 1, "+1 penetración (Furia de la Primera, a 9\")");
+    + add(!extra.mortal && ads.abilities.includes("furiaPrimera") && dist <= FURY_RANGE + 1e-6, 1, "+1 penetración (Furia de la Primera, a 9\")")
+    + laurels;
   const damageMod = add(melee && charged && !hammer && ads.abilities.includes("aceleron"), 1, "+1 daño (Asalto a todo gas)");
-  const extraAttacks = add(kind === "combate" && !extra.mortal && hasStrat(s, "frenesi", unitId), 1, "+1 ataque por miniatura (Frenesí)")
+  const extraAttacks = add(kind === "combate" && !extra.mortal && exhortation(s, unitId), 1, "+1 ataque (Exhortación del Estandarte)")
     + add(glory && !hasAbility(weapon, "ataquesExtra"), 3, "+3 ataques (Hora gloriosa)");
+  const adrenal = melee && !extra.mortal && hasStrat(s, "oleadaAdrenal", unitId);
+  if (adrenal) notes.push("críticos con 5+ (Oleada adrenal)");
+  const adapted = !extra.mortal && attacker.enhancement === "adaptado" && !(s.turnLog.adapted ?? []).includes(unitId);
+  if (adapted) notes.push("repite un fallo al impactar (Perfectamente adaptado)");
   if (extra.cover) notes.push("objetivo en cobertura (−1 a la HP)");
   const dome = (target.domeUntil ?? 0) > s.turn * 2 + s.active && (tds.profile.Inv ?? 7) > 4;
   if (dome) notes.push("invulnerable 4+ (Cúpula de fuerza)");
@@ -369,7 +387,7 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
   return {
     weapon: w, attackers: attackers.length,
     target: {
-      profile: { ...(dome ? { ...tds.profile, Inv: 4 } : tds.profile), T },
+      profile: { ...(dome ? { ...tds.profile, Inv: 4 } : targetProfile(s, targetId)), T },
       models: targetModels.map(domed), type: tds.type,
     },
     distance: extra.distance, stationary: extra.stationary, cover: extra.cover,
@@ -379,6 +397,7 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
     onlySixes: extra.overwatch,
     mortal: extra.mortal,
     woundMod, extraAttacks, hitMod, apMod, damageMod,
+    critHitOn: adrenal ? 5 : undefined, precisionOnCrit: predators || undefined, rerollOneHit: adapted || undefined,
     notes,
   };
 }
@@ -404,6 +423,30 @@ export function attachedToughness(s: GameState, unitId: string): number {
   const guards = group.filter((id) => !ds(id).character && unitModels(s, id).length);
   const pool = guards.length ? guards : group;
   return Math.max(...pool.map((id) => ds(id).profile.T));
+}
+
+/** Perfil de una miniatura con sus mejoras (Armadura artesanal: salvación 2+). */
+export function modelProfile(s: GameState, p: Piece) {
+  const u = s.units.find((x) => x.id === p.unit)!;
+  const prof = DATASHEETS[u.datasheet].profile;
+  return u.enhancement === "artesanal" ? { ...prof, Sv: Math.min(prof.Sv, 2) } : prof;
+}
+const targetProfile = (s: GameState, unitId: string) => {
+  const p = unitModels(s, unitId)[0];
+  return p ? modelProfile(s, p) : DATASHEETS[s.units.find((x) => x.id === unitId)!.datasheet].profile;
+};
+
+/** No hay dolor de una miniatura (mejoras; Regeneración rápida en la fase 38). */
+export function modelFnp(s: GameState, p: Piece): number | undefined {
+  return enhancementFnp(s, p);
+}
+
+/** Exhortación del Estandarte del Emperador ascendente: una vez por partida, +1 A al combatir su unidad. */
+export function exhortation(s: GameState, unitId: string): boolean {
+  return formation(s, unitId).some((id) => {
+    const u = s.units.find((x) => x.id === id);
+    return u?.enhancement === "estandarte" && !(u.spent ?? []).includes("exhortacion");
+  });
 }
 
 /** Furia de la Primera (11.ª): alcance en el que mejora la penetración. */
@@ -432,6 +475,7 @@ export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId
   const dice = new SeededDice(s.rng);
   const res = resolveAttack(input, dice);
   s.rng = dice.state;
+  if (input.rerollOneHit) s.turnLog.adapted = [...(s.turnLog.adapted ?? []), unitId];   // Perfectamente adaptado: una vez por turno
 
   const before = targetModels.reduce((a, m) => a + m.woundsLeft, 0);
   const group = new Set(formation(s, targetId));

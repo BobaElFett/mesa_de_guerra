@@ -69,6 +69,8 @@ function cmdPermission(s: GameState, c: Command, host: boolean, side: Faction): 
     case "addTerrain": case "removeTerrain": return host ? null : "La escenografía la coloca el anfitrión.";
     case "stratagem":   // 11.ª: algunas se usan en el turno del rival (las reglas lo comprueban)
       return sideOfUnit(s, c.unit) === side ? null : "Esa unidad es del rival.";
+    case "setDoctrine": return side === "legion" && active === side ? null : "La doctrina la elige la Legión en su mando.";
+    case "setAdaptation": return side === "swarm" ? null : "La hiperadaptación la elige el Enjambre.";
     case "declareMove": case "shoot": case "charge": case "startAction":
       if (sideOfUnit(s, c.unit) !== side) return "Esa unidad es del rival.";
       return active === side ? null : "No es tu turno.";

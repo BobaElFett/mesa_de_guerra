@@ -2,6 +2,24 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.56 · fase 37, destacamentos de la 11.ª: Gladius y Flota de invasión (#158–#161)
+- **Reglas de destacamento (#158):**
+  - Legión, *Fuerza de tarea Gladius* (Disciplina del Códice): en su mando elige una doctrina de combate (devastadora, táctica o de asalto), cada una una vez por partida y una de ellas dos veces. Barra arriba en su mando; la IA sigue su orden.
+  - Enjambre, *Flota de invasión* (Hiperadaptaciones): en la ronda 1 elige *Instintos de enjambre* (Sostenida 1 contra infantería y enjambres), *Hiperagresión* (Letal contra monstruos y vehículos) o *Depredadores de la colmena* (Precisión con críticos contra unidades con personaje). La IA elige según el ejército rival.
+- **Estratagemas de destacamento (#159)**, en lugar de las provisionales (Fuego sostenido, Avance táctico, Frenesí, Hambre voraz, Oleada sin fin):
+  - Legión: *Poder de los ángeles* (Lanza: +1 para herir en combate si ha cargado), *Estrategia adaptativa* (doctrina propia para una unidad hasta su siguiente mando), *Tormenta de devastación* (Ignora cobertura).
+  - Enjambre: *Oleada adrenal* (2 PM: críticos con 5+ en combate), *Arrollar* (consolida hasta 6"), *Imperativo depredador* (otra hiperadaptación para una unidad), *Enjambre sin fin* (D3+3 miniaturas de vuelta a Garras Menores, Escupidores o Gárgolas).
+  - Las de «hasta dos unidades en sinapsis» se aplican a la elegida y a la más cercana en sinapsis.
+  - Las que dan a elegir (doctrina, hiperadaptación) tienen un botón por opción.
+- **Mejoras (#160):** se eligen en Ejércitos para cada personaje (cada una una vez, suman puntos).
+  - Legión: *Estandarte del Emperador ascendente* (Portaestandarte: +1 CO, +1 al Liderazgo, No hay dolor 5+ y una vez +1 A en combate), *Laureles del triunfo* (+1 F y +1 FP en combate; +2 con la Doctrina de asalto), *Adepto del Códice* (Capitán: Doctrina táctica además) y *Armadura artesanal* (2+ y No hay dolor 5+).
+  - Enjambre: *Astucia alienígena* (3 unidades más en reserva aunque se pase del límite), *Perfectamente adaptado* (repite un fallo al impactar por turno), *Enlace sináptico* (sinapsis a 9") y *Biología adaptativa* (No hay dolor 5+; 4+ en cuanto empieza un turno herido).
+- **Motor (#161):** No hay dolor por miniatura, críticos con 5+, Precisión con críticos y una repetición al impactar.
+- Reglas leídas en Wahapedia, páginas de facción (Gladius Task Force e Invasion Fleet).
+- Fuera de esta fase: las estratagemas que se usan cuando el rival elige objetivo (*Blindaje del desprecio*, *Muerte digna*, *Regeneración rápida*, *Frenesí mortal*) y *Tácticas de respuesta*, que piden una ventana nueva; llegan en la fase 38. *Astucia alienígena* no deja volver a desplegar, solo lo de la reserva.
+- Equilibrio con disposiciones (150 partidas IA contra IA): Legión 67 % – Enjambre 33 % (antes 71–27).
+- Pruebas nuevas en `tests/detachments37.test.ts`.
+
 ## 0.55 · fase 36, unidades unidas como una sola (#155–#157)
 - **Un solo objetivo (#155):** una escuadra con su líder y su apoyo es una unidad a todos los efectos: se le dispara, se le carga y se combate contra ella entera, y en las listas sale como «Escuadra + Capitán». Hacer clic en el personaje apunta a la unidad entera.
 - **Ataques a una unidad unida (#156):**

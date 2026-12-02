@@ -74,7 +74,7 @@ export function applyCharge(s: GameState, unitId: string, targetId: string): Cha
   targetId = t.unit;
   let [dice, rng] = rollDice(s.rng, 2, 6);
   s.rng = rng;
-  const bonus = hasStrat(s, "hambre", unitId) ? 2 : 0;                 // Hambre voraz (#123)
+  const bonus = 0;
   let roll = dice[0] + dice[1] + bonus;
   s.rolls.push({ player: s.active, turn: s.turn, sides: 6, results: dice });
   let success = roll >= t.distance - ENGAGEMENT;
@@ -202,6 +202,7 @@ function withinReach(a: Piece[], b: Piece[]): boolean {
 
 /** Consolidación (11.ª): distancia máxima y alcance para buscar enemigos u objetivos. */
 export const CONSOLIDATE = 3;
+const BASE_CONSOLIDATE = CONSOLIDATE;
 
 /**
  * Consolidación (11.ª), 3": si sigue trabada, hacia el enemigo más cercano; si no, hacia un enemigo
@@ -210,6 +211,8 @@ export const CONSOLIDATE = 3;
 export function consolidate(s: GameState, unitId: string) {
   const mine = unitModels(s, unitId);
   if (!mine.length) return;
+  // Arrollar (Flota de invasión): 3" más si acaba trabada
+  const CONSOLIDATE = BASE_CONSOLIDATE + (hasStrat(s, "arrollar", unitId) ? 3 : 0);
   const foes = s.units.filter((u) => u.faction !== s.units.find((x) => x.id === unitId)!.faction && unitModels(s, u.id).length)
     .map((u) => ({ id: u.id, d: nearestGap(mine, unitModels(s, u.id)) })).sort((a, b) => a.d - b.d);
   const near = foes[0];
@@ -217,11 +220,11 @@ export function consolidate(s: GameState, unitId: string) {
   // Hacia un objetivo: cada miniatura se acerca al marcador hasta quedar a su alcance
   const obj = (s.objectives ?? []).filter((o) => !o.relic)
     .map((o) => ({ o, d: Math.min(...mine.map((p) => Math.hypot(p.x - o.x, p.z - o.z))) }))
-    .filter((x) => x.d <= CONSOLIDATE + 3 + 1) .sort((a, b) => a.d - b.d)[0];
+    .filter((x) => x.d <= BASE_CONSOLIDATE + 3 + 1) .sort((a, b) => a.d - b.d)[0];
   if (!obj) return;
   const moves = mine.map((p) => {
     const dx = obj.o.x - p.x, dz = obj.o.z - p.z, len = Math.hypot(dx, dz) || 1;
-    const travel = Math.min(CONSOLIDATE, Math.max(0, len - 2.5));
+    const travel = Math.min(BASE_CONSOLIDATE, Math.max(0, len - 2.5));
     return { id: p.id, x: p.x + (dx / len) * travel, z: p.z + (dz / len) * travel };
   });
   const enemies = s.pieces.filter((p) => p.faction !== mine[0].faction).map((e) => ({ x: e.x, z: e.z, r: BASE_RADIUS[e.model] + ENGAGEMENT }));
@@ -294,6 +297,8 @@ export function applyFight(s: GameState, unitId: string, targetId: string): Atta
       battleShockTest(s, e.id, 0, "Espectáculo horrendo");
   }
 
+  // Exhortación del Estandarte: se gasta la primera vez que combate su unidad
+  for (const m of members) { const mu = s.units.find((u) => u.id === m)!; if (mu.enhancement === "estandarte" && !(mu.spent ?? []).includes("exhortacion")) mu.spent = [...(mu.spent ?? []), "exhortacion"]; }
   consolidate(s, unitId);
   s.turnLog.fought = [...(s.turnLog.fought ?? []), ...members.filter((m) => !(s.turnLog.fought ?? []).includes(m)), ...((s.turnLog.fought ?? []).includes(unitId) || members.includes(unitId) ? [] : [unitId])];
   s.turnLog.fightPick = (1 - PLAYERS.indexOf(me.faction)) as 0 | 1;   // ahora elige el otro

@@ -104,18 +104,19 @@ test("Hora gloriosa: la primera vez que combate el Capitán, +3 ataques y Devast
 
 test("Voluntad de la colmena: una estratagema a 12\" del Tirano cuesta 1 PM menos, una vez por ronda", () => {
   const bus = game();
-  while (!(bus.state.active === 1 && bus.state.phase === "carga")) bus.dispatch({ type: "nextPhase" });
+  while (!(bus.state.active === 1 && bus.state.phase === "combate")) bus.dispatch({ type: "nextPhase" });
   const s = cloneState(bus.state);
   const g = uid(s, "garras"), t = uid(s, "tirano"), n = uid(s, "nodo");
-  place(s, t, 0, -10); place(s, g, 0, -6); place(s, n, 20, -15);
-  assert.equal(stratCost(s, "hambre", g), 0);
-  assert.equal(stratCost(s, "hambre", n), 1);   // lejos del Tirano
+  const a = uid(s, "asalto");
+  place(s, t, 0, -10); place(s, g, 0, -6); place(s, n, 20, -15); place(s, a, 0, -4.6);
+  assert.equal(stratCost(s, "arrollar", g), 0);
+  assert.equal(stratCost(s, "arrollar", n), 1);   // lejos del Tirano
   const cp = s.cp[1];
-  assert.ok(applyStratagem(s, "hambre", g));
+  assert.ok(applyStratagem(s, "arrollar", g));
   assert.equal(s.cp[1], cp);
   assert.equal(s.hiveWillRound, s.turn);
   place(s, n, 2, -8);
-  assert.equal(stratCost(s, "hambre", n), 1);   // ya usada esta ronda
+  assert.equal(stratCost(s, "arrollar", n), 1);   // ya usada esta ronda
 });
 
 test("Tentáculos devoradores: matar a un personaje da 1 PM", () => {

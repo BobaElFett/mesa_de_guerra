@@ -1,5 +1,6 @@
 import { randomList } from "../rules/randomList";
 import { canReserve, deepStrikes, entryInReserve } from "../rules/reserves";
+import { ENHANCEMENT_IDS, ENHANCEMENTS, EnhancementId } from "../rules/detachments";
 import { mapFor } from "../rules/maps";
 import { MISSIONS, MissionId } from "../rules/missions";
 import { FD_INFO, ForceDisposition, READY_DISPOSITIONS } from "../rules/primaries";
@@ -190,6 +191,13 @@ export class ArmyDialog {
 
   private change(e: Event) {
     const t = e.target as HTMLSelectElement;
+    if (t.dataset.enh !== undefined) {
+      const [f, i] = t.dataset.enh.split("|");
+      const u = this.lists[f as Faction].units[Number(i)];
+      if (t.value) u.enhancement = t.value as EnhancementId; else delete u.enhancement;
+      this.render();
+      return;
+    }
     if (t.dataset.option !== undefined) {
       const [f, i, id] = t.dataset.option.split("|");
       const u = this.lists[f as Faction].units[Number(i)];
@@ -245,7 +253,7 @@ export class ArmyDialog {
           + squads.map(({ x, j }) => `<option value="${j}"${u.leads === j ? " selected" : ""}>${j + 1}. ${DATASHEETS[x.datasheet].name} (${x.models})</option>`).join("")
           + `</select></div>` : "";
         return `<tr><td><span class="dim">${i + 1}.</span> ${ds.name}${ds.character ? ' <span class="dim">(personaje)</span>' : ""}${leads}${u.leads !== undefined ? (entryInReserve(list, i) ? `<div class="dim">En reserva con su escuadra</div>` : "")
-          : canReserve(ds) ? `<label class="reserve-pick" title="${deepStrikes(ds) ? "Despliegue profundo: llega desde la ronda 2 a cualquier punto a más de 8&quot; de los enemigos" : "Reserva estratégica: llega desde la ronda 2 por un borde de la mesa (a 6&quot; o menos), a más de 8&quot; de los enemigos y, hasta la ronda 3, fuera de la zona rival"}. Si al acabar la ronda 3 no ha llegado, se pierde. Sus personajes van con ella."><input type="checkbox" data-reserve="${f}|${i}"${u.reserve ? " checked" : ""}> En reserva${deepStrikes(ds) ? " (despliegue profundo)" : " (por un borde)"}</label>` : ""}${(ds.options ?? []).map((o) => `<label class="reserve-pick"><input type="checkbox" data-option="${f}|${i}|${o.id}"${u.options?.includes(o.id) ? " checked" : ""}> ${o.name}${o.points ? ` <span class="dim">+${o.perModel ? o.points * u.models : o.points}</span>` : ""}</label>`).join("")}</td>`
+          : canReserve(ds) ? `<label class="reserve-pick" title="${deepStrikes(ds) ? "Despliegue profundo: llega desde la ronda 2 a cualquier punto a más de 8&quot; de los enemigos" : "Reserva estratégica: llega desde la ronda 2 por un borde de la mesa (a 6&quot; o menos), a más de 8&quot; de los enemigos y, hasta la ronda 3, fuera de la zona rival"}. Si al acabar la ronda 3 no ha llegado, se pierde. Sus personajes van con ella."><input type="checkbox" data-reserve="${f}|${i}"${u.reserve ? " checked" : ""}> En reserva${deepStrikes(ds) ? " (despliegue profundo)" : " (por un borde)"}</label>` : ""}${enhancementPick(this.lists[f as Faction], f as Faction, i)}${(ds.options ?? []).map((o) => `<label class="reserve-pick"><input type="checkbox" data-option="${f}|${i}|${o.id}"${u.options?.includes(o.id) ? " checked" : ""}> ${o.name}${o.points ? ` <span class="dim">+${o.perModel ? o.points * u.models : o.points}</span>` : ""}</label>`).join("")}</td>`
           + `<td>${ds.sizes.length > 1 ? `<select data-size="${f}|${i}">${sizes}</select>` : u.models}</td>`
           + `<td class="pts">${unitPoints(ds, u.models) === null ? "—" : entryPoints(list, i)}</td>`
           + `<td><button data-side="${f}" data-act="remove" data-i="${i}" title="Quitar">×</button></td></tr>`;
@@ -277,4 +285,16 @@ export class ArmyDialog {
     const mineOk = this.online?.role === "guest" ? validateList(this.lists[this.online.side], this.online.side, settings.gameSize).length === 0 : allOk;
     $<HTMLButtonElement>("armies-deploy").disabled = !mineOk;
   }
+}
+
+/** Selector de mejora del destacamento para un personaje (cada mejora una vez por ejército). */
+function enhancementPick(list: ArmyList, f: Faction, i: number): string {
+  const u = list.units[i], ds = DATASHEETS[u.datasheet];
+  if (!ds?.character) return "";
+  const taken = new Set(list.units.filter((x, j) => j !== i && x.enhancement).map((x) => x.enhancement));
+  const opts = ENHANCEMENT_IDS.filter((id) => ENHANCEMENTS[id].faction === f && ENHANCEMENTS[id].who(ds) && !taken.has(id));
+  if (!opts.length && !u.enhancement) return "";
+  const title = u.enhancement ? ENHANCEMENTS[u.enhancement].text : "Mejora del destacamento (Gladius o Flota de invasión), solo para personajes";
+  return `<label class="reserve-pick" title="${title.replace(/"/g, "&quot;")}">Mejora <select data-enh="${f}|${i}"><option value="">—</option>`
+    + opts.map((id) => `<option value="${id}"${u.enhancement === id ? " selected" : ""}>${ENHANCEMENTS[id].name} (+${ENHANCEMENTS[id].points})</option>`).join("") + `</select></label>`;
 }

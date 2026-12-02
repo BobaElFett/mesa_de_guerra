@@ -564,10 +564,11 @@ function shootStep(bus: CommandBus, W: Weights): boolean {
   const picks = bestShots(s, f, W);
   if (!picks.length) return false;
   const pick = picks[0];
-  // Fuego sostenido (#123): en la unidad con más disparos, si sobran PM
-  if (W.strats && f === "legion" && s.cp[s.active] > W.cpReserve + 1 && !stratBlocked(s, "fuegoSostenido", pick.unit)) {
+  // Tormenta de devastación (Gladius): la unidad que más dispara, contra un objetivo en cobertura
+  if (W.strats && f === "legion" && s.cp[s.active] > W.cpReserve + 1 && !stratBlocked(s, "tormenta", pick.unit)) {
     const total = picks.filter((p) => p.unit === pick.unit).reduce((n, p) => Math.max(n, p.value), 0);
-    if (total >= 30) { bus.dispatch({ type: "stratagem", id: "fuegoSostenido", unit: pick.unit }); lastAction = `Estratagema Fuego sostenido en ${nameOf(s, pick.unit)}`; return true; }
+    const covered = shootingOptions(s, pick.unit).weapons.some((w) => w.targets.some((t) => t.unit === pick.target && t.cover));
+    if (total >= 30 && covered) { bus.dispatch({ type: "stratagem", id: "tormenta", unit: pick.unit }); lastAction = `Estratagema Tormenta de devastación en ${nameOf(s, pick.unit)}`; return true; }
   }
   bus.dispatch({ type: "shoot", unit: pick.unit, weapon: pick.weapon, target: pick.target });
   lastActor = pick.unit;
@@ -621,10 +622,7 @@ function chargeStep(bus: CommandBus, W: Weights): boolean {
   if (!best) return false;
   if (W.strats && p2D6(chargeOptions(s, best.unit).targets.find((x) => x.unit === best!.target)!.need) < 0.75
     && !stratBlocked(s, "repeticion", best.unit) && s.cp[s.active] > W.cpReserve && best.net > 20) {
-    // Hambre voraz (#123) suma +2 y sale mejor que repetir cuando la carga es larga
-    const need = chargeOptions(s, best.unit).targets.find((x) => x.unit === best!.target)!.need;
-    const id = f === "swarm" && need >= 8 && !stratBlocked(s, "hambre", best.unit) ? "hambre" : "repeticion";
-    bus.dispatch({ type: "stratagem", id, unit: best.unit });
+    bus.dispatch({ type: "stratagem", id: "repeticion", unit: best.unit });
   }
   bus.dispatch({ type: "charge", unit: best.unit, target: best.target });
   const rec = bus.state.turnLog.charges?.[best.unit];
@@ -652,10 +650,13 @@ export function fightStep(bus: CommandBus, f: Faction, level: AiLevel = "normal"
   }
   if (!best) return false;
   const W = level === "facil" ? null : WEIGHTS[level];
-  // Frenesí (Enjambre, con muchas miniaturas) o Desafío épico (si hay un personaje enemigo trabado)
+  // Oleada adrenal (Enjambre, 2 PM) / Poder de los ángeles (Legión, si ha cargado) o Desafío épico
   if (W && W.strats && s.cp[PLAYERS.indexOf(f)] > W.cpReserve && best.value >= 20) {
-    if (PLAYERS[s.active] === f && unitModels(s, best.unit).length >= 8 && !stratBlocked(s, "frenesi", best.unit))
-      bus.dispatch({ type: "stratagem", id: "frenesi", unit: best.unit });
+    const charged = !!s.turnLog.charges?.[best.unit]?.success;
+    if (f === "swarm" && s.cp[1] >= 2 + W.cpReserve && best.value >= 35 && !stratBlocked(s, "oleadaAdrenal", best.unit))
+      bus.dispatch({ type: "stratagem", id: "oleadaAdrenal", unit: best.unit });
+    else if (f === "legion" && charged && !stratBlocked(s, "poderAngeles", best.unit))
+      bus.dispatch({ type: "stratagem", id: "poderAngeles", unit: best.unit });
     else if (DATASHEETS[s.units.find((u) => u.id === best!.target)!.datasheet].character && !stratBlocked(s, "desafio", best.unit))
       bus.dispatch({ type: "stratagem", id: "desafio", unit: best.unit });
   }
@@ -678,11 +679,11 @@ function commandStep(bus: CommandBus, W: Weights): boolean {
   // Objetivos secundarios (#98): descarta una orden imposible y gana 1 PM
   const drop = pickDiscard(s);
   if (drop && !discardBlocked(s, drop)) { bus.dispatch({ type: "discardSecondary", id: drop }); lastAction = `Descarta la orden ${SECONDARIES[drop].name} (+1 PM)`; return true; }
-  // Oleada sin fin (#52): Garras que hayan perdido al menos 3
-  if (W.strats && s.cp[s.active] > W.cpReserve && !(s.turnLog.strats ?? []).some((x) => x.id === "oleada")) {
-    const g = s.units.find((u) => u.faction === mine(s) && !stratBlocked(s, "oleada", u.id)
-      && u.startingModels - s.pieces.filter((p) => p.unit === u.id).length >= 3);
-    if (g) { bus.dispatch({ type: "stratagem", id: "oleada", unit: g.id }); lastAction = `Oleada sin fin: vuelven Garras a ${nameOf(s, g.id)}`; return true; }
+  // Enjambre sin fin (Flota de invasión): una Multitud sin fin que haya perdido al menos 4
+  if (W.strats && s.cp[s.active] > W.cpReserve && !(s.turnLog.strats ?? []).some((x) => x.id === "enjambreSinFin")) {
+    const g = s.units.find((u) => u.faction === mine(s) && !stratBlocked(s, "enjambreSinFin", u.id)
+      && u.startingModels - s.pieces.filter((p) => p.unit === u.id).length >= 4);
+    if (g) { bus.dispatch({ type: "stratagem", id: "enjambreSinFin", unit: g.id }); lastAction = `Enjambre sin fin: vuelven miniaturas a ${nameOf(s, g.id)}`; return true; }
   }
   // Valor demente (una vez por partida): la unidad desmoralizada que más vale
   const shocked = s.units.filter((u) => u.faction === mine(s) && u.shocked && alive(s, u.id) && !stratBlocked(s, "valor", u.id))

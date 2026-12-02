@@ -79,13 +79,13 @@ test("estratagemas: PM, fase, una vez por fase", () => {
   const bus = game();
   const asalto = bus.state.units.find((u) => u.datasheet === "asalto")!.id;
   bus.dispatch({ type: "nextPhase" });                 // movimiento
-  assert.match(stratBlocked(bus.state, "fuegoSostenido", asalto)!, /fase/);
+  assert.match(stratBlocked(bus.state, "tormenta", asalto)!, /fase/);
   bus.dispatch({ type: "nextPhase" });                 // disparo
-  assert.equal(stratBlocked(bus.state, "fuegoSostenido", asalto), null);
+  assert.equal(stratBlocked(bus.state, "tormenta", asalto), null);
   const cp = bus.state.cp[0];
-  bus.dispatch({ type: "stratagem", id: "fuegoSostenido", unit: asalto });
+  bus.dispatch({ type: "stratagem", id: "tormenta", unit: asalto });
   assert.equal(bus.state.cp[0], cp - 1);
-  assert.match(stratBlocked(bus.state, "fuegoSostenido", asalto)!, /Ya usada/);
+  assert.match(stratBlocked(bus.state, "tormenta", asalto)!, /Ya usada/);
   const swarmUnit = bus.state.units.find((u) => u.faction === "swarm")!.id;
-  assert.match(stratBlocked(bus.state, "fuegoSostenido", swarmUnit)!, /tu turno/);
+  assert.match(stratBlocked(bus.state, "tormenta", swarmUnit)!, /tu turno/);
 });

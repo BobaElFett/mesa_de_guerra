@@ -1,3 +1,4 @@
+import { ENHANCEMENTS, EnhancementId } from "./detachments";
 import { entryInReserve, reserveErrors, sendToReserves } from "./reserves";
 import { onForbiddenTerrain } from "./geometry";
 import { resolveOverlaps } from "../core/placement";
@@ -19,6 +20,8 @@ export interface ArmyEntry {
   options?: string[];
   /** Veterana (campaña, #71). */
   veteran?: boolean;
+  /** Mejora del destacamento (11.ª), solo personajes. */
+  enhancement?: EnhancementId;
 }
 export interface ArmyList { name?: string; units: ArmyEntry[] }
 
@@ -34,7 +37,8 @@ export function nthOfSheet(list: ArmyList, i: number): number {
 export function entryPoints(list: ArmyList, i: number): number {
   const u = list.units[i], ds = DATASHEETS[u.datasheet];
   if (!ds) return 0;
-  return (unitPoints(ds, u.models, nthOfSheet(list, i)) ?? 0) + optionPoints(ds, u.models, u.options);
+  return (unitPoints(ds, u.models, nthOfSheet(list, i)) ?? 0) + optionPoints(ds, u.models, u.options)
+    + (u.enhancement && ENHANCEMENTS[u.enhancement] ? ENHANCEMENTS[u.enhancement].points : 0);
 }
 
 export function listPoints(list: ArmyList): number {
@@ -64,6 +68,16 @@ export function validateList(list: ArmyList, faction: Faction, limit = POINTS_LI
     if (ds.character) characters++;
   }
   errs.push(...reserveErrors(list));
+  // Mejoras (11.ª): solo personajes que puedan llevarla, cada una una vez
+  const enh = new Set<string>();
+  for (const u of list.units) {
+    if (!u.enhancement) continue;
+    const e = ENHANCEMENTS[u.enhancement], ds = DATASHEETS[u.datasheet];
+    if (!e || !ds) { errs.push(`Mejora desconocida: ${u.enhancement}`); continue; }
+    if (e.faction !== faction || !ds.character || !e.who(ds)) errs.push(`${e.name}: solo para ${e.whoText}.`);
+    if (enh.has(u.enhancement)) errs.push(`${e.name} está repetida.`);
+    enh.add(u.enhancement);
+  }
   // Líderes: solo a escuadras que puedan liderar; cada escuadra, un líder y un apoyo como mucho
   const led = new Set<string>();
   for (const u of list.units) {
@@ -138,6 +152,7 @@ export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mi
       const cost = entryPoints(list, b.i);
       if (cost !== unitPoints(b.ds, b.u.models)) unit.points = cost;   // equipo de pago o 3.ª unidad igual
       if (b.u.veteran) unit.veteran = true;
+      if (b.u.enhancement) unit.enhancement = b.u.enhancement;
       unit.entry = b.i;
       if (b.attached) unit.attachedTo = unitIdOf.get(b.u.leads!);
       unitIdOf.set(b.i, unit.id);

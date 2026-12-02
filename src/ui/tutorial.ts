@@ -90,8 +90,8 @@ const STEPS2: Step[] = [
     text: "Elige tu Escuadra de Asalto y pasa el ratón por un enemigo: cada miniatura traza su línea. <span style=\"color:#6dff8a\">Verde</span> lo ve, <span style=\"color:#ffb34a\">naranja</span> con cobertura (+1 a la salvación) o tapado por escenografía que oculta, <span style=\"color:#ff4a3a\">roja</span> no lo ve y gris discontinua, fuera de alcance.",
     done: ({ flags }) => !!flags?.has("los") },
   { title: "Estratagemas",
-    text: "Con tu unidad elegida, en su ficha (abajo a la izquierda) están las <b>estratagemas</b>. Usa <b>Fuego sostenido</b> (1 PM: cada 6 para impactar da un impacto más) y luego dispara. Una misma estratagema solo se usa una vez por fase.",
-    done: ({ s }) => (s.turnLog.strats ?? []).some((x) => x.id === "fuegoSostenido") || s.phase !== "disparo" },
+    text: "Con tu unidad elegida, en su ficha (abajo a la izquierda) están las <b>estratagemas</b>. Usa <b>Tormenta de devastación</b> (1 PM: sus armas ignoran la cobertura esta fase) y luego dispara. Una misma estratagema solo se usa una vez por fase.",
+    done: ({ s }) => (s.turnLog.strats ?? []).some((x) => x.id === "tormenta") || s.phase !== "disparo" },
   { title: "Ya eres un general",
     text: "Eso es todo. Más ayudas: <kbd>?</kbd> enseña los atajos, el <b>Registro</b> (<kbd>L</kbd>) apunta cada tirada y, al acabar, <b>Ver repetición</b> vuelve a jugar la batalla. Prueba la <b>Campaña</b> desde el menú." },
 ];
