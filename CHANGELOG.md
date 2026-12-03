@@ -2,6 +2,12 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.59 · fase 40, la IA despliega a cubierto (#171–#173)
+- **Despliegue a cubierto (#171):** en la 11.ª se despliega antes de saber quién empieza, así que cada unidad de la IA busca en su zona dónde no la vea la zona rival (líneas de visión contra la escenografía, la cobertura cuenta la mitad): las de choque, lo más adelante posible (el Lictor, en toda su franja de infiltración); las pesadas, atrás; las de disparo, tapadas sin alejarse de la línea. Ya no se solapan entre ellas.
+- **Arreglo (#172):** una línea del despliegue había quedado dentro de un comentario y las unidades de disparo nunca se ponían en las ruinas de su zona.
+- **Equilibrio (#173):** 150 partidas IA contra IA con disposiciones: Legión 52 % – Enjambre 48 % (antes 58–42); quien empieza gana el 62 % (antes 66 %). El primer turno sigue pesando: quien juega primero hace casi el doble de bajas en su turno 1 que el rival en el suyo.
+- Pruebas nuevas en `tests/deploy40.test.ts`.
+
 ## 0.58.1 · arreglos: arranque con una partida guardada antigua y juego en línea entre versiones (#169, #170)
 - **El juego no cargaba (#169):** al abrirlo se rehacía la partida a medias guardada en el navegador con las órdenes de una versión anterior; con las reglas nuevas podían fallar y el juego se quedaba sin cargar (los botones no respondían; en incógnito sí funcionaba). Ahora cada partida guardada lleva la versión del juego: si es de otra versión, o falla al rehacerse, se aparta a *Mesas guardadas* («Partida a medias (v0.xx)»), se empieza con la mesa limpia y un aviso lo explica. Las mesas guardadas de otra versión se pueden abrir, con un aviso de que pueden no quedar igual; si no se pueden rehacer, se queda la mesa de antes.
 - **En línea (#170):** al conectar se comprueba que los dos tenéis la misma versión del juego; si no, los dos veis qué versión tiene cada uno, en lugar de unas mesas que no coinciden y se resincronizan sin parar. Protocolo 2: una versión anterior a esta también avisa de la diferencia.
