@@ -31,7 +31,7 @@ import { ShotPlayer } from "./view/shotPlayer";
 import { DATASHEETS, pieceWeaponIds, WEAPONS } from "./rules/datasheets";
 import { aiPlayPhase, aiStep, canFight, fightStep } from "./ai/tactics";
 import { stateHash } from "./net/protocol";
-import { chargeOptions, fightOptions, fightSteps, pendingChargers } from "./rules/melee";
+import { chargeOptions, fightOptions, fightPicker, fightSteps, pendingChargers, unfought } from "./rules/melee";
 import { NetDialog } from "./ui/netDialog";
 import { AttackPanel } from "./ui/attackPanel";
 import { chance2d6, expectText, previewAttacks } from "./rules/preview";
@@ -722,6 +722,17 @@ hud.beforeAdvance = () => {
   }
   confirmAdvance = 0;
   ai.flushFights();
+  // 11.ª: la fase de combate no acaba mientras quede alguna unidad trabada sin combatir, de los dos bandos
+  const left = unfought(bus.state);
+  if (left.length) {
+    const p = fightPicker(bus.state);
+    const picker = p === null ? null : PLAYERS[p];
+    const names = left.slice(0, 3).map((u) => DATASHEETS[bus.state.units.find((x) => x.id === u)!.datasheet].name).join(", ") + (left.length > 3 ? "…" : "");
+    const who = picker && runtime.online && picker !== runtime.localSide ? " Le toca a tu rival: espera a que golpee."
+      : picker ? ` Le toca elegir a ${FACTIONS[picker].name}.` : "";
+    toast(`Aún tienen que combatir: ${names}.${who}`);
+    return false;
+  }
   return true;
 };
 // Ejércitos: listas de 1.000 puntos (o 500) y despliegue
@@ -877,6 +888,16 @@ function refresh(_s?: unknown, cmd?: Command | null) {
   if (net?.session?.role !== "guest" && !replay.active) writeTable(bus.serialize());   // el invitado no pisa su mesa guardada
 }
 bus.onChange(refresh);
+// En línea: aviso (una vez por fase) cuando te toca golpear en el combate del turno rival
+let fightNotice = "";
+bus.onChange(() => {
+  const s = bus.state, me = runtime.online ? runtime.localSide : null;
+  if (!me || !s.rulesMode || s.phase !== "combate" || PLAYERS[s.active] === me) return;
+  const key = `${s.turn}.${s.active}`, p = fightPicker(s);
+  if (key === fightNotice || p === null || PLAYERS[p] !== me) return;
+  fightNotice = key;
+  toast("Te toca combatir con tus unidades trabadas: tu rival no puede cerrar la fase hasta que golpeen.");
+});
 refresh();
 if (startupNotice) { const t = startupNotice; setTimeout(() => toast(t), 1200); }
 

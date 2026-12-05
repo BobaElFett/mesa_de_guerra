@@ -13,7 +13,7 @@ import { ForceDisposition, primaryAction, setupDispositions } from "../rules/pri
 import { ActionId, cancelActions, startAction } from "../rules/operations";
 import { openTargetReaction } from "../rules/reactions";
 import { attackTarget, shootingOptions } from "../rules/shooting";
-import { fightOptions } from "../rules/melee";
+import { fightOptions, unfought } from "../rules/melee";
 import { AdaptationId, DoctrineId, setAdaptation, setDoctrine } from "../rules/detachments";
 import { formation } from "../rules/leaders";
 import { GameState, BOARD, cloneState, createInitialState, TerrainKind, TerrainPiece, TERRAIN, PLAYERS } from "./state";
@@ -108,6 +108,9 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
   // la puede pasar quien decide, ver protocol.ts); lo demás espera
   if (state.reaction && cmd.type === "nextPhase") cmd = { type: "react" };
   if (state.reaction && cmd.type !== "react" && cmd.type !== "roll" && cmd.type !== "reroll") return state;
+  // 11.ª: la fase de combate no acaba hasta que hayan combatido todas las unidades que pueden, de los
+  // dos bandos (antes, el activo podía cerrarla sin que el rival devolviera los golpes)
+  if (cmd.type === "nextPhase" && unfought(state).length) return state;
   const s = cloneState(state);
   switch (cmd.type) {
     case "move": {

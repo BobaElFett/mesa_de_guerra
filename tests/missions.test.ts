@@ -45,6 +45,9 @@ test("Toma y mantén puntúa al empezar el turno desde la ronda 2, con tope", ()
   const objs = bus.state.objectives!;
   // Una legionaria junto a cada objetivo
   bus.dispatch({ type: "moveMany", moves: objs.map((o, i) => ({ id: legs[i].id, x: o.x + 1.6, z: o.z })) });
+  // Sin trabarse con el Enjambre (si no, habría que combatir antes de cerrar la fase)
+  const near = bus.state.pieces.filter((p) => p.faction === "swarm" && objs.some((o) => Math.hypot(p.x - o.x - 1.6, p.z - o.z) < 6));
+  bus.dispatch({ type: "moveMany", moves: near.map((p, i) => ({ id: p.id, x: -28 + (i % 20) * 1.4, z: -21.3 + Math.floor(i / 20) * 1.4 })) });
   toEndOfTurn(bus);                                    // ronda 1, Legión: no puntúa
   assert.deepEqual(bus.state.vp, [0, 0]);
   toEndOfTurn(bus);                                    // ronda 1, Enjambre → ronda 2, mando de la Legión

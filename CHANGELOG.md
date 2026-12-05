@@ -2,6 +2,11 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.59.1 · arreglo: el combate no se cierra antes de que el rival devuelva los golpes (#174)
+- En la fase de combate, el jugador activo podía pulsar «Siguiente fase» con unidades del rival aún trabadas y sin combatir, y se quedaban sin golpear (en línea y en partidas a dos en la misma pantalla; contra la IA no pasaba porque la IA acababa sus combates antes). Ahora, como en la 11.ª, la fase no acaba hasta que hayan combatido todas las unidades que pueden de los dos bandos: el motor rechaza el paso de fase y el botón explica qué unidades faltan y a quién le toca elegir.
+- En línea, cuando te toca golpear en el combate del turno rival sale un aviso.
+- Pruebas nuevas en `tests/fightEnd.test.ts`.
+
 ## 0.59 · fase 40, la IA despliega a cubierto (#171–#173)
 - **Despliegue a cubierto (#171):** en la 11.ª se despliega antes de saber quién empieza, así que cada unidad de la IA busca en su zona dónde no la vea la zona rival (líneas de visión contra la escenografía, la cobertura cuenta la mitad): las de choque, lo más adelante posible (el Lictor, en toda su franja de infiltración); las pesadas, atrás; las de disparo, tapadas sin alejarse de la línea. Ya no se solapan entre ellas.
 - **Arreglo (#172):** una línea del despliegue había quedado dentro de un comentario y las unidades de disparo nunca se ponían en las ruinas de su zona.

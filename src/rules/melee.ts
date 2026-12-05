@@ -141,6 +141,16 @@ export function pendingChargers(s: GameState): string[] {
   return s.units.filter((u) => fightsFirst(s, u.id) && canStillFight(s, u.id)).map((u) => u.id);
 }
 
+/**
+ * Unidades que aún tienen que combatir esta fase (11.ª: todas las que pueden lo hacen, de los dos
+ * bandos): trabadas, sin haber combatido y con algún enemigo al que golpear. Mientras quede alguna,
+ * la fase de combate no se cierra.
+ */
+export function unfought(s: GameState): string[] {
+  if (!s.rulesMode || s.phase !== "combate") return [];
+  return s.units.filter((u) => canStillFight(s, u.id) && fightOptions(s, u.id).targets.length > 0).map((u) => u.id);
+}
+
 /** Golpea primero (11.ª): ha cargado este turno o tiene la habilidad. */
 export function fightsFirst(s: GameState, unitId: string): boolean {
   const u = s.units.find((x) => x.id === unitId);
