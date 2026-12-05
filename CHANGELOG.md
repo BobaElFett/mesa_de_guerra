@@ -2,6 +2,14 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.59.2 · arreglos de interfaz: paneles que se pisaban y avisos demasiado rápidos (#175)
+- **Avisos en cola:** antes había un solo aviso y el siguiente lo pisaba (la IA ponía uno cada segundo y no daba tiempo a leerlos). Ahora se apilan hasta 3, cada uno dura según su largo (de 2,6 a 7 s) y entran y salen con una transición; un aviso repetido solo alarga el que ya está.
+- **El informe del ataque no se corta:** cualquier orden que llegaba mientras se veía un ataque (una reacción, la tirada de carga justo después del fuego defensivo, un clic) lo saltaba al final de golpe. Ahora sigue hasta acabar, los ataques nuevos esperan su turno («Después: 1 ataque más») y la tirada de carga sale en la bandeja al terminar. Solo deshacer, rehacer o cargar una mesa lo resuelven al instante.
+- **Mientras ruedan los dados**, el informe dice qué se tira («Impactar (3+): tirando 24 dados…»), y la pausa entre pasos sube de 0,9 a 1,3 s. Encima del ataque en curso quedan solo los dos anteriores.
+- **Nada se pisa arriba:** repetición, desafío, informe del ataque y avisos van en una columna, uno debajo de otro (antes salían todos en el mismo sitio).
+- **Encima del panel del turno:** el panel del ataque y el resumen del turno rival se colocan según el alto real del panel del turno (antes, a una altura fija que lo tapaba cuando crecía).
+- **Con la interfaz ampliada** (Ajustes · tamaño), el panel de la misión, la hoja de la unidad y el registro ya no se salen por abajo; el título del panel de la misión ya no se corta.
+
 ## 0.59.1 · arreglo: el combate no se cierra antes de que el rival devuelva los golpes (#174)
 - En la fase de combate, el jugador activo podía pulsar «Siguiente fase» con unidades del rival aún trabadas y sin combatir, y se quedaban sin golpear (en línea y en partidas a dos en la misma pantalla; contra la IA no pasaba porque la IA acababa sus combates antes). Ahora, como en la 11.ª, la fase no acaba hasta que hayan combatido todas las unidades que pueden de los dos bandos: el motor rechaza el paso de fase y el botón explica qué unidades faltan y a quién le toca elegir.
 - En línea, cuando te toca golpear en el combate del turno rival sale un aviso.

@@ -15,13 +15,15 @@ function chips(dice: number[], good: (v: number) => boolean): string {
 }
 
 interface Step {
+  /** Qué se tira (sin el resultado), para mostrarlo mientras ruedan los dados. */
+  head: string;
   dice: number[];
   /** Qué dados son éxito para el que tira (verde en la bandeja). */
   good: (v: number) => boolean;
   line: string;
 }
 
-const PAUSE = 0.9;   // segundos entre pasos, con los dados quietos
+const PAUSE = 1.3;   // segundos entre pasos, con los dados quietos (#175: antes 0,9, se leía mal)
 
 export class ShotPlayer {
   private steps: Step[] = [];
@@ -59,8 +61,19 @@ export class ShotPlayer {
 
   /** Reproduce uno o varios ataques seguidos (el combate puede tener varias armas). */
   playAll(entries: AttackLogEntry[], s: GameState) {
-    if (this.playing) this.finish();
-    if (!entries.length) { this.onDone(); return; }
+    if (!entries.length) { if (!this.playing) this.onDone(); return; }
+    if (this.playing) {
+      // #175: un ataque nuevo (p. ej. la carga tras el fuego defensivo) espera su turno: antes
+      // cortaba de golpe el que se estaba viendo
+      entries.forEach((e, i) => {
+        const later = entries.slice(i + 1).filter((x) => x.target === e.target).reduce((n, x) => n + x.result.slain.length, 0);
+        this.leftAfter.set(e, s.pieces.filter((p) => p.unit === e.target).length + later);
+      });
+      this.queue.push(...entries);
+      this.stateRef = s;
+      if (this.instant) this.finish();
+      return;
+    }
     // Miniaturas que le quedaban al objetivo justo después de cada ataque
     this.leftAfter = new Map();
     entries.forEach((e, i) => {
@@ -90,7 +103,7 @@ export class ShotPlayer {
       this.lines = [];
       const extra = r.hits - r.hitRolls.filter((v) => v !== 1 && (v === 6 || v >= hitOn)).length;
       this.steps.push({
-        dice: r.hitRolls, good: (v) => v !== 1 && (v === 6 || v >= hitOn),
+        head: `Impactar (${hitOn}+)`, dice: r.hitRolls, good: (v) => v !== 1 && (v === 6 || v >= hitOn),
         line: `Impactar (${hitOn}+): ${r.hitRolls.length} dados → <b>${r.hits} impacto${r.hits === 1 ? "" : "s"}</b>${extra > 0 ? ` (${extra} por Sostenida)` : ""}`,
       });
     }
@@ -99,14 +112,14 @@ export class ShotPlayer {
     } else if (r.woundRolls.length || r.wounds) {
       const on = entry.woundOn;
       this.steps.push({
-        dice: r.woundRolls, good: (v) => v !== 1 && (v === 6 || v >= on),
+        head: `Herir (${on}+)`, dice: r.woundRolls, good: (v) => v !== 1 && (v === 6 || v >= on),
         line: `Herir (${on}+): ${r.woundRolls.length} dados → <b>${r.wounds} herida${r.wounds === 1 ? "" : "s"}</b>`,
       });
     }
     if (r.wounds && !entry.mortal) {
       const sv = r.saveTarget;
       this.steps.push({
-        dice: r.saveRolls, good: (v) => sv !== null && v !== 1 && v >= sv,   // verde = salvada (éxito del defensor)
+        head: sv === null ? "Salvar" : `Salvar (${sv}+)`, dice: r.saveRolls, good: (v) => sv !== null && v !== 1 && v >= sv,   // verde = salvada (éxito del defensor)
         line: sv === null
           ? `Sin salvación posible: <b>${r.failedSaves} fallada${r.failedSaves === 1 ? "" : "s"}</b>`
           : `Salvar (${sv}+): ${r.saveRolls.length} dados → <b>${r.failedSaves} fallada${r.failedSaves === 1 ? "" : "s"}</b>`,
@@ -136,7 +149,7 @@ export class ShotPlayer {
       const rest = this.queue;
       this.queue = [];
       this.finishCurrent();
-      for (const e of rest) { this.prev += this.summaryHtml(); this.play(e, this.stateRef!); this.finishCurrent(); }
+      for (const e of rest) { this.addPrev(this.summaryHtml()); this.play(e, this.stateRef!); this.finishCurrent(); }
       this.end();
       return;
     }
@@ -189,16 +202,23 @@ export class ShotPlayer {
     const next = this.queue.shift();
     if (next && this.stateRef) {
       // Siguiente arma: el informe anterior queda arriba como resumen
-      this.prev += this.summaryHtml();
+      this.addPrev(this.summaryHtml());
       this.play(next, this.stateRef);
       return;
     }
     this.render(false);
     this.prev = "";
+    this.prevList = [];
     this.onDone();
   }
 
   private prev = "";
+  private prevList: string[] = [];
+  /** Resumen de los ataques ya vistos encima del actual: solo los dos últimos, para que no crezca sin fin. */
+  private addPrev(html: string) {
+    this.prevList = [...this.prevList, html].slice(-2);
+    this.prev = this.prevList.join("");
+  }
   private summaryHtml() {
     return `<div class="prev">${this.header}<ul>${this.lines.map((l) => `<li>${l}</li>`).join("")}</ul><div class="foot">${this.footer}</div></div>`;
   }
@@ -208,7 +228,12 @@ export class ShotPlayer {
   }
 
   private render(playing: boolean) {
-    this.panel.innerHTML = this.prev + `<div>${this.header}</div><ul>${this.lines.map((l) => `<li>${l}</li>`).join("")}</ul>`
+    // Mientras ruedan los dados del paso en curso: «Impactar (3+): tirando 12 dados…»
+    const step = this.steps[this.i];
+    const rolling = playing && step && !this.settled && step.dice.length
+      ? `<li class="rolling">${step.head}: tirando ${step.dice.length} dado${step.dice.length === 1 ? "" : "s"}…</li>` : "";
+    const waiting = playing && this.queue.length ? `<div class="dim">Después: ${this.queue.length} ataque${this.queue.length === 1 ? "" : "s"} más</div>` : "";
+    this.panel.innerHTML = this.prev + `<div>${this.header}</div><ul>${this.lines.map((l) => `<li>${l}</li>`).join("")}${rolling}</ul>${waiting}`
       + (playing ? "" : `<div class="foot">${this.footer}</div>`)
       + `<div class="acts"><button data-act="tray">Ver bandeja</button> ${playing ? `<button data-act="skip">Saltar</button>` : `<button data-act="close">Cerrar</button>`}</div>`;
   }

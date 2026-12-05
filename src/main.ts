@@ -133,7 +133,26 @@ function shadowSignature(): number {
   return h ^ (n << 20);
 }
 /** Gráficos (#58): calidad alta o rápidos (sin sombras y a resolución 1×). */
-function applyUiScale() { document.documentElement.style.setProperty("--ui", String(settings.uiScale ?? 1)); }
+function applyUiScale() { document.documentElement.style.setProperty("--ui", String(settings.uiScale ?? 1)); placeAboveTurn(); }
+
+// Columna de arriba (#175): lo que salía en el centro de arriba, en orden y sin pisarse
+{
+  const top = document.createElement("div");
+  top.id = "topstack";
+  document.body.appendChild(top);
+  for (const id of ["replay", "challenge-box", "report", "toast"]) top.appendChild(document.getElementById(id)!);
+}
+/** El panel del ataque y el resumen del turno, justo encima del panel del turno (según su alto real). */
+function placeAboveTurn() {
+  const turn = document.getElementById("turn");
+  if (!turn || turn.hidden) return;
+  const z = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui")) || 1;
+  const r = turn.getBoundingClientRect();
+  if (!r.height) return;
+  document.documentElement.style.setProperty("--above-turn", `${Math.round((window.innerHeight - r.top) / z + 10)}px`);
+}
+new ResizeObserver(placeAboveTurn).observe(document.getElementById("turn")!);
+window.addEventListener("resize", placeAboveTurn);
 function applyGraphics() {
   applyUiScale();
   const fast = settings.graphics === "rapida";
@@ -319,7 +338,13 @@ $btn("terrain-delete").addEventListener("click", deleteSelectedTerrain);
 
 // Disparos: los dados ruedan paso a paso y las bajas caen al terminar
 const shots = new ShotPlayer(tray, document.getElementById("report")!);
-shots.onDone = () => pieces.release(bus.state);
+let trayAfterShots: (() => void) | null = null;
+shots.onDone = () => {
+  pieces.release(bus.state);
+  const t = trayAfterShots;
+  trayAfterShots = null;
+  t?.();
+};
 shots.onLookTray = () => cam.focus(TRAY.x, TRAY.z, 24);
 let logLen = bus.state.combatLog.length;
 let moraleLen = bus.state.moraleLog.length;
@@ -826,8 +851,15 @@ function refresh(_s?: unknown, cmd?: Command | null) {
   logLen = log.length;
   if (newAttacks.length) {
     pieces.hold(newAttacks.flatMap((e) => e.result.slain));
+  } else if (shots.playing && cmd) {
+    // #175: el ataque que se está viendo sigue hasta el final (antes lo cortaba cualquier orden, como
+    // la tirada de carga justo después del fuego defensivo); la tirada nueva sale en la bandeja al acabar
+    if (cmd.type === "roll" || cmd.type === "charge" || cmd.type === "reroll") {
+      const anim = cmd.type === "reroll" ? cmd.indices : undefined;
+      trayAfterShots = () => tray.show(last, true, anim);
+    }
   } else {
-    if (shots.playing) shots.finish();
+    if (shots.playing) shots.finish();   // deshacer, rehacer o cargar una mesa: al instante
     if (cmd?.type === "roll" || cmd?.type === "charge") tray.show(last, true);
     else if (cmd?.type === "reroll") tray.show(last, true, cmd.indices);
     else tray.show(last, false);

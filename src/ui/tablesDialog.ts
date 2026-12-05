@@ -185,11 +185,30 @@ export class TablesDialog {
   }
 }
 
-let toastTimer = 0;
+/**
+ * Avisos en cola (#175): se apilan (hasta 3 a la vez) en lugar de pisarse, y cada uno dura según lo
+ * largo que es (de 2,6 a 7 s). Un aviso igual al que ya está a la vista solo alarga su tiempo.
+ */
+const TOAST_MAX = 3;
+const toastTimers = new WeakMap<HTMLElement, number>();
 export function toast(text: string) {
-  const el = $("toast");
-  el.textContent = text;
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => { el.hidden = true; }, 2200);
+  const box = $("toast");
+  box.hidden = false;
+  const ms = Math.min(7000, 2600 + text.length * 45);
+  const items = [...box.children] as HTMLElement[];
+  let el = items.find((e) => e.dataset.text === text && !e.classList.contains("out"));
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "toast-item";
+    el.textContent = text;
+    el.dataset.text = text;
+    box.appendChild(el);
+    while (box.children.length > TOAST_MAX) box.firstElementChild!.remove();
+  }
+  const item = el;
+  clearTimeout(toastTimers.get(item));
+  toastTimers.set(item, window.setTimeout(() => {
+    item.classList.add("out");
+    window.setTimeout(() => { item.remove(); if (!box.children.length) box.hidden = true; }, 350);
+  }, ms));
 }

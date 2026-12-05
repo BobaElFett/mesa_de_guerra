@@ -75,7 +75,7 @@
   #terrain-add { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
   #terrain-add button, #terrain-delete { font-size: 12px; padding: 4px 6px; }
   #terrain-delete { width: 100%; }
-  #sel { left: 12px; bottom: 12px; padding: 8px 12px; font-size: 13px; z-index: 3; max-height: calc(100vh - 80px); overflow-y: auto; max-width: 400px; box-sizing: border-box; background: rgba(20,22,28,.96); }
+  #sel { left: 12px; bottom: 12px; padding: 8px 12px; font-size: 13px; z-index: 3; max-height: calc(100vh / var(--ui, 1) - 80px); overflow-y: auto; max-width: 400px; box-sizing: border-box; background: rgba(20,22,28,.96); }
   #selbox { position: fixed; z-index: 3; pointer-events: none; border: 1px solid var(--gold); background: rgba(226,184,79,.1); }
   #tape-label { position: fixed; z-index: 3; pointer-events: none; transform: translate(-50%, -150%); background: #f0c94a; color: #1c1d22; border-radius: 4px; padding: 1px 8px; font-weight: 700; font-size: 15px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
   #tape-label span { font-weight: 500; font-size: 12px; }
@@ -114,6 +114,8 @@
   .lead-pick { font-size: 12px; color: var(--dim, #9aa); margin-top: 3px; }
   .lead-pick select { font-size: 12px; max-width: 220px; }
   .badge.lead { color: #9cc4ff; border-color: #4f7fc4; }
+  #report .rolling { color: var(--gold); animation: rolling 1s ease-in-out infinite; }
+  @keyframes rolling { 50% { opacity: .55; } }
   #report .prev { opacity: .75; border-bottom: 1px solid var(--line); margin-bottom: 6px; padding-bottom: 4px; }
   #report .foot { font-size: 14px; margin-top: 4px; }
   #report .acts { text-align: right; margin-top: 6px; }
@@ -160,7 +162,7 @@
   .army-saved { margin-top: 10px; flex-wrap: wrap; }
   .army-saved button { font-size: 12px; padding: 3px 8px; }
   #mission { right: 12px; top: 60px; width: 268px; padding: 8px 12px; }
-  #mission .m-head { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  #mission .m-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; }
   #mission .m-name { font-family: "Rajdhani", sans-serif; font-size: 16px; font-weight: 700; letter-spacing: .03em; }
   #mission .vp { display: flex; justify-content: space-between; font-size: 14px; margin: 4px 0; }
   #mission .vp b { font-size: 20px; font-family: "Rajdhani", sans-serif; }
@@ -176,7 +178,7 @@
   #mission .m-sec-title .dim { font-weight: 400; font-size: 11px; }
   #mission .m-sec-title.row { display: flex; gap: 6px; align-items: baseline; }
   #mission .sec-note { font-size: 11px; }
-  #mission { max-height: calc(100vh - 80px); overflow-y: auto; }
+  #mission { max-height: calc(100vh / var(--ui, 1) - 80px); overflow-y: auto; }
   @media (max-height: 780px) { #mission .m-sum { display: none; } }
   #mission .sec-head { font-size: 12px; font-weight: 600; margin-top: 3px; display: flex; justify-content: space-between; }
   #mission .m-sec li { flex-wrap: wrap; }
@@ -211,7 +213,7 @@
   #react { left: 50%; top: 22%; transform: translateX(-50%); z-index: 9; width: 380px; padding: 12px 14px; font-size: 13px; border-color: #c9a23a; }
   #react h3 { margin: 0 0 6px; font-size: 16px; color: var(--gold); }
   #react .row { justify-content: flex-end; gap: 6px; margin-top: 10px; }
-  #battle-log { right: 12px; top: 60px; width: 330px; max-height: calc(100vh - 380px); min-height: 160px; display: flex; flex-direction: column; padding: 8px 10px; font-size: 12px; z-index: 4; }
+  #battle-log { right: 12px; top: 60px; width: 330px; max-height: calc(100vh / var(--ui, 1) - 380px); min-height: 160px; display: flex; flex-direction: column; padding: 8px 10px; font-size: 12px; z-index: 4; }
   #battle-log[hidden] { display: none; }
   #log-body { overflow-y: auto; margin-top: 4px; }
   #log-body h4 { margin: 8px 0 2px; font-size: 12px; color: var(--gold); font-weight: 600; }
@@ -244,7 +246,7 @@
   #settings input[type=range] { flex: 1; }
   #board-tip { position: fixed; z-index: 6; pointer-events: none; font-size: 12px; padding: 5px 8px; max-width: 300px; }
   /* Panel de ataque (#127) */
-  #attack-panel { position: fixed; z-index: 8; left: 50%; bottom: 182px; transform: translateX(-50%); width: min(640px, 92vw); padding: 8px 12px 10px; font-size: 13px; max-height: calc(100vh / var(--ui, 1) - 260px); overflow-y: auto; }
+  #attack-panel { position: fixed; z-index: 8; left: 50%; bottom: var(--above-turn, 182px); transform: translateX(-50%); width: min(640px, 92vw); padding: 8px 12px 10px; font-size: 13px; max-height: calc(100vh / var(--ui, 1) - var(--above-turn, 182px) - 78px); overflow-y: auto; }
   #attack-panel .ap-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
   #attack-panel .ap-head b { font-size: 15px; }
   #attack-panel .ap-verb { color: var(--gold); font-weight: 600; }
@@ -321,7 +323,7 @@
   #challenge .ch-buttons { display: flex; gap: 8px; justify-content: flex-end; }
   body.in-challenge #mission { display: none; }
   #challenge-box { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 9; width: min(560px, 60vw); padding: 8px 12px; font-size: 13px; }
-  #recap { position: fixed; bottom: 178px; left: 50%; transform: translateX(-50%); z-index: 9; width: min(480px, 56vw); padding: 8px 12px; font-size: 13px; cursor: pointer; border-left: 3px solid #b06cff; }
+  #recap { position: fixed; bottom: var(--above-turn, 178px); left: 50%; transform: translateX(-50%); z-index: 9; width: min(480px, 56vw); padding: 8px 12px; font-size: 13px; cursor: pointer; border-left: 3px solid #b06cff; }
   #recap.legion { border-left-color: #4f8fff; }
   #recap .rc-head { font-weight: 700; }
   #recap ul { margin: 4px 0 2px; padding-left: 18px; }
@@ -389,7 +391,14 @@
   .setup-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0 4px; font-size: 13px; }
   .setup-row select { max-width: 220px; }
   .setup-row .m-desc { flex-basis: 100%; font-size: 12px; color: var(--dim); }
-  #toast { position: fixed; z-index: 11; left: 50%; top: 64px; transform: translateX(-50%); background: rgba(18,20,26,.92); border: 1px solid var(--gold); color: var(--gold); border-radius: 5px; padding: 5px 14px; font-weight: 600; }
+  /* Columna de arriba (#175): repetición, desafío, informe del ataque y avisos, uno debajo de otro sin pisarse */
+  #topstack { position: fixed; z-index: 11; top: 60px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; width: max-content; max-width: max(380px, calc(100vw / var(--ui, 1) - 640px)); }
+  #topstack > * { position: static !important; transform: none !important; pointer-events: auto; max-width: 100%; }
+  #topstack > [hidden] { display: none !important; }
+  #toast { display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+  #toast .toast-item { background: rgba(18,20,26,.92); border: 1px solid var(--gold); color: var(--gold); border-radius: 5px; padding: 5px 14px; font-weight: 600; text-align: center; animation: toast-in .25s ease-out; transition: opacity .35s, transform .35s; }
+  #toast .toast-item.out { opacity: 0; transform: translateY(-6px); }
+  @keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
   #measure { position: fixed; z-index: 3; pointer-events: none; background: rgba(18,20,26,.9); border: 1px solid var(--gold); color: var(--gold); border-radius: 4px; padding: 1px 7px; font-weight: 700; font-size: 14px; }
 </style>
 </head>
@@ -399,7 +408,7 @@
 <div id="help" class="panel">
   <h1 class="title">Mesa de Guerra</h1>
   <button id="help-toggle" title="Ocultar la ayuda (F1; vuelve con el botón Ayuda)">Ocultar</button>
-  <div class="sub">Despliegue a cubierto (v0.59.1)</div>
+  <div class="sub">Despliegue a cubierto (v0.59.2)</div>
   <input id="help-search" type="search" placeholder="Buscar en la ayuda (p. ej. reserva, deshacer)…" autocomplete="off">
   <div id="help-none" class="dim" hidden>Nada con esas palabras.</div>
   <button id="tutorial-start" class="primary" style="width:100%;margin:4px 0 6px">Tutorial: tres lecciones guiadas</button>
