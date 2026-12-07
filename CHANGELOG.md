@@ -2,6 +2,11 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.62 · fase 43, Plataforma de tiro (#185)
+- **Plataforma de tiro 2 (11.ª, 24.14):** cuando el Transporte Blindado dispara con alguien dentro, hasta 2 de las miniaturas embarcadas le prestan una arma a distancia cada una y el transporte dispara con ellas además de con las suyas, desde el casco (alcance y línea de visión del transporte). Se eligen solas: la mejor arma de cada miniatura y, de ellas, las 2 mejores. En el panel de la unidad salen marcadas «de la plataforma de tiro». La IA las usa igual que el resto de sus armas.
+- **Arreglo:** si una misma miniatura llevaba dos armas iguales (aquí, dos prestadas iguales en el mismo casco), al disparar contaban como una sola.
+- Pruebas nuevas en `tests/transports42.test.ts`.
+
 ## 0.61 · fase 42, transportes y elección de atacante (#180–#184)
 - **Quien gana la tirada elige (#180):** al preparar la partida, quien gana la tirada de atacante elige si ataca (despliega después) o defiende (despliega primero), con dos botones en la barra del despliegue. La IA elige atacar. En las misiones asimétricas lo sigue fijando la misión.
 - **Transporte Blindado (#181):** nueva unidad de la Legión, con el perfil del Rhino de la 11.ª (M 12", R 9, Sv 3+, 10 H, CO 2, 70 puntos, bólter de asalto y orugas, Muerte explosiva D3) y su propio modelo 3D. Lleva hasta 12 de infantería de la Legión (sin armadura pesada, retrorreactores ni de abordaje). En Ejércitos, «Embarcada en» hace que una escuadra empiece dentro con sus personajes; cada transporte tiene que empezar con alguien dentro (11.ª, 18.01).

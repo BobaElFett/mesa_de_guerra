@@ -190,7 +190,7 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
     if (o.blocked) html += `<div class="dim">${o.blocked}</div>`;
     if (!o.weapons.length) html += `<div class="dim">Sin armas a distancia.</div>`;
     // Armas, en una línea cada una; los objetivos, debajo, con las bajas esperadas (#127)
-    html += `<div class="weapon">${o.weapons.map((w) => `<div${w.fired ? ' class="dim"' : ""}><b>${w.weapon.name}</b> <span class="dim">${weaponLine(w.weapon)} · ${w.carriers.length}×${w.fired ? " · ya disparó" : w.blocked ? ` · ${w.blocked}` : ""}</span></div>`).join("")}</div>`;
+    html += `<div class="weapon">${o.weapons.map((w) => `<div${w.fired ? ' class="dim"' : ""}><b>${w.weapon.name}</b> <span class="dim">${weaponLine(w.weapon)} · ${w.carriers.length}×${w.deck ? ` (${w.deck === w.carriers.length ? "" : `${w.deck} `}de la plataforma de tiro)` : ""}${w.fired ? " · ya disparó" : w.blocked ? ` · ${w.blocked}` : ""}</span></div>`).join("")}</div>`;
     if (!o.blocked && o.weapons.some((w) => !w.fired && !w.blocked)) {
       const ids = o.weapons.map((w) => w.weapon.id);
       const rows = s.units.filter((e) => e.faction !== unit.faction && s.pieces.some((p) => p.unit === e.id)).map((e) => {

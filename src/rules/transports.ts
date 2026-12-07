@@ -1,7 +1,7 @@
 import type { PieceMove } from "../core/commands";
 import { BASE_RADIUS, BOARD, GameState, Piece, PLAYERS } from "../core/state";
 import { rollDice } from "../core/rng";
-import { DATASHEETS, Datasheet } from "./datasheets";
+import { avgDice, DATASHEETS, Datasheet, pieceWeaponIds, WEAPONS } from "./datasheets";
 import { disc, ENGAGEMENT, gap, onForbiddenTerrain } from "./geometry";
 import { formation, formationModels } from "./leaders";
 import { note, unitName } from "./history";
@@ -296,4 +296,31 @@ export function emergencyDisembark(s: GameState, transportId: string, at: Piece)
       for (const id of ids) s.units.find((u) => u.id === id)!.shocked = true;
     }
   }
+}
+
+// --- Plataforma de tiro (11.ª, 24.14) --------------------------------------------------
+// Cuando el transporte dispara con alguien dentro, hasta X miniaturas embarcadas le prestan una
+// arma a distancia cada una (aquí, la mejor de cada una y las X mejores): el transporte las
+// tiene además de las suyas, con el alcance y la línea de visión del casco. Las embarcadas no
+// disparan este turno (dentro no pueden de todas formas).
+
+/** Valor aproximado de un arma a distancia para elegir cuáles presta (ataques × daño × fuerza y FP). */
+const weaponValue = (id: string) => {
+  const w = WEAPONS[id];
+  if (!w || w.range === "CC") return 0;
+  return avgDice(w.attacks) * avgDice(w.damage) * (w.strength / 4) * (1 + Math.max(0, -w.ap) * 0.3) * Math.min(1, (w.range as number) / 24);
+};
+
+/** Las armas que prestan los de dentro (ids, repetidos si hay varias iguales). */
+export function firingDeckWeapons(s: GameState, transportId: string): string[] {
+  const t = s.units.find((u) => u.id === transportId);
+  const x = t ? DATASHEETS[t.datasheet].transport?.firingDeck ?? 0 : 0;
+  if (!x) return [];
+  const inside = new Set(s.units.filter((u) => u.embarkedIn === transportId).map((u) => u.id));
+  const best = (s.reserves ?? []).filter((p) => p.unit && inside.has(p.unit)).map((p) => {
+    const ds = DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet];
+    const ids = pieceWeaponIds(ds, p).filter((id) => WEAPONS[id] && WEAPONS[id].range !== "CC");
+    return ids.sort((a, b) => weaponValue(b) - weaponValue(a))[0];
+  }).filter((id): id is string => !!id);
+  return best.sort((a, b) => weaponValue(b) - weaponValue(a)).slice(0, x);
 }

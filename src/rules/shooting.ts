@@ -1,3 +1,4 @@
+import { firingDeckWeapons } from "./transports";
 import { rollDice } from "../core/rng";
 import { performing } from "./operations";
 import { nearAura } from "./auras";
@@ -42,6 +43,8 @@ export interface WeaponOption {
   weapon: Weapon;
   /** Miniaturas de la unidad que llevan esta arma. */
   carriers: string[];
+  /** Cuántas de estas armas presta la Plataforma de tiro (las lleva el transporte). */
+  deck?: number;
   fired: boolean;
   blocked?: string;
   targets: TargetOption[];
@@ -153,12 +156,19 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
     if (!carriers.has(w.id)) carriers.set(w.id, []);
     carriers.get(w.id)!.push(p.id);
   }
+  // Plataforma de tiro (11.ª): las armas que prestan los de dentro, en el casco del transporte
+  const deck = new Map<string, number>();
+  if (ds.transport?.firingDeck) for (const wid of firingDeckWeapons(s, unitId)) {
+    if (!carriers.has(wid)) carriers.set(wid, []);
+    carriers.get(wid)!.push(models[0].id);
+    deck.set(wid, (deck.get(wid) ?? 0) + 1);
+  }
   const fired = new Set(s.turnLog.shot?.[unitId] ?? []);
   const enemies = enemyUnitsOf(s, unitId);
 
   const weapons: WeaponOption[] = [...carriers].map(([wid, ids]) => {
     const weapon = WEAPONS[wid];
-    const opt: WeaponOption = { weapon, carriers: ids, fired: fired.has(wid), targets: [] };
+    const opt: WeaponOption = { weapon, carriers: ids, fired: fired.has(wid), targets: [], ...(deck.get(wid) ? { deck: deck.get(wid) } : {}) };
     const pistol = hasAbility(weapon, "pistola");
     if (opt.fired) opt.blocked = "Ya ha disparado esta fase.";
     else if (!canShootAfter(move, hasAbility(weapon, "asalto") || nearAura(s, unitId, "embate") || doctrine(s, unitId, "devastador"))
@@ -233,7 +243,8 @@ export function applyShoot(s: GameState, unitId: string, weaponId: string, targe
   const w = opts.weapons.find((x) => x.weapon.id === weaponId);
   const t = w?.targets.find((x) => x.unit === targetId);
   if (opts.blocked || !w || !t || t.blocked) return null;
-  const shooters = unitModels(s, unitId).filter((p) => t.attackers.includes(p.id));
+  const ms = unitModels(s, unitId);
+  const shooters = t.attackers.map((id) => ms.find((p) => p.id === id)).filter((p): p is Piece => !!p);
   const entry = performAttack(s, "disparo", unitId, shooters, w.weapon, targetId, {
     distance: t.distance,
     stationary: heavyStill(s, unitId),
@@ -270,7 +281,7 @@ export function shootSteps(s: GameState, unitId: string, targetId: string, weapo
     if (!ok) continue;
     const { w, t } = ok;
     if (!big && hasAbility(w.weapon, "pistola") !== close) continue;
-    out.push({ kind: "disparo", unit: unitId, attackers: unitModels(s, unitId).filter((p) => t.attackers.includes(p.id)), weapon: w.weapon, target: targetId,
+    out.push({ kind: "disparo", unit: unitId, attackers: t.attackers.map((id) => unitModels(s, unitId).find((p) => p.id === id)).filter((p): p is Piece => !!p), weapon: w.weapon, target: targetId,
       extra: { distance: t.distance, stationary, cover: t.cover, indirect: t.indirect, failBelow: t.failBelow, penalty: t.penalty } });
   }
   return out;

@@ -157,3 +157,53 @@ test("partida entera IA contra IA con transporte: los de dentro bajan y la parti
   assert.ok(out >= 1 && out <= 2, `baja en la ronda ${out}`);
   assert.ok((bus.state.history ?? []).some((h) => /desembarca de Transporte Blindado \(rápido\)/.test(h.text)));
 });
+
+test("Plataforma de tiro 2: el transporte dispara además con 2 armas de los de dentro", async () => {
+  const { shootingOptions, applyShoot } = await import("../src/rules/shooting");
+  const { firingDeckWeapons } = await import("../src/rules/transports");
+  const bus = game();
+  const s = cloneState(bus.state);
+  const { tr } = ids(s);
+  const deck = firingDeckWeapons(s, tr);
+  assert.equal(deck.length, 2, `presta: ${deck.join(", ")}`);
+  // Al disparo de la Legión, con un enemigo cerca del transporte
+  s.phase = "disparo";
+  const t = tPiece(s, tr);
+  const foe = s.units.find((u) => u.datasheet === "garras")!.id;
+  s.pieces.filter((p) => p.unit === foe).forEach((p, i) => { p.x = t.x - 4 + (i % 10) * 1.0; p.z = t.z - 9 - Math.floor(i / 10); });
+  const o = shootingOptions(s, tr);
+  const borrowed = o.weapons.filter((w) => w.deck);
+  assert.equal(borrowed.reduce((n, w) => n + w.deck!, 0), 2);
+  const w = borrowed[0];
+  const target = w.targets.find((x) => x.unit === foe)!;
+  assert.equal(target.attackers.length, w.carriers.length, "cada arma prestada ataca");
+  const e = applyShoot(s, tr, w.weapon.id, foe)!;
+  assert.equal(e.attackers, w.carriers.length, "dos iguales cuentan dos");
+  // Sin nadie dentro, nada prestado
+  const empty = cloneState(bus.state);
+  empty.units.forEach((u) => { if (u.embarkedIn) { delete u.embarkedIn; u.reserve = false; } });
+  empty.reserves = [];
+  assert.deepEqual(firingDeckWeapons(empty, tr), []);
+});
+
+test("Plataforma de tiro: dos armas iguales prestadas atacan las dos", async () => {
+  const { shootingOptions, applyShoot } = await import("../src/rules/shooting");
+  const { firingDeckWeapons } = await import("../src/rules/transports");
+  const s = cloneState(game().state);
+  const { tr, cap } = ids(s);
+  // Sin el capitán dentro: solo legionarios, con la misma arma
+  s.units.find((u) => u.id === cap)!.embarkedIn = undefined;
+  s.reserves = (s.reserves ?? []).filter((p) => p.unit !== cap);
+  const deck = firingDeckWeapons(s, tr);
+  assert.equal(deck.length, 2);
+  assert.equal(deck[0], deck[1], `iguales: ${deck.join(", ")}`);
+  s.phase = "disparo";
+  const t = tPiece(s, tr);
+  const foe = s.units.find((u) => u.datasheet === "garras")!.id;
+  s.pieces.filter((p) => p.unit === foe).forEach((p, i) => { p.x = t.x - 4 + (i % 10) * 1.0; p.z = t.z - 9 - Math.floor(i / 10); });
+  const w = shootingOptions(s, tr).weapons.find((x) => x.weapon.id === deck[0])!;
+  assert.equal(w.deck, 2);
+  assert.equal(w.carriers.length, 2);
+  const e = applyShoot(s, tr, w.weapon.id, foe)!;
+  assert.equal(e.attackers, 2);
+});

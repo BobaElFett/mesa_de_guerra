@@ -5,7 +5,7 @@ la **Legión Astral** (super soldados con servoarmadura) contra **El Enjambre** 
 Se juega como en una mesa de verdad (mover, medir y tirar dados) o con el **modo reglas**, que guía las fases y resuelve las tiradas.
 Three.js + TypeScript, compilado con esbuild a un único `dist/index.html`.
 
-Versión **0.61**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
+Versión **0.62**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
 
 ## Jugar
 Abre `dist/index.html` con doble clic (Chrome, Edge o Firefox). No hace falta servidor ni conexión.
@@ -48,7 +48,7 @@ Listas de **1.000 puntos** (*Incursión*, por defecto) o **500** (*Escaramuza*):
 | Legión Astral | Equivale a (11.ª) | M | R | Sv | H | CO | Puntos | Armas | Habilidades |
 |---|---|---|---|---|---|---|---|---|---|
 | **Capitán** (personaje) | Captain | 6" | 5 | 3+/4++ | 5 | 1 | 1: 90 | Pistola bólter pesada, Bólter de maestro, Arma de energía de maestro | Hora gloriosa |
-| **Transporte Blindado** | Rhino | 12" | 9 | 3+ | 10 | 2 | 1: 70 (3.ª+: 80) | Bólter de asalto, Orugas | Transporte (12 de infantería), Muerte explosiva D3 |
+| **Transporte Blindado** | Rhino | 12" | 9 | 3+ | 10 | 2 | 1: 70 (3.ª+: 80) | Bólter de asalto, Orugas | Transporte (12 de infantería), Plataforma de tiro 2, Muerte explosiva D3 |
 | **Tanque Martillo** | Predator Destructor | 10" | 10 | 3+ | 11 | 3 | 1: 140 (3.ª+: 150) | Autocañón de tanque, Cañones láser (×2), Orugas | Destructor, Dañado 4, Muerte explosiva D3 |
 | **Guardia de Honor** | Bladeguard Veteran Squad | 6" | 5 | 3+/4++ | 3 | 1 | 3: 90 (3.ª+: 110) · 6: 180 (3.ª+: 200) | Pistola bólter pesada, Espada de energía de maestro | Guardia de la hoja |
 | **Ingeniero de Combate** (personaje) | Techmarine | 6" | 5 | 2+ | 4 | 1 | 1: 55 | Bólter de forja, Pistola gravitatoria, Hacha y servobrazo | Bendición de la máquina |
