@@ -222,19 +222,33 @@ export function disembarkPlacement(s: GameState, unitId: string, x: number, z: n
   const tp = s.pieces.find((p) => p.unit === embarkedIn(s, unitId));
   if (!models.length || !tp) return null;
   const range = mode === "combate" ? COMBAT_DISEMBARK_RANGE : DISEMBARK_RANGE;
-  const placed = ringSlots(s, models, disc(tp), range, x, z, mode === "combate" ? null : enemiesOf(s, unitId));
+  // De combate: solo puede quedar trabada con lo que traba al transporte
+  const ok = mode === "combate" ? engagedWithTransport(s, unitId) : new Set<string>();
+  const placed = ringSlots(s, models, disc(tp), range, x, z, enemiesOf(s, unitId).filter((e) => !ok.has(e.unit!)));
   return placed.length === models.length ? placed : null;
 }
 
-/** Tirada de peligro (11.ª, 06.03): 1D6 por unidad; con 1–2, 1 herida mortal (3 si son todo vehículos o monstruos). */
-export function hazardRoll(s: GameState, unitId: string, why: string) {
+/**
+ * Tiradas de peligro (11.ª, 06.03): cada una es 1D6 y falla con 1–2: 1 herida mortal a la unidad (3
+ * si son todo vehículos o monstruos). Los desembarcos de combate y de emergencia piden una por
+ * miniatura (18.04, 18.05), todas a la vez.
+ */
+export function hazardRoll(s: GameState, unitId: string, why: string, rolls = 1) {
   const ids = formation(s, unitId);
   const big = ids.every((id) => ["vehiculo", "monstruo"].includes(DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].type));
-  const [[d], rng] = rollDice(s.rng, 1, 6);
+  const [ds, rng] = rollDice(s.rng, rolls, 6);
   s.rng = rng;
-  s.rolls.push({ player: PLAYERS.indexOf(s.units.find((u) => u.id === unitId)!.faction) as 0 | 1, turn: s.turn, sides: 6, results: [d] });
-  if (d > 2) { note(s, "mover", `${unitName(s, unitId)}: tirada de peligro (${why}) superada (${d})`); return; }
-  mortalWounds(s, unitId, big ? 3 : 1, `tirada de peligro, ${why}: ${d}`);
+  s.rolls.push({ player: PLAYERS.indexOf(s.units.find((u) => u.id === unitId)!.faction) as 0 | 1, turn: s.turn, sides: 6, results: ds });
+  const failed = ds.filter((d) => d <= 2).length;
+  const shown = ds.length > 8 ? `${ds.length} dados` : ds.join(", ");
+  if (!failed) { note(s, "mover", `${unitName(s, unitId)}: ${rolls > 1 ? "tiradas" : "tirada"} de peligro (${why}) superadas (${shown})`); return; }
+  mortalWounds(s, unitId, failed * (big ? 3 : 1), `${rolls > 1 ? `${failed} de ${rolls} tiradas` : "tirada"} de peligro, ${why}: ${shown}`);
+}
+
+/** Enemigos con los que está trabado el transporte (con ellos sí puede quedar trabado un desembarco de combate). */
+function engagedWithTransport(s: GameState, unitId: string): Set<string> {
+  const tp = s.pieces.filter((p) => p.unit === embarkedIn(s, unitId));
+  return new Set(enemiesOf(s, unitId).filter((e) => tp.some((t) => gap(disc(e), disc(t)) <= ENGAGEMENT + 1e-6)).map((e) => e.unit!));
 }
 
 /** Pone en la mesa las miniaturas embarcadas en `moves` y quita la marca de embarcadas. */
@@ -265,7 +279,7 @@ export function disembark(s: GameState, unitId: string, x: number, z: number): b
   for (const id of ids) s.turnLog.moves[id] = { kind: "normal" };
   s.turnLog.noCharge = [...(s.turnLog.noCharge ?? []), ...ids];
   if (mode === "combate") {
-    hazardRoll(s, root, "desembarco de combate");
+    hazardRoll(s, root, "desembarco de combate", formationModels(s, root).length);
     for (const id of ids) s.units.find((u) => u.id === id)!.shocked = true;
   }
   return true;
@@ -292,7 +306,7 @@ export function emergencyDisembark(s: GameState, transportId: string, at: Piece)
     for (const id of ids) { const n = lost.filter((p) => p.unit === id).length; if (n) recordCasualties(s, opp, id, n); }
     s.turnLog.noCharge = [...(s.turnLog.noCharge ?? []), ...ids];
     if (formationModels(s, root).length) {
-      hazardRoll(s, root, "desembarco de emergencia");
+      hazardRoll(s, root, "desembarco de emergencia", models.length);   // una por cada una que iba dentro
       for (const id of ids) s.units.find((u) => u.id === id)!.shocked = true;
     }
   }

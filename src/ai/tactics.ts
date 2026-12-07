@@ -6,7 +6,7 @@ import { inSynapse } from "../rules/morale";
 import type { Weapon } from "../rules/datasheets";
 import { reach } from "../rules/conditions";
 import { pieceWeaponIds } from "../rules/datasheets";
-import { arriveStep } from "./arrival";
+import { arriveStep, bestArrival } from "./arrival";
 import { pickDiscard, secondaryPositionScore } from "./secondaryAi";
 import { discardBlocked, SECONDARIES } from "../rules/secondaries";
 import { reactionOptions, ReactionOption } from "../rules/reactions";
@@ -758,6 +758,7 @@ export function aiReactionChoice(s: GameState, level: AiLevel): ReactionOption |
     } else if (o.id === "humo") v = unitCost(s, o.unit) / 15;
     else if (o.id === "intervencion") v = 12;
     else if (o.id === "tacticas") v = s.units.find((u) => u.id === o.target)?.faction === "swarm" ? 7 : 4;   // apartarse de quien quiere cargar
+    else if (o.id === "llegadaRapida") v = bestArrival(s, o.unit, true) ? 7 : 0;                             // un turno entero más en la mesa
     else if (r.kind === "objetivo") {
       // Lo que haría el ataque en espera: cuanto más daño, más compensa
       const kills = pendingKills(s);
@@ -785,6 +786,15 @@ export function aiReact(bus: CommandBus, level: AiLevel) {
   if (!bus.state.reaction) return;
   const o = aiReactionChoice(bus.state, level);
   bus.dispatch(o ? { type: "react", id: o.id, unit: o.unit, target: o.target } : { type: "react" });
+  aiIngress(bus);
+}
+
+/** Llegada rápida pendiente de la IA: la coloca en el mejor sitio (o renuncia y recupera el PM). */
+export function aiIngress(bus: CommandBus) {
+  const u = bus.state.pendingIngress?.unit;
+  if (!u) return;
+  const at = bestArrival(bus.state, u, true);
+  bus.dispatch(at ? { type: "arrive", unit: u, x: at.x, z: at.z } : { type: "cancelIngress" });
 }
 
 // --- Entrada -------------------------------------------------------------------

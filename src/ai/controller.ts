@@ -3,7 +3,7 @@ import { unitName } from "../rules/history";
 import { CommandBus } from "../core/commands";
 import { Faction, GameState, PLAYERS } from "../core/state";
 import { fightPicker } from "../rules/melee";
-import { aiLastAction, aiLastActor, aiPlayPhase, aiReactionChoice, aiStep, canFight, fightStep } from "./tactics";
+import { aiIngress, aiLastAction, aiLastActor, aiPlayPhase, aiReactionChoice, aiStep, canFight, fightStep } from "./tactics";
 import { STRATAGEMS } from "../rules/stratagems";
 import { AI_LEVEL_NAME, runtime, settings } from "./settings";
 
@@ -126,6 +126,13 @@ export class AiController {
     if (this.busy()) { this.wait = Math.max(this.wait, 250); return; }
     if (this.wait > 0) { this.wait -= dt * 1000; return; }
 
+    // Llegada rápida pendiente: la coloca la IA si es suya; si no, espera al jugador
+    if (s.pendingIngress) {
+      const owner = s.units.find((u) => u.id === s.pendingIngress!.unit)?.faction;
+      if (runtime.spectate || owner === side) { aiIngress(this.bus); this.wait = STEP_MS; }
+      else this.onStatus("Esperando a que coloques tu llegada rápida");
+      return;
+    }
     // Ventana de reacción (11.ª): decide la IA si es ella la que no juega; si no, espera al jugador
     const r = s.reaction;
     if (r) {
@@ -133,6 +140,7 @@ export class AiController {
         const o = aiReactionChoice(s, settings.aiLevel);
         this.bus.dispatch(o ? { type: "react", id: o.id, unit: o.unit, target: o.target } : { type: "react" });
         if (o) this.onAction(`${STRATAGEMS[o.id].name} en el turno del rival`);
+        aiIngress(this.bus);
         this.wait = STEP_MS;
       } else this.onStatus("Te toca reaccionar en el turno de la IA");
       return;

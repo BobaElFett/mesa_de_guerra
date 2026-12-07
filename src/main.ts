@@ -568,6 +568,22 @@ hud.onArrive = (unit) => {
   document.body.classList.add("placing");
   toast("Haz clic en la mesa donde quieras que llegue (fuera de lo rojo: 9\" de cualquier enemigo). Esc cancela.");
 };
+// Llegada rápida (11.ª): al elegirla en la ventana de reacción, a colocar la unidad enseguida
+hud.onIngress = (what) => {
+  const pi = bus.state.pendingIngress;
+  if (!pi) return;
+  if (what === "cancel") { stopArrival(); bus.dispatch({ type: "cancelIngress" }); return; }
+  if (arriving !== pi.unit) hud.onArrive(pi.unit);
+};
+let ingressSeen = "";
+bus.onChange(() => {
+  const pi = bus.state.pendingIngress;
+  if (!pi) { ingressSeen = ""; return; }
+  const u = bus.state.units.find((x) => x.id === pi.unit);
+  if (!u || !controllable(u.faction) || ingressSeen === pi.unit) return;
+  ingressSeen = pi.unit;
+  window.setTimeout(() => { if (bus.state.pendingIngress?.unit === pi.unit && arriving !== pi.unit) hud.onArrive(pi.unit); }, 0);
+});
 // Desembarco (fase 42): como la llegada, se elige en la mesa dónde baja la unidad
 let disembarking: string | null = null;
 function stopDisembark() {
@@ -810,6 +826,7 @@ function autoDeploy() {
 bus.onChange(() => autoDeploy());
 hud.beforeAdvance = () => {
   const s = bus.state;
+  if (s.pendingIngress) { toast("Antes, coloca la llegada rápida (o renuncia)."); return false; }
   if (s.rulesMode && s.phase === "despliegue" && s.roleChoice !== undefined) { toast("Antes se elige quién ataca y quién defiende."); return false; }
   if (s.rulesMode && s.phase === "despliegue" && s.deploy && s.deploy.next !== null) {
     toast(`Aún queda despliegue: le toca colocar ${s.deploy.next === 0 ? "a la Legión Astral" : "al Enjambre"}.`);

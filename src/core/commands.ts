@@ -9,7 +9,7 @@ import { applyPsychic } from "../rules/psychic";
 import { DATASHEETS } from "../rules/datasheets";
 import { note, unitName } from "../rules/history";
 import { declareCharge, resolveReactionWindow } from "../rules/reactions";
-import { applyStratagem, StratId } from "../rules/stratagems";
+import { applyStratagem, StratId, STRATAGEMS } from "../rules/stratagems";
 import type { MissionId } from "../rules/missions";
 import { ForceDisposition, primaryAction, setupDispositions } from "../rules/primaries";
 import { ActionId, cancelActions, startAction } from "../rules/operations";
@@ -78,6 +78,8 @@ export type Command =
   | { type: "deployUnit"; unit: string }
   /** Transportes (11.ª): subir tras moverse; bajar con centro en (x, z). */
   | { type: "embark"; unit: string; transport: string }
+  /** Llegada rápida que no se puede (o no se quiere) colocar: se devuelve el PM. */
+  | { type: "cancelIngress" }
   | { type: "disembark"; unit: string; x: number; z: number }
   /** Quien ganó la tirada de atacante elige (11.ª, paso 5). */
   | { type: "chooseRole"; attack: boolean }
@@ -117,6 +119,8 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
   // la puede pasar quien decide, ver protocol.ts); lo demás espera
   if (state.reaction && cmd.type === "nextPhase") cmd = { type: "react" };
   if (state.reaction && cmd.type !== "react" && cmd.type !== "roll" && cmd.type !== "reroll") return state;
+  // Llegada rápida pendiente: solo colocarla (o renunciar)
+  if (state.pendingIngress && !(cmd.type === "arrive" && cmd.unit === state.pendingIngress.unit) && cmd.type !== "cancelIngress" && cmd.type !== "roll") return state;
   // 11.ª: la fase de combate no acaba hasta que hayan combatido todas las unidades que pueden, de los
   // dos bandos (antes, el activo podía cerrarla sin que el rival devolviera los golpes)
   if (cmd.type === "nextPhase" && unfought(state).length) return state;
@@ -268,7 +272,18 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       break;
     }
     case "arrive": {
-      applyArrival(s, cmd.unit, cmd.x, cmd.z);
+      const rapid = !!s.pendingIngress;
+      if (applyArrival(s, cmd.unit, cmd.x, cmd.z) && rapid && !s.pendingIngress) advancePhase(s);   // sigue el paso de fase que esperaba
+      break;
+    }
+    case "cancelIngress": {
+      const u = s.pendingIngress && s.units.find((x) => x.id === s.pendingIngress!.unit);
+      if (!u) break;
+      const me = PLAYERS.indexOf(u.faction) as 0 | 1;
+      s.cp[me] += STRATAGEMS.llegadaRapida.cost;
+      delete s.pendingIngress;
+      note(s, "turno", `${unitName(s, u.id)} no llega: se devuelve el PM de la llegada rápida`, me);
+      advancePhase(s);
       break;
     }
     case "reactCharge": {
@@ -278,7 +293,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     case "react": {
       const pending = s.reaction?.pending;
       const kind = resolveReactionWindow(s, cmd.id && cmd.unit ? { id: cmd.id, unit: cmd.unit, target: cmd.target } : undefined);
-      if (kind === "finMovimiento" || kind === "finCarga") advancePhase(s);   // sigue el paso de fase que esperaba
+      if ((kind === "finMovimiento" || kind === "finCarga") && !s.pendingIngress) advancePhase(s);   // sigue el paso de fase que esperaba
       if (kind === "objetivo" && pending) return applyCommand(s, pending);   // y ahora, el ataque que esperaba
       break;
     }

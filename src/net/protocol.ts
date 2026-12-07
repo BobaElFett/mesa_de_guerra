@@ -85,7 +85,10 @@ function cmdPermission(s: GameState, c: Command, host: boolean, side: Faction): 
       return s.deploy?.next !== null && s.deploy?.next !== undefined && PLAYERS[s.deploy.next] === side ? null : "Le toca desplegar a tu rival.";
     case "arrive":
       if (sideOfUnit(s, c.unit) !== side) return "Esa unidad es del rival.";
+      if (s.pendingIngress) return s.pendingIngress.unit === c.unit ? null : "Antes, la llegada rápida pendiente.";
       return PLAYERS[s.active] === side ? null : "No es tu turno.";
+    case "cancelIngress":
+      return s.pendingIngress && sideOfUnit(s, s.pendingIngress.unit) === side ? null : "No es tu llegada rápida.";
     case "nextPhase": case "endTurn":
       if (s.reaction) return PLAYERS[s.reaction.player] === side ? null : "Espera: el rival decide si reacciona.";
       if (s.phase === "despliegue") return null;

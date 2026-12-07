@@ -137,6 +137,8 @@ test("desembarco de emergencia: al caer el transporte salen a 6\", acobardados y
   assert.ok(s.turnLog.noCharge?.includes(sq));
   assert.equal(s.units.find((u) => u.id === sq)!.embarkedIn, undefined);
   assert.ok((s.history ?? []).some((h) => /sale a la fuerza/.test(h.text)));
+  // 11.ª, 18.05: una tirada de peligro por cada miniatura que iba dentro (11), todas a la vez
+  assert.ok(s.rolls.some((r) => r.results.length === 11), "11 tiradas de peligro");
 });
 
 test("partida entera IA contra IA con transporte: los de dentro bajan y la partida acaba", async () => {

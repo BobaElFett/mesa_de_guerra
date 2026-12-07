@@ -87,6 +87,8 @@ export function arrivalBlocked(s: GameState, unitId: string): string | null {
   if (!u?.reserve) return "No está en reserva.";
   if (u.embarkedIn) return "Está embarcada: desembarca desde su transporte.";
   if (!s.rulesMode || s.gameOver) return "Solo en modo reglas.";
+  // Llegada rápida (11.ª): al acabar el movimiento del rival, solo la unidad elegida
+  if (s.pendingIngress) return s.pendingIngress.unit === reserveGroup(s, unitId)[0] ? null : "Antes, la llegada rápida pendiente.";
   if (u.faction !== PLAYERS[s.active]) return "Solo en tu turno.";
   if (s.phase !== "movimiento") return "Llega en la fase de movimiento.";
   if (s.turn < FIRST_ARRIVAL_ROUND) return `Llega desde la ronda ${FIRST_ARRIVAL_ROUND}.`;
@@ -187,14 +189,16 @@ export function applyArrival(s: GameState, unitId: string, x: number, z: number)
   const arriving = (s.reserves ?? []).filter(inGroup).map((p) => ({ ...p, x: at.get(p.id)!.x, z: at.get(p.id)!.z }));
   s.reserves = (s.reserves ?? []).filter((p) => !inGroup(p));
   s.pieces = [...s.pieces, ...arriving];
+  const rapid = s.pendingIngress?.unit === group[0];
   for (const id of group) {
     s.units.find((q) => q.id === id)!.reserve = false;
-    s.turnLog.moves[id] = { kind: "normal", arrived: true };
+    if (!rapid) s.turnLog.moves[id] = { kind: "normal", arrived: true };
   }
   for (const p of arriving) s.turnLog.origins[p.id] = [p.x, p.z];
   const u = s.units.find((q) => q.id === group[0])!;
   const how = !deep ? "entra por el borde de la mesa" : DATASHEETS[u.datasheet].abilities.includes("tuneles") ? "sale de un túnel" : "se teletransporta desde la órbita";
-  note(s, "mover", `${unitName(s, group[0])} ${how}`);
+  note(s, "mover", `${unitName(s, group[0])} ${how}${rapid ? " (llegada rápida)" : ""}`);
+  if (rapid) delete s.pendingIngress;
   return true;
 }
 

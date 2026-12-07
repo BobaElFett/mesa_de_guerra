@@ -13,7 +13,7 @@ import { disc, gap } from "./geometry";
 
 /** Qué estratagemas se usan en cada ventana. */
 export const WINDOW_STRATS: Record<ReactionKind, StratId[]> = {
-  finMovimiento: ["fuegoDefensivo", "tacticas"],
+  finMovimiento: ["fuegoDefensivo", "tacticas", "llegadaRapida"],
   inicioDisparo: ["humo"],
   finCarga: ["intervencion"],
   objetivo: ["blindaje", "muerteDigna", "regeneracion", "frenesiMortal"],

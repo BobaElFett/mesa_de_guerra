@@ -62,7 +62,8 @@ test("llegada: a más de 9\" de todo enemigo, sin solapes; ese turno ya no mueve
 
 test("lo que no ha llegado al acabar la ronda 3 se pierde (y en Caza de presas da PV)", () => {
   const bus = game("caza");
-  for (let i = 0; i < 30; i++) bus.dispatch({ type: "nextPhase" });   // 3 rondas enteras sin llegar
+  // 3 rondas enteras sin llegar (sin usar la Llegada rápida cuando se ofrece)
+  for (let i = 0; i < 60 && bus.state.turn < 4; i++) bus.dispatch({ type: bus.state.reaction ? "react" : "nextPhase" });
   const s = bus.state;
   assert.equal(s.turn, 4);
   assert.equal(reserveUnits(s).length, 0);

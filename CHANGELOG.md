@@ -2,6 +2,12 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.64 · fase 44, Llegada rápida y ajustes de transportes (#187–#188)
+- **Llegada rápida (#187),** estratagema básica de la 11.ª (15.07), 1 PM: al acabar el movimiento del rival, desde la ronda 2, una unidad en reserva (no embarcada) llega ya, con las restricciones de siempre (por un borde o, si cae del cielo, a más de 9" de los enemigos). La ofrece la ventana de reacción del fin del movimiento; al elegirla se abre el modo de colocar y la barra «Colocar / Renunciar» (renunciar devuelve el PM). Hasta colocarla la partida espera; luego sigue el turno del rival. En línea la coloca su dueño. La IA difícil la usa si hay buen sitio y la coloca sola (la normal no usa estratagemas).
+- **Transportes, como el texto de la 11.ª (#188):** en los desembarcos de combate y de emergencia hay una tirada de peligro por miniatura (antes, una por unidad), todas a la vez; y un desembarco de combate solo puede quedar trabado con las unidades que traban al transporte (antes, con cualquiera).
+- *Fuego desde lo alto* (22.05) no se añade: pide estar sobre escenografía de 3" o más y aquí nadie puede subirse a nada tan alto (la colina mide menos de medio).
+- Pruebas nuevas en `tests/ingress44.test.ts`; la de reservas de *Caza de presas* responde a las ventanas.
+
 ## 0.63 · unidades con el nombre de su hoja de la 11.ª (#186)
 - Cada unidad se llama ahora como su hoja equivalente de Warhammer 40.000 (11.ª), con el nombre en inglés de la hoja, como en Wahapedia: Captain, Intercessor Squad, Desolation Squad, Rhino, Predator Destructor, Dreadnought, Terminator Squad, Librarian, Outrider Squad, Eliminator Squad, Bladeguard Veteran Squad, Techmarine, Ancient, Apothecary, Assault Intercessors with Jump Packs; Hive Tyrant, Tyranid Prime, Tyranid Warriors, Hormagaunts, Termagants, Gargoyles, Neurogaunts, Raveners, Carnifexes, Lictor, Screamer-Killer, Haruspex, Biovores y Spore Mines. Se acortan dos: *Tyranid Prime* (con látigo) y *Tyranid Warriors* (con bioarmas a distancia).
 - Cambian en todo el juego: Ejércitos, el Códice, los paneles, el registro, los avisos, el tutorial, los retos, las órdenes secundarias y las estratagemas. Las listas guardadas siguen valiendo (se guardan por hoja, no por nombre).

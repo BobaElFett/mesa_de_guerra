@@ -342,6 +342,8 @@ export class Hud {
       if (b && !b.disabled) this.onArrive(b.dataset.arrive!);
       const d = (e.target as HTMLElement).closest("button[data-doctrine]") as HTMLButtonElement | null;
       if (d && !d.disabled) bus.dispatch({ type: "setDoctrine", doctrine: (d.dataset.doctrine || null) as DoctrineId | null });
+      const ig = (e.target as HTMLElement).closest("button[data-ingress]") as HTMLButtonElement | null;
+      if (ig) this.onIngress(ig.dataset.ingress as "place" | "cancel");
       const ro = (e.target as HTMLElement).closest("button[data-role]") as HTMLButtonElement | null;
       if (ro && !ro.disabled) bus.dispatch({ type: "chooseRole", attack: ro.dataset.role === "attack" });
       const dp = (e.target as HTMLElement).closest("button[data-deploy]") as HTMLButtonElement | null;
@@ -443,7 +445,7 @@ export class Hud {
   private renderReserves(s: GameState) {
     const el = $("reserves");
     const list = s.rulesMode && !s.gameOver ? reserveUnits(s) : [];
-    const det = this.deployBar(s) + this.detachmentChoices(s);
+    const det = this.ingressBar(s) + this.deployBar(s) + this.detachmentChoices(s);
     if (!list.length && !det) { el.hidden = true; el.innerHTML = ""; return; }
     if (!list.length) { if (el.innerHTML !== det) el.innerHTML = det; el.hidden = false; return; }
     const name = (u: (typeof list)[number]) => `<b style="color:${FACTIONS[u.faction].color}">${DATASHEETS[u.datasheet]?.name ?? u.datasheet}</b>`;
@@ -464,6 +466,18 @@ export class Hud {
     if (el.innerHTML !== html) el.innerHTML = html;
     el.hidden = false;
   }
+
+  /** Llegada rápida pendiente (11.ª): colocarla o renunciar (se devuelve el PM). */
+  private ingressBar(s: GameState): string {
+    const pi = s.pendingIngress;
+    if (!pi) return "";
+    const u = s.units.find((x) => x.id === pi.unit);
+    if (!u) return "";
+    const name = DATASHEETS[u.datasheet].name;
+    if (!this.controls(u.faction)) return `<div class="deploy-bar">Llegada rápida: el rival coloca ${name}…</div>`;
+    return `<div class="deploy-bar">Llegada rápida: haz clic en la mesa donde llega <b>${name}</b>. <button data-ingress="place">Colocar</button> <button data-ingress="cancel" title="No llega ahora y se devuelve el PM">Renunciar</button></div>`;
+  }
+  onIngress: (what: "place" | "cancel") => void = () => {};
 
   /** Despliegue alterno (11.ª): a quién le toca, cuántas quedan y, si te toca, confirmar o dejar el resto. */
   private deployBar(s: GameState): string {

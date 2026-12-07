@@ -150,6 +150,8 @@ export interface GameState {
    * unidades ya colocadas (la primera de cada formación). Sin valor, se despliega como antes, a la vez.
    */
   deploy?: { next: 0 | 1 | null; done: string[] };
+  /** Llegada rápida (11.ª, 15.07): unidad que tiene que llegar ya, al acabar el movimiento del rival. */
+  pendingIngress?: { unit: string };
   /** 11.ª, paso 5: quien ganó la tirada y aún tiene que elegir si ataca o defiende (sin valor: ya está). */
   roleChoice?: 0 | 1;
   /** Quién juega el primer turno de cada ronda (11.ª: tirada tras desplegar; sin valor, la Legión). */

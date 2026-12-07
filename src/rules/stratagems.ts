@@ -1,3 +1,4 @@
+import { reserveUnits } from "./reserves";
 import { performing } from "./operations";
 import { note, unitName } from "./history";
 import { BASE_RADIUS, BOARD, Faction, GameState, Piece, PLAYERS } from "../core/state";
@@ -22,7 +23,7 @@ import { respawn } from "./special";
 
 export type StratId = "repeticion" | "desafio" | "valor" | "granadas" | "impacto" | "fuegoDefensivo" | "humo"
   | "intervencion" | "contraofensiva"
-  | "poderAngeles" | "estrategiaAdaptativa" | "tormenta" | "blindaje" | "muerteDigna" | "tacticas"
+  | "poderAngeles" | "estrategiaAdaptativa" | "tormenta" | "blindaje" | "muerteDigna" | "tacticas" | "llegadaRapida"
   | "regeneracion" | "frenesiMortal"
   | "oleadaAdrenal" | "arrollar" | "imperativo" | "enjambreSinFin";
 
@@ -81,6 +82,9 @@ export const STRATAGEMS: Record<StratId, Stratagem> = {
     text: "Cuando una unidad enemiga elige como objetivo a una de la Legión, en su disparo o su combate: hasta que acabe de atacar, cada ataque contra tu unidad empeora su FP en 1." },
   muerteDigna: { id: "muerteDigna", name: "Muerte digna", cost: 1, phase: "combate", phases: ["combate"], turn: "ambos", window: "objetivo", faction: "legion",
     text: "En combate, cuando una unidad enemiga elige como objetivo a una de la Legión que aún no ha combatido: cada miniatura que caiga sigue en la mesa con un 4+ y combate con su unidad; se retira cuando esta ha combatido o al acabar la fase." },
+  // Estratagema básica de la 11.ª (15.07)
+  llegadaRapida: { id: "llegadaRapida", name: "Llegada rápida", cost: 1, phase: "movimiento", turn: "rival", window: "finMovimiento",
+    text: "Al acabar el movimiento del rival, desde la ronda 2: una unidad tuya en reserva llega ya (como siempre: por un borde o, si cae del cielo, a más de 9\" de los enemigos)." },
   tacticas: { id: "tacticas", name: "Tácticas de respuesta", cost: 1, phase: "movimiento", turn: "rival", window: "finMovimiento", faction: "legion", needsTarget: true,
     text: "Al acabar el movimiento del rival, si una unidad enemiga ha acabado a 8\" o menos de una de tu infantería no trabada: tu unidad mueve hasta D6\" (se aparta de ella)." },
   // --- Flota de invasión (Enjambre) ------------------------------------------------------
@@ -193,7 +197,11 @@ export function stratBlocked(s: GameState, id: StratId, unitId: string): string 
   const st = STRATAGEMS[id];
   const u = s.units.find((x) => x.id === unitId);
   if (!s.rulesMode || s.gameOver) return "Solo en modo reglas.";
-  if (!u || !s.pieces.some((p) => p.unit === unitId)) return "Unidad destruida.";
+  if (id === "llegadaRapida") {
+    // La unidad está en reserva (no en la mesa): la primera de su grupo, sin estar embarcada
+    if (!u || !reserveUnits(s).some((r) => r.id === unitId)) return "Solo una unidad en reserva.";
+    if (s.turn < 2) return "Desde la ronda 2.";
+  } else if (!u || !s.pieces.some((p) => p.unit === unitId)) return "Unidad destruida.";
   const me = ownerOf(s, unitId);
   const mine = me === s.active;
   if (st.turn === "propio" && !mine) return "Solo en tu turno.";
@@ -332,6 +340,7 @@ export function applyStratagem(s: GameState, id: StratId, unitId: string, target
   if (id === "muerteDigna" || id === "frenesiMortal") {
     for (const g of formation(s, unitId)) s.turnLog.undying = { ...(s.turnLog.undying ?? {}), [g]: id };
   }
+  if (id === "llegadaRapida") s.pendingIngress = { unit: unitId };
   if (id === "tacticas" && target) responsiveMove(s, unitId, target);
   if (id === "estrategiaAdaptativa" && choice) {
     s.unitDoctrines = { ...(s.unitDoctrines ?? {}), [unitId]: choice as "devastador" | "tactica" | "asalto" };
