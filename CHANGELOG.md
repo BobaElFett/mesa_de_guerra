@@ -2,6 +2,11 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.63 · unidades con el nombre de su hoja de la 11.ª (#186)
+- Cada unidad se llama ahora como su hoja equivalente de Warhammer 40.000 (11.ª), con el nombre en inglés de la hoja, como en Wahapedia: Captain, Intercessor Squad, Desolation Squad, Rhino, Predator Destructor, Dreadnought, Terminator Squad, Librarian, Outrider Squad, Eliminator Squad, Bladeguard Veteran Squad, Techmarine, Ancient, Apothecary, Assault Intercessors with Jump Packs; Hive Tyrant, Tyranid Prime, Tyranid Warriors, Hormagaunts, Termagants, Gargoyles, Neurogaunts, Raveners, Carnifexes, Lictor, Screamer-Killer, Haruspex, Biovores y Spore Mines. Se acortan dos: *Tyranid Prime* (con látigo) y *Tyranid Warriors* (con bioarmas a distancia).
+- Cambian en todo el juego: Ejércitos, el Códice, los paneles, el registro, los avisos, el tutorial, los retos, las órdenes secundarias y las estratagemas. Las listas guardadas siguen valiendo (se guardan por hoja, no por nombre).
+- Las armas, las habilidades, las facciones (Legión Astral, El Enjambre) y los textos siguen siendo propios. En el README, la tabla de ejércitos dice cómo se llamaba antes cada unidad.
+
 ## 0.62 · fase 43, Plataforma de tiro (#185)
 - **Plataforma de tiro 2 (11.ª, 24.14):** cuando el Transporte Blindado dispara con alguien dentro, hasta 2 de las miniaturas embarcadas le prestan una arma a distancia cada una y el transporte dispara con ellas además de con las suyas, desde el casco (alcance y línea de visión del transporte). Se eligen solas: la mejor arma de cada miniatura y, de ellas, las 2 mejores. En el panel de la unidad salen marcadas «de la plataforma de tiro». La IA las usa igual que el resto de sus armas.
 - **Arreglo:** si una misma miniatura llevaba dos armas iguales (aquí, dos prestadas iguales en el mismo casco), al disparar contaban como una sola.

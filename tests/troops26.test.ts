@@ -32,14 +32,14 @@ test("listas válidas", () => {
   assert.deepEqual(validateList(SWA, "swarm"), []);
 });
 
-test("Neurocitos: los Aguijones en sinapsis también dan sinapsis", () => {
+test("Neurocitos: los Neurogaunts en sinapsis también dan sinapsis", () => {
   const bus = game();
   const s = cloneState(bus.state);
   const a = uid(s, "aguijones"), g = uid(s, "garras"), m = uid(s, "mente");
   away(s, [a, g, m]);
   place(s, a, 0, 0); place(s, g, 0, 6.5); place(s, m, 0, -5);
   assert.equal(inSynapse(s, a), true);
-  assert.equal(inSynapse(s, g), true);       // por los Aguijones, a 6" de ellas
+  assert.equal(inSynapse(s, g), true);       // por los Neurogaunts, a 6" de ellas
   place(s, m, 25, -15);
   assert.equal(inSynapse(s, a), false);
   assert.equal(inSynapse(s, g), false);

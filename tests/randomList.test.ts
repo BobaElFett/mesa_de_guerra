@@ -31,10 +31,10 @@ test("11.ª: 2 unidades iguales (4 de línea de batalla) y la 3.ª+ puede costar
   const mons = { units: [{ datasheet: "tirano" as const, models: 1 }, { datasheet: "devorador" as const, models: 1 }, { datasheet: "guardiana" as const, models: 1 }, { datasheet: "carnifice" as const, models: 2 }] };
   assert.deepEqual(validateList(mons, "swarm"), []);   // ya no hay límite de unidades grandes
   const three = { units: [{ datasheet: "tirano" as const, models: 1 }, ...Array(3).fill({ datasheet: "devorador", models: 1 })] };
-  assert.match(validateList(three, "swarm").join(" "), /Como mucho 2 Devorador/);
+  assert.match(validateList(three, "swarm").join(" "), /Como mucho 2 Haruspex/);
   const gaunts = { units: [{ datasheet: "mente" as const, models: 1 }, ...Array(4).fill({ datasheet: "garras", models: 10 })] };
   assert.deepEqual(validateList(gaunts, "swarm"), []);
-  // Coste escalonado: la 3.ª unidad de Exterminadores (si se pudieran 3) costaría 230; la 1.ª y 2.ª, 190
+  // Coste escalonado: la 3.ª unidad de Terminator Squad (si se pudieran 3) costaría 230; la 1.ª y 2.ª, 190
   const term = { units: [{ datasheet: "capitan" as const, models: 1 }, { datasheet: "exterminadores" as const, models: 5 }, { datasheet: "exterminadores" as const, models: 5 }] };
   assert.equal(entryPoints(term, 1), 190);
   assert.equal(entryPoints(term, 2), 190);

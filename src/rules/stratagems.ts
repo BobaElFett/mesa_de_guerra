@@ -64,7 +64,7 @@ export const STRATAGEMS: Record<StratId, Stratagem> = {
   fuegoDefensivo: { id: "fuegoDefensivo", name: "Fuego defensivo", cost: 1, phase: "movimiento", turn: "rival", window: "finMovimiento", core: true, needsTarget: true,
     text: "Al acabar el movimiento del rival: una unidad tuya no trabada dispara a un enemigo visible a 24\" o menos, impactando solo con 6 sin modificar (no son críticos)." },
   humo: { id: "humo", name: "Cortina de humo", cost: 1, phase: "disparo", turn: "rival", window: "inicioDisparo", core: true,
-    text: "Al empezar el disparo del rival: una unidad tuya con humo (Tanque, Andador, Francotiradores) está en cobertura contra todos los ataques de la fase." },
+    text: "Al empezar el disparo del rival: una unidad tuya con humo (Predator, Dreadnought, Rhino, Eliminator Squad) está en cobertura contra todos los ataques de la fase." },
   intervencion: { id: "intervencion", name: "Intervención heroica", cost: 1, phase: "carga", turn: "rival", window: "finCarga", core: true, needsTarget: true,
     text: "Al acabar la carga del rival: una unidad tuya no trabada a 12\" o menos carga contra una unidad enemiga que haya cargado esta fase (los vehículos, solo si son andadores)." },
   contraofensiva: { id: "contraofensiva", name: "Contraofensiva", cost: 2, phase: "combate", turn: "rival", core: true,
@@ -96,7 +96,7 @@ export const STRATAGEMS: Record<StratId, Stratagem> = {
     choices: ["instintos", "hiperagresion", "depredadores"],
     text: "En tu mando: una unidad del Enjambre (y, si está en sinapsis, otra en sinapsis) gana otra hiperadaptación hasta tu siguiente mando (no la del ejército)." },
   enjambreSinFin: { id: "enjambreSinFin", name: "Enjambre sin fin", cost: 1, phase: "mando", turn: "propio", faction: "swarm",
-    text: "En tu mando: una unidad de Multitud sin fin (Garras Menores, Escupidores, Gárgolas) que haya perdido miniaturas recupera D3+3 (y, si está en sinapsis, otra en sinapsis también)." },
+    text: "En tu mando: una unidad de Multitud sin fin (Hormagaunts, Termagants, Gargoyles) que haya perdido miniaturas recupera D3+3 (y, si está en sinapsis, otra en sinapsis también)." },
 };
 
 /**
@@ -139,7 +139,7 @@ export const CHOICE_NAME: Record<string, string> = {
   instintos: "Instintos de enjambre", hiperagresion: "Hiperagresión", depredadores: "Depredadores de la colmena",
 };
 
-/** Multitud sin fin (11.ª): Garras Menores, Escupidores y Gárgolas. */
+/** Multitud sin fin (11.ª): Hormagaunts, Termagants y Gargoyles. */
 export const MULTITUDE = new Set(["garras", "escupidores", "gargolas"]);
 const multitude = (s: GameState, unitId: string) => MULTITUDE.has(s.units.find((u) => u.id === unitId)?.datasheet ?? "");
 

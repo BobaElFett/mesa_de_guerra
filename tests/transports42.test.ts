@@ -155,7 +155,7 @@ test("partida entera IA contra IA con transporte: los de dentro bajan y la parti
   }
   assert.ok(bus.state.gameOver, "acaba");
   assert.ok(out >= 1 && out <= 2, `baja en la ronda ${out}`);
-  assert.ok((bus.state.history ?? []).some((h) => /desembarca de Transporte Blindado \(rápido\)/.test(h.text)));
+  assert.ok((bus.state.history ?? []).some((h) => /desembarca de Rhino \(rápido\)/.test(h.text)));
 });
 
 test("Plataforma de tiro 2: el transporte dispara además con 2 armas de los de dentro", async () => {

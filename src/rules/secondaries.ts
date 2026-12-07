@@ -68,7 +68,7 @@ const enemyHalf = (p: 0 | 1, z: number) => (p === 0 ? z < -2 : z > 2);
 export const SECONDARIES: Record<SecondaryId, Secondary> = {
   decapitar: {
     id: "decapitar", name: "Decapitar", kind: "bajas", vp: 4,
-    text: "Destruye en tu turno una unidad enemiga de personaje (Capitán, Psíquico, Tirano, Mente).",
+    text: "Destruye en tu turno una unidad enemiga de personaje (Captain, Librarian, Hive Tyrant, Tyranid Prime…).",
     done: (s, p) => killsThisTurn(s, p, true).some((id) => dsOf(s, id)?.character),
     possible: (s, p) => enemyUnits(s, p).some((u) => DATASHEETS[u.datasheet].character),
   },
@@ -85,7 +85,7 @@ export const SECONDARIES: Record<SecondaryId, Secondary> = {
   },
   coloso: {
     id: "coloso", name: "Abatir al coloso", kind: "bajas", vp: 4,
-    text: "Destruye en tu turno una unidad enemiga grande (Andador, Tirano, Carnífice).",
+    text: "Destruye en tu turno una unidad enemiga grande (Dreadnought, Predator, Rhino, Hive Tyrant, Carnifexes…).",
     done: (s, p) => killsThisTurn(s, p, true).some((id) => dsOf(s, id)?.big),
     possible: (s, p) => enemyUnits(s, p).some((u) => DATASHEETS[u.datasheet].big),
   },

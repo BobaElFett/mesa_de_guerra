@@ -17,7 +17,7 @@ function game() {
 test("guía: en movimiento quedan las formaciones sin mover; el líder va con su escuadra", () => {
   const bus = game();
   const left = pendingUnits(bus.state, "legion");
-  assert.equal(left.length, 3);                    // Asalto 10 (+Capitán), Asalto 5, Fuego Pesado
+  assert.equal(left.length, 3);                    // Asalto 10 (+Captain), Asalto 5, Fuego Pesado
   assert.deepEqual(pendingUnits(bus.state, "swarm"), []);
   bus.dispatch({ type: "declareMove", unit: left[0], kind: "normal" });
   assert.equal(pendingUnits(bus.state, "legion").length, 2);

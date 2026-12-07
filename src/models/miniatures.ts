@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { box, place, build, limb, segment, spike, Part, V3 } from "./lowpoly";
 import { ModelKind, BASE_RADIUS, Piece } from "../core/state";
 
-// Miniaturas definitivas de la fase 1 (issue #11): legionario de la Escuadra de Asalto Táctico
+// Miniaturas definitivas de la fase 1 (issue #11): legionario de la Intercessor Squad
 // y Garra Menor del Enjambre, cada una con 3 poses y una versión de líder (sargento / alfa).
 // Se modelan por articulaciones: cada pose es otro juego de puntos y `segment` pone los huesos.
 // Escala: 1 = 1 pulgada; la miniatura mira hacia +z. Peanas de 32 mm y 25 mm.
@@ -196,7 +196,7 @@ function legionario(pose: number, leader: boolean, variant: LegionVariant = "tac
     p.push(box(0.6, 0.18, 0.06, A.trim, 0, hipY + 0.3, chestZ + 0.2));
     for (const s of [-1, 1]) p.push(place(new THREE.CylinderGeometry(0.26, 0.26, 0.46, 7, 1, false, Math.PI / 2, Math.PI), A.armorD, s * 0.44, shY - 0.02, chestZ, Math.PI / 2));
   } else if (variant === "capitan") {
-    // Capitán: espada de energía en alto y pistola de plasma
+    // Captain: espada de energía en alto y pistola de plasma
     const pistol: V3 = [0.28, y(0.98), 0.46];
     const sword: V3 = [-0.32, y(0.92), 0.2];
     arm(1, pistol);
@@ -441,7 +441,7 @@ function garra(pose: number, leader: boolean, o: SwarmOpts = {}): Part[] {
   return p;
 }
 
-// --- Andador de Combate ------------------------------------------------------------
+// --- Dreadnought ------------------------------------------------------------
 
 const WALK_POSES = [
   { footL: 0.35, footR: -0.3, fistY: 2.0, cannonPitch: 0 },
@@ -536,7 +536,7 @@ function moto(pose: number): Part[] {
   return p;
 }
 
-// --- Carnífice (#62): bestia de guerra con guadañas y lanzapinchos ---------------
+// --- Carnifexes (#62): bestia de guerra con guadañas y lanzapinchos ---------------
 function carnifice(pose: number): Part[] {
   const p = garra(pose, true, { gun: "bio", monster: true });
   const C = SW;
@@ -551,7 +551,7 @@ function carnifice(pose: number): Part[] {
 }
 
 // --- Psíquicos (#78) -------------------------------------------------------
-/** Psíquico de la Legión: armadura de capitán, capucha y báculo con cristal encendido. */
+/** Librarian: armadura de capitán, capucha y báculo con cristal encendido. */
 function psiquico(pose: number): Part[] {
   const p = legionario(pose, false, "capitan");
   const A = LEG;
@@ -563,7 +563,7 @@ function psiquico(pose: number): Part[] {
   return p;
 }
 
-/** Guardia de Honor (#119): exterminador ligero con escudo de energía y hacha. */
+/** Bladeguard Veteran Squad (#119): exterminador ligero con escudo de energía y hacha. */
 function guardia(pose: number): Part[] {
   const p = legionario(pose, false, "capitan");
   const A = LEG;
@@ -586,7 +586,7 @@ function ingeniero(pose: number): Part[] {
   return p;
 }
 
-/** Tanque Martillo (#115): casco, orugas, torreta con cañón largo y bólter en el casco. */
+/** Predator Destructor (#115): casco, orugas, torreta con cañón largo y bólter en el casco. */
 function tanque(pose: number): Part[] {
   const A = LEG, p: Part[] = [];
   const turn = [0, 0.25, -0.25][pose % 3];
@@ -610,7 +610,7 @@ function tanque(pose: number): Part[] {
   return p;
 }
 
-/** Transporte Blindado (fase 42): casco alto con orugas, escotilla, bólter de asalto arriba y rampa atrás. */
+/** Rhino (fase 42): casco alto con orugas, escotilla, bólter de asalto arriba y rampa atrás. */
 function transporte(pose: number): Part[] {
   const A = LEG, p: Part[] = [];
   p.push(box(2.1, 1.1, 3.4, A.armor, 0, 0.55, 0));                               // casco
@@ -632,7 +632,7 @@ function transporte(pose: number): Part[] {
   return p;
 }
 
-/** Portaestandarte (#116): legionario con un estandarte alto a la espalda. */
+/** Ancient (#116): legionario con un estandarte alto a la espalda. */
 function portaestandarte(pose: number): Part[] {
   const p = legionario(pose, false, "tactico");
   const A = LEG;
@@ -673,7 +673,7 @@ function medico(pose: number): Part[] {
   return p;
 }
 
-/** Bestia Guardiana (#117): monstruo de caparazón ancho con una cresta que brilla (el escudo vivo). */
+/** Screamer-Killer (#117): monstruo de caparazón ancho con una cresta que brilla (el escudo vivo). */
 function guardiana(pose: number): Part[] {
   const p = garra(pose, true, { monster: true, scythes: false });
   const C = SW;
@@ -689,7 +689,7 @@ function guardiana(pose: number): Part[] {
   return p;
 }
 
-/** Devorador (#118): monstruo con unas fauces enormes y guadañas. */
+/** Haruspex (#118): monstruo con unas fauces enormes y guadañas. */
 function devorador(pose: number): Part[] {
   const p = garra(pose, true, { monster: true, gun: "escupidor" });
   const C = SW;
@@ -779,7 +779,7 @@ function gargola(pose: number, leader: boolean): Part[] {
   return p;
 }
 
-/** Mente del Enjambre: cuerpo pequeño bajo un cerebro enorme que brilla. */
+/** Tyranid Prime: cuerpo pequeño bajo un cerebro enorme que brilla. */
 function mente(pose: number): Part[] {
   const p = garra(pose, true, { scythes: false });
   const C = SW;

@@ -122,12 +122,12 @@ export interface Enhancement {
 
 const anyChar = (ds: Datasheet) => !!ds.character;
 export const ENHANCEMENTS: Record<EnhancementId, Enhancement> = {
-  estandarte: { id: "estandarte", name: "Estandarte del Emperador ascendente", faction: "legion", points: 25, whoText: "Portaestandarte",
+  estandarte: { id: "estandarte", name: "Estandarte del Emperador ascendente", faction: "legion", points: 25, whoText: "Ancient",
     who: (ds) => ds.id === "portaestandarte",
     text: "+1 CO y +1 al Liderazgo; No hay dolor 5+. Una vez por partida, cuando su unidad combate, sus ataques de combate ganan +1 A esa fase." },
   laureles: { id: "laureles", name: "Laureles del triunfo", faction: "legion", points: 20, whoText: "personaje de la Legión", who: anyChar,
     text: "Sus ataques de combate ganan +1 F y +1 FP (+2 y +2 con la Doctrina de asalto activa para su unidad)." },
-  adepto: { id: "adepto", name: "Adepto del Códice", faction: "legion", points: 20, whoText: "Capitán",
+  adepto: { id: "adepto", name: "Adepto del Códice", faction: "legion", points: 20, whoText: "Captain",
     who: (ds) => ds.id === "capitan",
     text: "La Doctrina táctica está activa para su unidad, además de cualquier otra." },
   artesanal: { id: "artesanal", name: "Armadura artesanal", faction: "legion", points: 15, whoText: "personaje de la Legión", who: anyChar,

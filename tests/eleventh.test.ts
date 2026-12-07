@@ -76,7 +76,7 @@ test("Embate: las armas a distancia a 6\" del Tirano tienen Letal y disparan tra
   assert.ok(inp.weapon.abilities.some((x) => x.kind === "letal"));
 });
 
-test("Depredadores adaptables: los Guerreros Nodo cargan aunque se hayan retirado", () => {
+test("Depredadores adaptables: los Tyranid Warriors cargan aunque se hayan retirado", () => {
   const bus = game();
   const s = cloneState(bus.state);
   s.active = 1; s.phase = "carga";
@@ -86,7 +86,7 @@ test("Depredadores adaptables: los Guerreros Nodo cargan aunque se hayan retirad
   assert.match(chargeOptions(s, g).blocked ?? "", /retirado/);
 });
 
-test("Hora gloriosa: la primera vez que combate el Capitán, +3 ataques y Devastadora; luego ya no", () => {
+test("Hora gloriosa: la primera vez que combate el Captain, +3 ataques y Devastadora; luego ya no", () => {
   const bus = game();
   while (!(bus.state.active === 0 && bus.state.phase === "combate")) bus.dispatch({ type: "nextPhase" });
   const s = cloneState(bus.state);
@@ -135,7 +135,7 @@ test("Tentáculos devoradores: matar a un personaje da 1 PM", () => {
     applyFight(s, l, c);
     if (!s.pieces.some((p) => p.unit === c)) { assert.equal(s.cp[1], cp + 1); return; }
   }
-  assert.fail("el Acechador no mató al Capitán herido en 10 intentos");
+  assert.fail("el Acechador no mató al Captain herido en 10 intentos");
 });
 
 test("tiradas de peligro y heridas mortales sueltas", () => {

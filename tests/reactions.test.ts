@@ -6,7 +6,7 @@ import { reactionOptions } from "../src/rules/reactions";
 import { crossesSolid, onForbiddenTerrain } from "../src/rules/geometry";
 import { checkMove } from "../src/rules/movement";
 
-/** Asalto (5) de la Legión a ~6" de los Escupidores, en la fase de carga de la Legión. */
+/** Asalto (5) de la Legión a ~6" de los Termagants, en la fase de carga de la Legión. */
 function chargeSetup(cpSwarm = 1) {
   const bus = new CommandBus(21);
   for (const t of bus.state.terrain.map((x) => x.id)) bus.dispatch({ type: "removeTerrain", ids: [t] });

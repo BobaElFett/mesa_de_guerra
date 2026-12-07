@@ -94,7 +94,7 @@ export function validateList(list: ArmyList, faction: Faction, limit = POINTS_LI
   }
   // Unidades con el mismo nombre (11.ª): 2, o 4 de línea de batalla
   for (const [id, n] of counts) if (n > unitLimit(DATASHEETS[id])) errs.push(`Como mucho ${unitLimit(DATASHEETS[id])} ${DATASHEETS[id].name} (hay ${n}).`);
-  if (!characters) errs.push("Hace falta al menos un personaje (Capitán, Psíquico, Médico, Portaestandarte, Tirano o Mente).");
+  if (!characters) errs.push("Hace falta al menos un personaje (Captain, Librarian, Techmarine, Apothecary, Ancient, Hive Tyrant o Tyranid Prime).");
   const pts = listPoints(list);
   if (pts > limit) errs.push(`${pts} puntos: pasa de ${limit}.`);
   if (!list.units.length) errs.push("La lista está vacía.");

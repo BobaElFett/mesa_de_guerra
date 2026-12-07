@@ -96,7 +96,7 @@ test("Muerte flotante: las minas a 3\" de un enemigo revientan contra él", () =
   assert.ok(hits > 40, `heridas: ${hits}`);   // ~6 minas × 20 × (4/6·1 + 1/6·2)
 });
 
-test("Indirecto: los Biomorteros disparan sin ver, con −1 y el objetivo en cobertura", () => {
+test("Indirecto: los Biovores disparan sin ver, con −1 y el objetivo en cobertura", () => {
   const bus = game(3, true);
   // Un búnker entre medias
   bus.dispatch({ type: "addTerrain", kind: "ruinaGrande", x: 0, z: 0, rot: 0 } as never);

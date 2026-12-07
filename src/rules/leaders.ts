@@ -45,14 +45,14 @@ export function ledBy(s: GameState, unitId: string, ability: string): boolean {
 
 /**
  * ¿Repite los 1 al impactar? Sabiduría de los antiguos (11.ª): infantería propia a 6" o menos de
- * un Andador de Combate.
+ * un Dreadnought.
  */
 export function underCommand(s: GameState, unitId: string): boolean {
   const u = s.units.find((x) => x.id === unitId);
   return !!u && DATASHEETS[u.datasheet].type === "infanteria" && nearAura(s, unitId, "sabiduria");
 }
 
-/** Nombre de una unidad unida: «Escuadra de asalto + Capitán». */
+/** Nombre de una unidad unida: «Escuadra de asalto + Captain». */
 export function attachedName(s: GameState, unitId: string): string {
   return formation(s, unitId).map((id) => DATASHEETS[s.units.find((x) => x.id === id)!.datasheet].name).join(" + ");
 }

@@ -14,7 +14,7 @@ import { invariants } from "./fullgame.test";
 const SWA: ArmyList = { units: [{ datasheet: "mente", models: 1, leads: 1 }, { datasheet: "garras", models: 20 }, { datasheet: "nodo", models: 3 }, { datasheet: "escupidores", models: 10 }, { datasheet: "garras", models: 10 }] };
 const LEG: ArmyList = { units: [...TEST_LEGION.units.slice(0, 2), { datasheet: "francotiradores", models: 3 }, TEST_LEGION.units[3]] };
 
-test("la Mente del Enjambre lidera Garras: un solo objetivo, y la Precisión hiere primero a la Mente", () => {
+test("la Tyranid Prime lidera Garras: un solo objetivo, y la Precisión hiere primero a la Mente", () => {
   assert.deepEqual(validateList(SWA, "swarm"), []);
   const bus = new CommandBus(3);
   for (const t of bus.state.terrain.map((t) => t.id)) bus.dispatch({ type: "removeTerrain", ids: [t] });

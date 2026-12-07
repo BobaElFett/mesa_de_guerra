@@ -39,7 +39,7 @@ const roundStarted = (s: GameState, r: number) => s.turn >= r && s.active === fi
 export const CHALLENGES: Challenge[] = [
   {
     id: "bastion", name: "Último bastión", side: "legion", mission: "caza",
-    brief: "Una Escuadra de Asalto y su Capitán, en un cráter en medio de la nada. El Enjambre llega por todas partes. Aguanta hasta el final de la ronda 3.",
+    brief: "Una Intercessor Squad y su Captain, en un cráter en medio de la nada. El Enjambre llega por todas partes. Aguanta hasta el final de la ronda 3.",
     stars: ["Sobrevive alguien", "Quedan 5 o más", "Quedan 8 o más"],
     legion: { units: [{ datasheet: "capitan", models: 1, leads: 1 }, { datasheet: "asalto", models: 10 }] },
     swarm: { units: [{ datasheet: "tirano", models: 1 }, { datasheet: "garras", models: 20 }, { datasheet: "garras", models: 20 }, { datasheet: "escupidores", models: 10 }] },
@@ -59,7 +59,7 @@ export const CHALLENGES: Challenge[] = [
   },
   {
     id: "decapitacion", name: "Decapitación", side: "legion", mission: "caza",
-    brief: "El Tirano Sináptico dirige el ataque desde detrás de sus garras. Mátalo: sin él, el Enjambre se descontrola. Cuanto antes, mejor.",
+    brief: "El Hive Tyrant dirige el ataque desde detrás de sus garras. Mátalo: sin él, el Enjambre se descontrola. Cuanto antes, mejor.",
     stars: ["Antes de acabar la ronda 3", "Antes de acabar la ronda 2", "En la ronda 1"],
     legion: { units: [{ datasheet: "capitan", models: 1, leads: 1 }, { datasheet: "asalto", models: 10 }, { datasheet: "fuegoPesado", models: 5, options: ["perf"] }] },
     swarm: { units: [{ datasheet: "tirano", models: 1 }, { datasheet: "garras", models: 20 }, { datasheet: "escupidores", models: 10 }] },
@@ -72,9 +72,9 @@ export const CHALLENGES: Challenge[] = [
     ],
     check(s) {
       const t = unitOf(s, "swarm", "tirano");
-      if (wiped(s, t?.id)) { const r = s.turn; return { over: true, stars: (r <= 1 ? 3 : r === 2 ? 2 : 1), text: `El Tirano cae en la ronda ${r}.` }; }
+      if (wiped(s, t?.id)) { const r = s.turn; return { over: true, stars: (r <= 1 ? 3 : r === 2 ? 2 : 1), text: `El Hive Tyrant cae en la ronda ${r}.` }; }
       if (!alive(s, "legion")) return { over: true, stars: 0, text: "La Legión ha caído." };
-      if (roundStarted(s, 4) || s.gameOver) return { over: true, stars: 0, text: "El Tirano sigue vivo." };
+      if (roundStarted(s, 4) || s.gameOver) return { over: true, stars: 0, text: "El Hive Tyrant sigue vivo." };
       return NOT_YET;
     },
   },
@@ -106,7 +106,7 @@ export const CHALLENGES: Challenge[] = [
   },
   {
     id: "cazacarros", name: "Cazabestias", side: "legion", mission: "caza",
-    brief: "Un Carnífice y el Tirano avanzan juntos. Acaba con las dos bestias antes del final de la ronda 4.",
+    brief: "Un Carnifex y el Hive Tyrant avanzan juntos. Acaba con las dos bestias antes del final de la ronda 4.",
     stars: ["Antes de acabar la ronda 4", "Antes de acabar la ronda 3", "Antes de acabar la ronda 2"],
     legion: { units: [{ datasheet: "capitan", models: 1, leads: 2 }, { datasheet: "fuegoPesado", models: 5, options: ["perf"] }, { datasheet: "asalto", models: 5, options: ["granadas", "sgtPlasma"] }, { datasheet: "fuegoPesado", models: 5 }] },
     swarm: { units: [{ datasheet: "tirano", models: 1 }, { datasheet: "carnifice", models: 1 }, { datasheet: "garras", models: 10 }] },

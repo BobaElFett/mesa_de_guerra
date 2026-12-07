@@ -23,7 +23,7 @@ const place = (s: GameState, id: string, x: number, z: number) =>
   s.pieces.filter((p) => p.unit === id).forEach((p, i) => { p.x = x + (i % 5) * 1.3; p.z = z + Math.floor(i / 5) * 1.3; });
 const away = (s: GameState, keep: string[]) => s.pieces.forEach((p, i) => { if (!keep.includes(p.unit!)) { p.x = -28 + (i % 40) * 1.4; p.z = p.faction === "legion" ? 21 : -21; } });
 
-/** Turno del Enjambre en disparo, con las Escupidores apuntando a la escuadra de asalto. */
+/** Turno del Enjambre en disparo, con las Termagants apuntando a la escuadra de asalto. */
 function swarmShooting() {
   const bus = game();
   while (!(bus.state.active === 1 && bus.state.phase === "disparo")) bus.dispatch({ type: bus.state.reaction ? "react" : "nextPhase" });

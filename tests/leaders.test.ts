@@ -23,7 +23,7 @@ function game(legion: ArmyList = TEST_LEGION) {
   return bus;
 }
 
-test("el Capitán se despliega unido a su escuadra y en coherencia con ella", () => {
+test("el Captain se despliega unido a su escuadra y en coherencia con ella", () => {
   const bus = game();
   const { cap, squad } = ids(bus);
   assert.equal(bus.state.units.find((u) => u.id === squad)!.datasheet, "asalto");
@@ -69,7 +69,7 @@ test("11.ª: la unidad unida es un solo objetivo; el líder sale aparte cuando c
   const spitters = bus.state.units.find((u) => u.datasheet === "escupidores")!.id;
   const targets = shootingOptions(bus.state, spitters).weapons[0].targets;
   assert.equal(targets.find((x) => x.unit === cap), undefined);     // el capitán no se apunta aparte
-  assert.match(targets.find((x) => x.unit === squad)!.name, /\+/);   // «Escuadra… + Capitán»
+  assert.match(targets.find((x) => x.unit === squad)!.name, /\+/);   // «Escuadra… + Captain»
   assert.equal(isGuarded(bus.state, cap), true);
   bus.dispatch({ type: "removePieces", ids: bus.state.pieces.filter((p) => p.unit === squad).map((p) => p.id) });
   assert.equal(isGuarded(bus.state, cap), false);

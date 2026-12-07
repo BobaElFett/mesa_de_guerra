@@ -60,7 +60,7 @@ test("la IA juega una fase paso a paso y acaba", () => {
   bus.dispatch({ type: "nextPhase" });     // movimiento
   let n = 0;
   while (aiStep(bus, "dificil") && n < 50) n++;
-  assert.ok(n >= 3, `pasos: ${n}`);       // una por unidad (el Capitán va con su escuadra)
+  assert.ok(n >= 3, `pasos: ${n}`);       // una por unidad (el Captain va con su escuadra)
   const units = bus.state.units.filter((u) => u.faction === "legion");
   for (const u of units) assert.ok(bus.state.turnLog.moves[u.id], `${u.id} sin movimiento declarado`);
 });

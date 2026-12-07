@@ -99,7 +99,7 @@ test("disparo trabado: a un monstruo trabado con los tuyos, −1; el monstruo tr
   const vsC = rifle.targets.find((t) => t.unit === c)!;
   assert.equal(vsC.blocked, undefined, vsC.blocked);
   assert.equal(vsC.penalty, true);
-  // Turno del Enjambre: el Carnífice trabado dispara a quien quiera, con −1
+  // Turno del Enjambre: el Carnifexes trabado dispara a quien quiera, con −1
   s.active = 1;
   s.pieces.filter((p) => p.unit === c).forEach((p) => { p.weapons = ["guadanas", "bioplasma"]; });
   const opts = shootingOptions(s, c).weapons.find((w) => w.weapon.id === "bioplasma")!;

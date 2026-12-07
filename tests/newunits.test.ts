@@ -21,7 +21,7 @@ function game(seed = 3) {
   return bus;
 }
 
-test("listas con Motoristas y Carnífice son válidas", () => {
+test("listas con Motoristas y Carnifexes son válidas", () => {
   assert.deepEqual(validateList(LEG, "legion"), []);
   assert.deepEqual(validateList(SWA, "swarm"), []);
 });
@@ -43,7 +43,7 @@ test("Asalto a todo gas: el turno que cargan, Sostenida 1 y +1 al daño en comba
   assert.equal(hammer.hitMod, 1);
 });
 
-test("Muerte explosiva: el Carnífice que cae, con un 6, hace 1 herida mortal a cada unidad a 6\"", () => {
+test("Muerte explosiva: el Carnifexes que cae, con un 6, hace 1 herida mortal a cada unidad a 6\"", () => {
   const bus = game();
   let blasts = 0;
   for (let k = 1; k <= 240; k++) {

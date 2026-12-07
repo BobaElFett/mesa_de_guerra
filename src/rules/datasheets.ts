@@ -287,7 +287,7 @@ export const WEAPONS: Record<string, Weapon> = Object.fromEntries([
 export const DATASHEETS: Record<DatasheetId, Datasheet> = {
   // ===================================== LEGIÓN ASTRAL =====================================
   capitan: {
-    id: "capitan", keywords: ["explosivos"], name: "Capitán", faction: "legion", character: true, type: "infanteria",
+    id: "capitan", keywords: ["explosivos"], name: "Captain", faction: "legion", character: true, type: "infanteria",
     profile: { M: 6, T: 5, Sv: 3, Inv: 4, W: 5, Ld: 6, OC: 1 },
     sizes: [{ models: 1, points: 90 }], weapons: ["pistolaPesadaMaestra", "bolterMaestro", "armaEnergiaMaestra"],
     abilities: ["horaGloriosa"], model: "capitan", leads: ["asalto", "fuegoPesado", "guardiaHonor"],
@@ -297,7 +297,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   tanque: {
-    id: "tanque", keywords: ["humo"], name: "Tanque Martillo", faction: "legion", big: true, type: "vehiculo", damaged: 4, deadlyDemise: "D3",
+    id: "tanque", keywords: ["humo"], name: "Predator Destructor", faction: "legion", big: true, type: "vehiculo", damaged: 4, deadlyDemise: "D3",
     profile: { M: 10, T: 10, Sv: 3, W: 11, Ld: 6, OC: 3 },
     sizes: [{ models: 1, points: 140, points3: 150 }], weapons: ["autocanonTanque", "canonesLaserTanque", "orugas"],
     abilities: ["destructor"], model: "tanque",
@@ -307,7 +307,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   guardiaHonor: {
-    id: "guardiaHonor", keywords: ["explosivos"], name: "Guardia de Honor", faction: "legion", type: "infanteria",
+    id: "guardiaHonor", keywords: ["explosivos"], name: "Bladeguard Veteran Squad", faction: "legion", type: "infanteria",
     profile: { M: 6, T: 5, Sv: 3, Inv: 4, W: 3, Ld: 6, OC: 1 },
     sizes: [{ models: 3, points: 90, points3: 110 }, { models: 6, points: 180, points3: 200 }], weapons: ["pistolaPesada", "espadaMaestra"],
     abilities: ["guardiaHoja"], model: "guardia",
@@ -317,13 +317,13 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   ingeniero: {
-    id: "ingeniero", keywords: ["explosivos"], name: "Ingeniero de Combate", faction: "legion", character: true, type: "infanteria",
+    id: "ingeniero", keywords: ["explosivos"], name: "Techmarine", faction: "legion", character: true, type: "infanteria",
     profile: { M: 6, T: 5, Sv: 2, W: 4, Ld: 6, OC: 1 },
     sizes: [{ models: 1, points: 55 }], weapons: ["bolterForja", "pistolaGrav", "hachaServobrazo"],
     abilities: ["reparar"], model: "ingeniero", leads: ["asalto", "fuegoPesado"],
   },
   portaestandarte: {
-    id: "portaestandarte", keywords: ["explosivos"], name: "Portaestandarte", faction: "legion", character: true, support: true, type: "infanteria",
+    id: "portaestandarte", keywords: ["explosivos"], name: "Ancient", faction: "legion", character: true, support: true, type: "infanteria",
     profile: { M: 6, T: 5, Sv: 3, W: 4, Ld: 6, OC: 2 },
     sizes: [{ models: 1, points: 40 }], weapons: ["pistolaBolter", "rifleBolter", "punosCeramita4"],
     abilities: ["estandarte", "alzarEstandarte"], model: "estandarte", leads: ["asalto", "fuegoPesado"],
@@ -332,7 +332,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   saltadores: {
-    id: "saltadores", keywords: ["explosivos"], name: "Saltadores de Asalto", faction: "legion", type: "infanteria",
+    id: "saltadores", keywords: ["explosivos"], name: "Assault Intercessors with Jump Packs", faction: "legion", type: "infanteria",
     profile: { M: 12, T: 5, Sv: 3, W: 2, Ld: 6, OC: 1 },
     sizes: [{ models: 5, points: 95, points3: 105 }, { models: 10, points: 190, points3: 200 }], weapons: ["pistolaPesada", "espadaSierra"],
     abilities: ["vuelo", "despliegueProfundo", "impacto"], model: "saltador",
@@ -345,13 +345,13 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   medico: {
-    id: "medico", name: "Médico de Campaña", faction: "legion", character: true, support: true, type: "infanteria",
+    id: "medico", name: "Apothecary", faction: "legion", character: true, support: true, type: "infanteria",
     profile: { M: 6, T: 5, Sv: 3, W: 4, Ld: 6, OC: 1 },
     sizes: [{ models: 1, points: 45 }], weapons: ["pistolaAbsolvedora", "servoarmadura", "pistolaReductora"],
     abilities: ["sanador"], model: "medico", leads: ["asalto", "fuegoPesado", "guardiaHonor"],
   },
   francotiradores: {
-    id: "francotiradores", keywords: ["explosivos", "humo"], name: "Francotiradores", faction: "legion", type: "infanteria",
+    id: "francotiradores", keywords: ["explosivos", "humo"], name: "Eliminator Squad", faction: "legion", type: "infanteria",
     profile: { M: 8, T: 4, Sv: 3, W: 2, Ld: 6, OC: 1 },
     sizes: [{ models: 3, points: 85 }], weapons: ["pistolaBolter", "rifleFrancotirador", "punosCeramita"],
     abilities: ["infiltrador", "sigilo", "camaleon", "opticas"], model: "francotirador",
@@ -360,7 +360,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   asalto: {
-    id: "asalto", keywords: ["explosivos"], name: "Escuadra de Asalto Táctico", faction: "legion", type: "infanteria", battleline: true,
+    id: "asalto", keywords: ["explosivos"], name: "Intercessor Squad", faction: "legion", type: "infanteria", battleline: true,
     profile: { M: 6, T: 5, Sv: 3, W: 2, Ld: 6, OC: 2 },
     sizes: [{ models: 5, points: 85 }, { models: 10, points: 170 }],
     weapons: ["pistolaBolter", "rifleBolter", "punos"],
@@ -376,7 +376,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   fuegoPesado: {
-    id: "fuegoPesado", keywords: ["explosivos"], name: "Escuadra de Fuego Pesado", faction: "legion", type: "infanteria",
+    id: "fuegoPesado", keywords: ["explosivos"], name: "Desolation Squad", faction: "legion", type: "infanteria",
     profile: { M: 6, T: 5, Sv: 3, W: 2, Ld: 6, OC: 1 },
     sizes: [{ models: 5, points: 140, points3: 150 }], weapons: ["pistolaBolter", "lanzaderaCastellana", "cohetesFrag", "punosCeramita"],
     abilities: ["opticas"], model: "pesado",
@@ -387,13 +387,13 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
   },
   // Transporte (11.ª, fase 42): blindado de la Legión con sitio para 12 de infantería
   transporte: {
-    id: "transporte", keywords: ["humo", "transporte"], name: "Transporte Blindado", faction: "legion", big: true, type: "vehiculo", deadlyDemise: "D3",
+    id: "transporte", keywords: ["humo", "transporte"], name: "Rhino", faction: "legion", big: true, type: "vehiculo", deadlyDemise: "D3",
     profile: { M: 12, T: 9, Sv: 3, W: 10, Ld: 6, OC: 2 },
     sizes: [{ models: 1, points: 70, points3: 80 }], weapons: ["bolterTormenta", "orugas"],
     abilities: [], model: "transporte", transport: { capacity: 12, firingDeck: 2 },
   },
   andador: {
-    id: "andador", keywords: ["humo", "andador"], name: "Andador de Combate", faction: "legion", big: true, type: "vehiculo", deadlyDemise: 1,
+    id: "andador", keywords: ["humo", "andador"], name: "Dreadnought", faction: "legion", big: true, type: "vehiculo", deadlyDemise: 1,
     profile: { M: 6, T: 9, Sv: 2, W: 8, Ld: 6, OC: 3 },
     sizes: [{ models: 1, points: 135 }], weapons: ["canonAsalto", "bolterTormenta", "punoAndador"],
     abilities: ["sabiduria"], model: "andador",
@@ -405,7 +405,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   exterminadores: {
-    id: "exterminadores", name: "Exterminadores", faction: "legion", type: "infanteria",
+    id: "exterminadores", name: "Terminator Squad", faction: "legion", type: "infanteria",
     profile: { M: 5, T: 6, Sv: 2, Inv: 4, W: 3, Ld: 6, OC: 1 },
     sizes: [{ models: 5, points: 190, points3: 230 }, { models: 10, points: 380, points3: 420 }], weapons: ["bolterTormenta", "punoEnergia"],
     abilities: ["despliegueProfundo", "furiaPrimera"], model: "exterminador",
@@ -415,13 +415,13 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   psiquico: {
-    id: "psiquico", keywords: ["explosivos"], name: "Psíquico de la Legión", faction: "legion", character: true, type: "infanteria",
+    id: "psiquico", keywords: ["explosivos"], name: "Librarian", faction: "legion", character: true, type: "infanteria",
     profile: { M: 6, T: 5, Sv: 3, W: 4, Ld: 6, OC: 1 },
     sizes: [{ models: 1, points: 75 }], weapons: ["pistolaBolter", "golpeMental", "armaPsiquica"],
     abilities: ["cupula"], model: "psiquico", leads: ["asalto", "fuegoPesado"],
   },
   motoristas: {
-    id: "motoristas", keywords: ["explosivos"], name: "Motoristas de Asalto", faction: "legion", type: "montada",
+    id: "motoristas", keywords: ["explosivos"], name: "Outrider Squad", faction: "legion", type: "montada",
     profile: { M: 12, T: 6, Sv: 3, W: 4, Ld: 6, OC: 2 },
     sizes: [{ models: 3, points: 80 }, { models: 6, points: 160 }], weapons: ["pistolaPesada", "rifleGemelo", "espadaSierra"],
     abilities: ["aceleron"], model: "moto",
@@ -433,19 +433,19 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
   },
   // ======================================== ENJAMBRE ========================================
   acechadores: {
-    id: "acechadores", name: "Acechadores", faction: "swarm", type: "infanteria",
+    id: "acechadores", name: "Raveners", faction: "swarm", type: "infanteria",
     profile: { M: 10, T: 5, Sv: 4, W: 3, Ld: 8, OC: 1 },
     sizes: [{ models: 5, points: 125, points3: 135 }], weapons: ["cuchillasDobles"],
     abilities: ["tuneles"], model: "acechador",
   },
   mente: {
-    id: "mente", name: "Mente del Enjambre", faction: "swarm", character: true, type: "infanteria",
+    id: "mente", name: "Tyranid Prime", faction: "swarm", character: true, type: "infanteria",
     profile: { M: 10, T: 5, Sv: 3, W: 6, Ld: 7, OC: 1 },
     sizes: [{ models: 1, points: 75 }], weapons: ["garraDesgarradora", "guadanasAlfa", "latigo"],
     abilities: ["sinaptico", "alfa"], model: "mente", leads: ["garras", "escupidores", "nodo"],
   },
   carnifice: {
-    id: "carnifice", name: "Carnífice", faction: "swarm", big: true, type: "monstruo", deadlyDemise: 1,
+    id: "carnifice", name: "Carnifexes", faction: "swarm", big: true, type: "monstruo", deadlyDemise: 1,
     profile: { M: 8, T: 9, Sv: 2, W: 8, Ld: 8, OC: 3 },
     sizes: [{ models: 1, points: 90 }, { models: 2, points: 180 }], weapons: ["guadanas", "guadanasExtra"],
     abilities: [], model: "carnifice",
@@ -458,7 +458,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   tirano: {
-    id: "tirano", name: "Tirano Sináptico", faction: "swarm", character: true, big: true, type: "monstruo", deadlyDemise: "D3",
+    id: "tirano", name: "Hive Tyrant", faction: "swarm", character: true, big: true, type: "monstruo", deadlyDemise: "D3",
     profile: { M: 8, T: 10, Sv: 2, Inv: 4, W: 10, Ld: 7, OC: 3 },
     sizes: [{ models: 1, points: 195 }], weapons: ["espadaOsea", "guadanasTirano"],
     abilities: ["sinaptico", "embate", "voluntadColmena"], model: "tirano",
@@ -468,13 +468,13 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   garras: {
-    id: "garras", name: "Garras Menores", faction: "swarm", type: "infanteria", battleline: true,
+    id: "garras", name: "Hormagaunts", faction: "swarm", type: "infanteria", battleline: true,
     profile: { M: 10, T: 3, Sv: 5, W: 1, Ld: 8, OC: 2 },
     sizes: [{ models: 10, points: 70 }, { models: 20, points: 120 }], weapons: ["garras"],
     abilities: ["rapidez"], model: "garra",
   },
   escupidores: {
-    id: "escupidores", name: "Escupidores", faction: "swarm", type: "infanteria", battleline: true,
+    id: "escupidores", name: "Termagants", faction: "swarm", type: "infanteria", battleline: true,
     profile: { M: 6, T: 3, Sv: 5, W: 1, Ld: 8, OC: 2 },
     sizes: [{ models: 10, points: 55 }, { models: 20, points: 110 }], weapons: ["escupidor", "mordiscos"],
     abilities: [], model: "escupidor",
@@ -484,49 +484,49 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     ],
   },
   aguijones: {
-    id: "aguijones", name: "Aguijones", faction: "swarm", type: "infanteria",
+    id: "aguijones", name: "Neurogaunts", faction: "swarm", type: "infanteria",
     profile: { M: 6, T: 3, Sv: 6, W: 1, Ld: 8, OC: 1 },
     sizes: [{ models: 11, points: 45 }, { models: 22, points: 90 }], weapons: ["mordiscos"],
     abilities: ["neurocitos"], model: "aguijon",
   },
   lictor: {
-    id: "lictor", name: "Acechador Oculto", faction: "swarm", type: "infanteria",
+    id: "lictor", name: "Lictor", faction: "swarm", type: "infanteria",
     profile: { M: 8, T: 6, Sv: 4, W: 6, Ld: 7, OC: 1 },
     sizes: [{ models: 1, points: 60 }], weapons: ["garrasLictor"],
     abilities: ["contraataque", "infiltrador", "sigilo", "solitario", "tentaculos"], model: "lictor",
   },
   guardiana: {
-    id: "guardiana", name: "Bestia Guardiana", faction: "swarm", big: true, type: "monstruo", deadlyDemise: 1,
+    id: "guardiana", name: "Screamer-Killer", faction: "swarm", big: true, type: "monstruo", deadlyDemise: 1,
     profile: { M: 8, T: 9, Sv: 2, W: 10, Ld: 8, OC: 3 },
     sizes: [{ models: 1, points: 125, points3: 135 }], weapons: ["gritoBioplasma", "garrasGuardiana"],
     abilities: ["gritoMortal"], model: "guardiana",
   },
   devorador: {
-    id: "devorador", name: "Devorador", faction: "swarm", big: true, type: "monstruo", deadlyDemise: "D3",
+    id: "devorador", name: "Haruspex", faction: "swarm", big: true, type: "monstruo", deadlyDemise: "D3",
     profile: { M: 8, T: 11, Sv: 3, W: 14, Ld: 8, OC: 4 },
     sizes: [{ models: 1, points: 125, points3: 135 }], weapons: ["lenguaGarfio", "fauces", "palasExcavadoras"],
     abilities: ["espectaculo"], model: "devorador",
   },
   biomorteros: {
-    id: "biomorteros", name: "Biomorteros", faction: "swarm", type: "infanteria", deadlyDemise: 1,
+    id: "biomorteros", name: "Biovores", faction: "swarm", type: "infanteria", deadlyDemise: 1,
     profile: { M: 5, T: 6, Sv: 3, W: 5, Ld: 8, OC: 1 },
     sizes: [{ models: 1, points: 60 }, { models: 2, points: 100 }, { models: 3, points: 140 }], weapons: ["lanzaMinas", "patasPunzantes"],
     abilities: [], model: "biomortero",
   },
   reventadores: {
-    id: "reventadores", name: "Reventadores", faction: "swarm", type: "bestia",
+    id: "reventadores", name: "Spore Mines", faction: "swarm", type: "bestia",
     profile: { M: 4, T: 1, Sv: 7, W: 1, Ld: 8, OC: 0 },
     sizes: [{ models: 3, points: 55 }, { models: 6, points: 110 }], weapons: [],
     abilities: ["minaFlotante", "vuelo", "despliegueProfundo"], model: "reventador",
   },
   gargolas: {
-    id: "gargolas", name: "Gárgolas", faction: "swarm", type: "infanteria", battleline: true,
+    id: "gargolas", name: "Gargoyles", faction: "swarm", type: "infanteria", battleline: true,
     profile: { M: 12, T: 3, Sv: 6, W: 1, Ld: 8, OC: 2 },
     sizes: [{ models: 10, points: 75 }, { models: 20, points: 150 }], weapons: ["escupidor", "venenoCegador"],
     abilities: ["vuelo", "despliegueProfundo"], model: "gargola",
   },
   nodo: {
-    id: "nodo", name: "Guerreros Nodo", faction: "swarm", type: "infanteria",
+    id: "nodo", name: "Tyranid Warriors", faction: "swarm", type: "infanteria",
     profile: { M: 6, T: 5, Sv: 4, W: 3, Ld: 7, OC: 2 },
     sizes: [{ models: 3, points: 60 }, { models: 6, points: 120 }], weapons: ["devoradorGuerrero", "garrasGuerrero"],
     abilities: ["sinaptico", "depredadores"], model: "nodo",
@@ -652,7 +652,7 @@ export const UNIT_ABILITY_TEXT: Record<UnitAbility, { name: string; text: string
   aceleron: { name: "Asalto a todo gas", text: "El turno que carga, sus armas de combate tienen Sostenida 1; el martillo de trueno suma +1 para impactar y las demás, +1 al daño." },
   embate: { name: "Embate", text: "Las armas a distancia de tus unidades a 6\" o menos de él tienen Asalto y Letal." },
   voluntadColmena: { name: "Voluntad de la colmena", text: "Una vez por ronda, una estratagema usada en una unidad propia a 12\" o menos de él cuesta 1 PM menos." },
-  neurocitos: { name: "Neurocitos", text: "Si está en sinapsis de otra unidad (que no sean Aguijones), ella también es sináptica." },
+  neurocitos: { name: "Neurocitos", text: "Si está en sinapsis de otra unidad (que no sean Neurogaunts), ella también es sináptica." },
   solitario: { name: "Operativo solitario", text: "Si no acompaña a una escuadra, solo pueden dispararle enemigos a 12\" o menos." },
   tentaculos: { name: "Tentáculos devoradores", text: "Cada vez que mata a un personaje enemigo, ganas 1 PM." },
   gritoMortal: { name: "Grito de muerte", text: "Tras disparar, una unidad a la que ha impactado chequea moral con −1, esté como esté." },
