@@ -36,6 +36,8 @@ export interface TurnLog {
   charges?: Record<string, { target: string; roll: number; need: number; success: boolean }>;
   /** Unidades que ya han combatido en esta fase de combate. */
   fought?: string[];
+  /** Unidades trabadas al empezar el combate (11.ª, 12.04: pueden combatir aunque ya no lo estén: combate arrollador). */
+  engagedAtFight?: string[];
   /** Estratagemas usadas este turno. */
   strats?: { id: string; unit: string; phase?: string }[];
   /** Psíquicos que ya han usado su poder (#78), con la tirada. */

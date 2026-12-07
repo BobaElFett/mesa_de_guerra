@@ -2,6 +2,12 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.65 · fase 45, combate arrollador (#189)
+- **Quién combate (11.ª, 12.04):** además de las trabadas, las que lo estaban al empezar la fase de combate y las que han cargado este turno (antes, solo las trabadas en ese momento).
+- **Combate arrollador (12.06):** si una de esas ya no está trabada (por ejemplo, su enemigo ha caído antes de que golpee), se agrupa hasta 3" hacia un enemigo a 5" o menos y golpea si llega; el registro lo apunta («arrolla hacia…»). Si no hay ninguno a 5", no puede combatir. Como el resto, tiene que combatir si puede: la fase no se cierra hasta entonces. En el panel de la unidad se avisa. La IA lo usa como cualquier otro combate.
+- Repasado contra el texto: el disparo a monstruos y vehículos trabados (17.03: −1 para impactar, sin armas explosivas) ya estaba.
+- Pruebas nuevas en `tests/overrun45.test.ts`.
+
 ## 0.64 · fase 44, Llegada rápida y ajustes de transportes (#187–#188)
 - **Llegada rápida (#187),** estratagema básica de la 11.ª (15.07), 1 PM: al acabar el movimiento del rival, desde la ronda 2, una unidad en reserva (no embarcada) llega ya, con las restricciones de siempre (por un borde o, si cae del cielo, a más de 9" de los enemigos). La ofrece la ventana de reacción del fin del movimiento; al elegirla se abre el modo de colocar y la barra «Colocar / Renunciar» (renunciar devuelve el PM). Hasta colocarla la partida espera; luego sigue el turno del rival. En línea la coloca su dueño. La IA difícil la usa si hay buen sitio y la coloca sola (la normal no usa estratagemas).
 - **Transportes, como el texto de la 11.ª (#188):** en los desembarcos de combate y de emergencia hay una tirada de peligro por miniatura (antes, una por unidad), todas a la vez; y un desembarco de combate solo puede quedar trabado con las unidades que traban al transporte (antes, con cualquiera).

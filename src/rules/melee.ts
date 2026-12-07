@@ -134,6 +134,8 @@ export interface FightOptions {
   blocked?: string;
   /** Unidades enemigas trabadas con esta. */
   targets: { unit: string; name: string }[];
+  /** Combate arrollador (11.ª, 12.06): no está trabada; se agrupa 3" hacia el objetivo y golpea si llega. */
+  overrun?: boolean;
   fought: boolean;
 }
 
@@ -159,10 +161,43 @@ export function fightsFirst(s: GameState, unitId: string): boolean {
 }
 
 /** ¿Puede combatir aún esta fase? (no ha combatido y está trabada) */
+/** Alcance del combate arrollador: agruparse 3" y quedar trabada (2"). */
+export const OVERRUN_REACH = 5;
+
+/** Unidades trabadas ahora mismo (al empezar el combate se apuntan: 11.ª, 12.04). */
+export function engagedUnits(s: GameState): string[] {
+  return s.units.filter((u) => { const ms = unitModels(s, u.id); return ms.length > 0 && engaged(ms, foesOf(s, u.id)); }).map((u) => u.id);
+}
+
+/**
+ * ¿Puede combatir aún (11.ª, 12.04)? Sin haber combatido, y trabada, o trabada al empezar la fase,
+ * o que ha cargado este turno. Si ya no está trabada, combate arrollador (12.06): se agrupa 3"
+ * hacia un enemigo a 5" o menos y golpea; si no hay ninguno, no puede.
+ */
 function canStillFight(s: GameState, unitId: string): boolean {
   if ((s.turnLog.fought ?? []).includes(unitId)) return false;
   const ms = unitModels(s, unitId);
-  return ms.length > 0 && engaged(ms, foesOf(s, unitId));
+  if (!ms.length) return false;
+  if (engaged(ms, foesOf(s, unitId))) return true;
+  return overrunEligible(s, unitId) && overrunTargets(s, unitId).length > 0;
+}
+
+/** Podía combatir aunque ya no esté trabada: lo estaba al empezar la fase o ha cargado este turno. */
+function overrunEligible(s: GameState, unitId: string): boolean {
+  return formation(s, unitId).some((id) => (s.turnLog.engagedAtFight ?? []).includes(id) || !!s.turnLog.charges?.[id]?.success);
+}
+
+/** Enemigos a los que llega un combate arrollador (a 5" o menos). */
+function overrunTargets(s: GameState, unitId: string): string[] {
+  const me = s.units.find((u) => u.id === unitId)!, mine = unitModels(s, unitId);
+  return s.units.filter((u) => u.faction !== me.faction && unitModels(s, u.id).length && !isGuarded(s, u.id)
+    && nearestGap(mine, formationModels(s, u.id)) <= OVERRUN_REACH + 1e-6).map((u) => u.id);
+}
+
+/** ¿Combatiría arrollando (sin estar trabada)? */
+export function isOverrun(s: GameState, unitId: string): boolean {
+  const ms = unitModels(s, unitId);
+  return ms.length > 0 && !engaged(ms, foesOf(s, unitId)) && overrunEligible(s, unitId);
 }
 
 /**
@@ -189,9 +224,11 @@ export function fightOptions(s: GameState, unitId: string): FightOptions {
   const fought = (s.turnLog.fought ?? []).includes(unitId);
   if (!models.length) return { blocked: "La unidad ha sido destruida.", targets: [], fought };
   // 11.ª: una unidad unida es un solo objetivo (la escolta con sus personajes)
-  const targets = s.units
-    .filter((u) => u.faction !== unit.faction && unitModels(s, u.id).length && !isGuarded(s, u.id) && withinReach(models, formationModels(s, u.id)))
-    .map((u) => ({ unit: u.id, name: attachedName(s, u.id) }));
+  // Combate arrollador (12.06): sin estar trabada, a cualquier enemigo a 5" o menos
+  const overrun = !fought && isOverrun(s, unitId);
+  const targets = (overrun ? overrunTargets(s, unitId) : s.units
+    .filter((u) => u.faction !== unit.faction && unitModels(s, u.id).length && !isGuarded(s, u.id) && withinReach(models, formationModels(s, u.id))).map((u) => u.id))
+    .map((id) => ({ unit: id, name: attachedName(s, id) }));
   let blocked: string | undefined;
   if (fought) blocked = "Ya ha combatido esta fase.";
   else if (!targets.length) blocked = "No está trabada.";
@@ -204,7 +241,7 @@ export function fightOptions(s: GameState, unitId: string): FightOptions {
     else if (pick !== null && PLAYERS[pick] !== unit.faction) blocked = "Le toca elegir al rival: se alternan.";
     else if (first.length && !first.includes(unitId)) blocked = "Primero combaten las unidades que golpean primero (han cargado o tienen Golpea primero).";
   }
-  return { blocked, targets, fought };
+  return { blocked, targets, fought, ...(overrun ? { overrun: true } : {}) };
 }
 
 /** Trabada, o lo bastante cerca como para entrar al agruparse (3" + 2"). */
@@ -280,7 +317,8 @@ function fightGroups(s: GameState, unitId: string, targetId: string): Map<string
 export function applyFight(s: GameState, unitId: string, targetId: string): AttackLogEntry[] | null {
   const o = fightOptions(s, unitId);
   if (o.blocked || !o.targets.some((t) => t.unit === targetId)) return null;
-  advanceInto(s, unitId, targetId, PILE_IN, true);                       // agruparse
+  advanceInto(s, unitId, targetId, PILE_IN, true);                       // agruparse (o, arrollando, el agruparse de más)
+  if (o.overrun) note(s, "combate", `${unitName(s, unitId)} arrolla hacia ${unitName(s, targetId)}${fightGroups(s, unitId, targetId).size ? "" : ", pero no llega"}`);
 
   // 11.ª: la unidad unida combate entera. Golpean las miniaturas trabadas con el objetivo, cada
   // unidad de la formación con sus armas de combate

@@ -227,6 +227,7 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
     else if (o.blocked && !o.targets.length) html += `<div class="dim">${o.blocked}</div>`;
     else {
       if (o.blocked) html += `<div class="dim">${o.blocked}</div>`;
+      if (o.overrun) html += `<div class="dim" title="11.ª, 12.06: podía combatir (estaba trabada al empezar la fase o ha cargado) pero ya no está trabada">Combate arrollador: se agrupa hasta 3" hacia un enemigo a 5" o menos y golpea si llega.</div>`;
       for (const t of o.targets) html += `<div class="shoot-row"><button data-aim="${t.unit}" data-target="${t.unit}"${o.blocked ? " disabled" : ""}>Combatir contra ${t.name}…</button></div>`;
     }
     const first = pendingChargers(s);

@@ -6,7 +6,7 @@ import { runMoraleTests } from "./morale";
 import { determineControl, scoreObjectives, updateSecured } from "./missions";
 import { primaryEndBattle, primaryEndCommand, primaryEndTurn, primaryStartBattle, primaryStartTurn } from "./primaries";
 import { surveilSweep } from "./operations";
-import { releaseDoomed } from "./melee";
+import { engagedUnits, releaseDoomed } from "./melee";
 import { forceDomes, selectDoctrine, shadowInTheWarp } from "./eleventh";
 import { adaptiveBiology, bestAdaptation } from "./detachments";
 import { openReaction } from "./reactions";
@@ -74,7 +74,7 @@ export function advancePhase(s: GameState) {
     delete s.turnLog.regen; delete s.turnLog.contempt; delete s.turnLog.undying;
     s.phase = PHASES[i + 1];
     if (s.phase === "movimiento") enterMovement(s);
-    if (s.phase === "combate") { s.turnLog.fought = []; delete s.turnLog.fightPick; delete s.turnLog.counter; }
+    if (s.phase === "combate") { s.turnLog.fought = []; delete s.turnLog.fightPick; delete s.turnLog.counter; s.turnLog.engagedAtFight = engagedUnits(s); }
     if (s.phase === "disparo") openReaction(s, "inicioDisparo");   // Cortina de humo
     return;
   }
