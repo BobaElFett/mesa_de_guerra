@@ -1,3 +1,4 @@
+import { deployUnitBlocked, pendingDeploy } from "./rules/deployment";
 import { StatusIcons } from "./view/statusIcons";
 import { attackTarget } from "./rules/shooting";
 import type { ForceDisposition } from "./rules/primaries";
@@ -67,7 +68,7 @@ import { expectedAttack } from "./ai/evaluate";
 import { actionsAgainst, pendingText, pendingUnits, selectedFormation, validTargets } from "./rules/actions";
 import { ChatPanel } from "./ui/chat";
 import { runtime } from "./ai/settings";
-import { PLAYERS } from "./core/state";
+import { Faction, PLAYERS } from "./core/state";
 import { listPoints } from "./rules/armies";
 import { AiController } from "./ai/controller";
 import { TEST_LEGION, TEST_SWARM, testLists } from "./rules/armies";
@@ -731,8 +732,38 @@ hud.canAct = (unit) => {
   if (u && !runtime.online && settings.aiSide === u.faction && !ai.paused) { toast("Esa unidad la lleva la IA."); return false; }
   return true;
 };
+// Despliegue alterno (11.ª): confirmar la unidad seleccionada, o dejar el resto donde está
+hud.controls = (f) => controllable(f);
+let deployRest: Faction | null = null;
+hud.onDeploy = (what) => {
+  const s = bus.state, d = s.deploy;
+  if (!d || d.next === null) return;
+  const f = PLAYERS[d.next];
+  if (!controllable(f)) { toast("No te toca desplegar."); return; }
+  if (what === "rest") { deployRest = f; autoDeploy(); return; }
+  const units = new Set(s.pieces.filter((p) => controls.selected.has(p.id) && p.unit).map((p) => formation(s, p.unit!)[0]));
+  if (units.size !== 1) { toast(units.size ? "Selecciona una sola unidad." : "Selecciona la unidad que acabas de colocar."); return; }
+  const u = [...units][0];
+  const why = deployUnitBlocked(s, u);
+  if (why) { toast(why); return; }
+  bus.dispatch({ type: "deployUnit", unit: u });
+  controls.selected.clear(); controls.onSelectionChange();
+};
+/** «Dejar el resto como están»: en cada turno de despliegue tuyo se confirma la siguiente, donde está. */
+function autoDeploy() {
+  const s = bus.state, d = s.deploy;
+  if (!deployRest || !d || s.phase !== "despliegue") { deployRest = null; return; }
+  if (d.next === null || PLAYERS[d.next] !== deployRest) return;
+  const next = pendingDeploy(s, d.next)[0];
+  if (next) window.setTimeout(() => { if (bus.state.deploy?.next !== null && bus.state.deploy && PLAYERS[bus.state.deploy.next!] === deployRest) bus.dispatch({ type: "deployUnit", unit: next }); }, 250);
+}
+bus.onChange(() => autoDeploy());
 hud.beforeAdvance = () => {
   const s = bus.state;
+  if (s.rulesMode && s.phase === "despliegue" && s.deploy && s.deploy.next !== null) {
+    toast(`Aún queda despliegue: le toca colocar ${s.deploy.next === 0 ? "a la Legión Astral" : "al Enjambre"}.`);
+    return false;
+  }
   if (runtime.online && s.rulesMode && s.phase !== "despliegue" && PLAYERS[s.active] !== runtime.localSide) { toast("Es el turno de tu rival."); return false; }
   if (ai.isAiTurn() && !ai.paused) { toast("Es el turno de la IA (pulsa Pausar IA para tomar el control)."); return false; }
   // Aviso si aún queda algo por hacer en la fase (segunda pulsación en 5 s: pasa)
@@ -817,7 +848,7 @@ document.addEventListener("visibilitychange", () => net.refresh());
 document.getElementById("test-armies")!.addEventListener("click", () => {
   applyMap(bus);
   const t = testLists(settings.gameSize);
-  bus.dispatch({ type: "setArmies", legion: t.legion, swarm: t.swarm, mission: settings.mission, firstTurn: "tirada" });
+  bus.dispatch({ type: "setArmies", legion: t.legion, swarm: t.swarm, mission: settings.mission, firstTurn: "tirada", deployment: "alterno" });
   if (!bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: true });
   tables.hide();
   cam.reset();
@@ -1096,7 +1127,7 @@ menu.onQuick = (q) => {
   settings.conditions = q.conditions ?? ""; saveSettings();
   const myFd = q.disposition && q.disposition !== "azar" ? q.disposition : null;
   const fds: [ForceDisposition | null, ForceDisposition | null] = q.side === "legion" ? [myFd, null] : q.side === "swarm" ? [null, myFd] : [null, null];
-  bus.dispatch({ type: "setArmies", legion: lists.legion, swarm: lists.swarm, mission: q.mission, dispositions: fds, secondaries: q.secondaries ?? true, firstTurn: "tirada", ...(q.conditions ? { conditions: q.conditions } : {}) });
+  bus.dispatch({ type: "setArmies", legion: lists.legion, swarm: lists.swarm, mission: q.mission, dispositions: fds, secondaries: q.secondaries ?? true, firstTurn: "tirada", deployment: "alterno", ...(q.conditions ? { conditions: q.conditions } : {}) });
   if (!bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: true });
   ai.paused = false;
   controls.selected.clear(); controls.onSelectionChange();
@@ -1121,7 +1152,7 @@ campaign.onPlay = (c, n) => {
   settings.aiLevel = c.level;
   saveSettings();
   bus.dispatch({ type: "setTerrain", pieces: randomMap(c.seed + n * 7919) });
-  bus.dispatch({ type: "setArmies", legion: c.lists.legion, swarm: c.lists.swarm, mission: b.mission, campaign: n, firstTurn: "tirada", ...(b.conditions ? { conditions: b.conditions } : {}) });
+  bus.dispatch({ type: "setArmies", legion: c.lists.legion, swarm: c.lists.swarm, mission: b.mission, campaign: n, firstTurn: "tirada", deployment: "alterno", ...(b.conditions ? { conditions: b.conditions } : {}) });
   if (!bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: true });
   ai.paused = false;
   controls.selected.clear(); controls.onSelectionChange();

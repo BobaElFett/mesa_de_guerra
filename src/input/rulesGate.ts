@@ -35,7 +35,17 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
         const factions = new Set(minis.map((id) => view.pieceOf(id)!.faction));
         if (runtime.localSide && [...factions].some((f) => f !== runtime.localSide)) return "Esas unidades las coloca tu rival.";
         if (!runtime.online && settings.aiSide && factions.has(settings.aiSide)) return "Esas unidades las coloca la IA.";
-        return factions.size > 1 ? "Despliega cada bando por separado." : null;
+        if (factions.size > 1) return "Despliega cada bando por separado.";
+        const d = s.deploy;
+        if (d) {
+          // Despliegue alterno (11.ª): solo la unidad que vas a colocar, en tu turno de despliegue
+          const units = new Set(minis.map((id) => { const u = unitOf(id); return u ? formation(s, u)[0] : null; }));
+          if ([...units].some((u) => u && d.done.includes(u))) return "Esa unidad ya está desplegada.";
+          if (d.next === null) return "Ya está todo desplegado: pulsa «Empezar partida».";
+          if ([...factions][0] !== PLAYERS[d.next]) return `Le toca desplegar ${d.next === 0 ? "a la Legión Astral" : "al Enjambre"}.`;
+          if (units.size > 1) return "Coloca las unidades de una en una.";
+        }
+        return null;
       }
       if (runtime.online && runtime.localSide) {
         if (minis.some((id) => view.pieceOf(id)!.faction !== runtime.localSide)) return "Esas miniaturas son de tu rival.";

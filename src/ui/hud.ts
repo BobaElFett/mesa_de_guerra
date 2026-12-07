@@ -1,3 +1,4 @@
+import { pendingDeploy } from "../rules/deployment";
 import { ACTIONS, actionBlocked, actionChoices, ActionId } from "../rules/operations";
 import { primaryAction } from "../rules/primaries";
 import { previewAttacks, chance2d6, expectText } from "../rules/preview";
@@ -10,7 +11,7 @@ import { formation, underCommand } from "../rules/leaders";
 import { DOCTRINES, turnIndex } from "../rules/eleventh";
 import { ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
 import { CommandBus } from "../core/commands";
-import { FACTIONS, GameState, PLAYERS, RollRecord, TERRAIN } from "../core/state";
+import { Faction, FACTIONS, GameState, PLAYERS, RollRecord, TERRAIN } from "../core/state";
 import { PHASES, PHASE_INFO, MAX_ROUNDS, Phase } from "../rules/turn";
 import { DATASHEETS } from "../rules/datasheets";
 import { allowance, flies, FLY_PENALTY, isEngaged, movedSoFar, MoveKind } from "../rules/movement";
@@ -322,6 +323,8 @@ export class Hud {
       if (b && !b.disabled) this.onArrive(b.dataset.arrive!);
       const d = (e.target as HTMLElement).closest("button[data-doctrine]") as HTMLButtonElement | null;
       if (d && !d.disabled) bus.dispatch({ type: "setDoctrine", doctrine: (d.dataset.doctrine || null) as DoctrineId | null });
+      const dp = (e.target as HTMLElement).closest("button[data-deploy]") as HTMLButtonElement | null;
+      if (dp && !dp.disabled) this.onDeploy(dp.dataset.deploy as "confirm" | "rest");
       const a = (e.target as HTMLElement).closest("button[data-adapt]") as HTMLButtonElement | null;
       if (a && !a.disabled) bus.dispatch({ type: "setAdaptation", adaptation: a.dataset.adapt as AdaptationId });
     });
@@ -384,7 +387,7 @@ export class Hud {
     const endText = !s.mission ? "5 rondas jugadas"
       : res.winner ? `gana ${FACTIONS[res.winner].name.replace(/^(.*)$/, `<b style="color:${FACTIONS[res.winner].color}">$1</b>`)} ${res.vp[0]}–${res.vp[1]}` : `empate ${res.vp[0]}–${res.vp[1]}`;
     $("turn-text").innerHTML = s.gameOver ? `<b>Fin de la partida</b> · ${endText}`
-      : deploying ? `<b>Despliegue</b> · los dos bandos colocan` : `Ronda ${rounds} · Turno ${who}`;
+      : deploying ? (s.deploy ? (s.deploy.next === null ? `<b>Despliegue</b> · terminado` : `<b>Despliegue</b> · coloca ${s.deploy.next === 0 ? "la Legión" : "el Enjambre"}`) : `<b>Despliegue</b> · los dos bandos colocan`) : `Ronda ${rounds} · Turno ${who}`;
     $("mode").textContent = s.rulesMode ? "Modo reglas" : "Mesa libre";
     $("mode").classList.toggle("on", s.rulesMode);
     const btn = $<HTMLButtonElement>("end-turn");
@@ -401,6 +404,7 @@ export class Hud {
         + (s.mission ? `<span class="cp" title="Puntos de victoria">PV <b style="color:${FACTIONS.legion.color}">${res.vp[0]}</b> · <b style="color:${FACTIONS.swarm.color}">${res.vp[1]}</b></span>` : "");
       const guide = s.gameOver ? null : this.guideText();
       $("phase-hint").innerHTML = s.gameOver ? "Partida terminada. Deshacer (Ctrl+Z) vuelve atrás; Nueva mesa empieza otra."
+        : s.phase === "despliegue" && s.deploy ? "Despliegue alterno (11.ª): una unidad cada vez, empezando el defensor; las reservas no se colocan. Cuando estén todas, Empezar partida tira quién juega primero."
         : PHASE_INFO[s.phase].hint + (guide ? `<br><b class="guide">${guide}</b>` : "");
     }
     $("phase-hint").hidden = !s.rulesMode;
@@ -418,7 +422,7 @@ export class Hud {
   private renderReserves(s: GameState) {
     const el = $("reserves");
     const list = s.rulesMode && !s.gameOver ? reserveUnits(s) : [];
-    const det = this.detachmentChoices(s);
+    const det = this.deployBar(s) + this.detachmentChoices(s);
     if (!list.length && !det) { el.hidden = true; el.innerHTML = ""; return; }
     if (!list.length) { if (el.innerHTML !== det) el.innerHTML = det; el.hidden = false; return; }
     const name = (u: (typeof list)[number]) => `<b style="color:${FACTIONS[u.faction].color}">${DATASHEETS[u.datasheet]?.name ?? u.datasheet}</b>`;
@@ -440,10 +444,28 @@ export class Hud {
     el.hidden = false;
   }
 
+  /** Despliegue alterno (11.ª): a quién le toca, cuántas quedan y, si te toca, confirmar o dejar el resto. */
+  private deployBar(s: GameState): string {
+    const d = s.deploy;
+    if (!d || !s.rulesMode || s.gameOver || s.phase !== "despliegue") return "";
+    const n = [pendingDeploy(s, 0).length, pendingDeploy(s, 1).length];
+    const left = `quedan <b style="color:${FACTIONS.legion.color}">${n[0]}</b> · <b style="color:${FACTIONS.swarm.color}">${n[1]}</b>`;
+    if (d.next === null) return `<div class="deploy-bar"><b>Despliegue terminado.</b> Pulsa «Empezar partida»: se tira quién juega primero.</div>`;
+    const f = PLAYERS[d.next];
+    const who = `<b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b>`;
+    if (!this.controls(f)) return `<div class="deploy-bar">Despliegue alterno: coloca ${who} (${left}).</div>`;
+    return `<div class="deploy-bar">Despliegue alterno: te toca, ${who} (${left}). Arrastra una unidad a su sitio, déjala seleccionada y confírmala.`
+      + ` <button data-deploy="confirm">Confirmar la unidad seleccionada</button> <button data-deploy="rest" title="Tus unidades que quedan se confirman donde están, una en cada turno tuyo">Dejar el resto como están</button></div>`;
+  }
+
+  /** ¿Lleva este bando quien está en esta pantalla? (sin avisos; lo pone main) */
+  controls: (f: Faction) => boolean = () => true;
+  onDeploy: (what: "confirm" | "rest") => void = () => {};
+
   /** Doctrina de la Legión (en su mando) e hiperadaptación del Enjambre (en la ronda 1). */
   private detachmentChoices(s: GameState): string {
     if (!s.rulesMode || s.gameOver) return "";
-    const can = (f: "legion" | "swarm") => s.units.some((u) => u.faction === f && this.canAct(u.id));
+    const can = (f: "legion" | "swarm") => this.controls(f);   // sin avisos (canAct avisa en cada pintado)
     let html = "";
     if (PLAYERS[s.active] === "legion" && s.phase === "mando" && can("legion")) {
       html += `<span title="Disciplina del Códice: cada doctrina una vez por partida y una de ellas dos veces">Doctrina:</span> `

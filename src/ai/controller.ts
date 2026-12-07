@@ -1,4 +1,5 @@
-import { aiDeploy } from "./deploy";
+import { aiDeploy, aiDeployNext } from "./deploy";
+import { unitName } from "../rules/history";
 import { CommandBus } from "../core/commands";
 import { Faction, GameState, PLAYERS } from "../core/state";
 import { fightPicker } from "../rules/melee";
@@ -71,6 +72,27 @@ export class AiController {
     const s = this.bus.state;
     const side = this.side;
     // Despliegue (#51): la IA recoloca su ejército una vez; luego empieza el jugador
+    if (side && s.rulesMode && s.phase === "despliegue" && !s.gameOver && s.deploy) {
+      // Despliegue alterno (11.ª): una unidad cada vez que le toca, con una pausa para verlo
+      const d = s.deploy;
+      const mine = d.next !== null && (runtime.spectate || PLAYERS[d.next] === side);
+      if (this.paused) { this.onStatus(`IA ${AI_LEVEL_NAME[settings.aiLevel]} en pausa`); return; }
+      if (d.next === null) {
+        this.onStatus(null);
+        if (runtime.spectate) { this.bus.dispatch({ type: "nextPhase" }); this.wait = STEP_MS; }
+        return;
+      }
+      if (!mine) { this.onStatus(null); return; }
+      this.wait -= dt * 1000;
+      if (this.wait > 0) { this.onStatus("La IA despliega…"); return; }
+      const next = aiDeployNext(s, PLAYERS[d.next]);
+      if (!next) return;
+      if (next.moves.length) this.bus.dispatch({ type: "moveMany", moves: next.moves });
+      this.bus.dispatch({ type: "deployUnit", unit: next.unit });
+      this.onAction(`despliega ${unitName(this.bus.state, next.unit)}`);
+      this.wait = STEP_MS;
+      return;
+    }
     if (side && s.rulesMode && s.phase === "despliegue" && !s.gameOver) {
       if (!this.deployed && !this.paused) {
         this.deployed = true;

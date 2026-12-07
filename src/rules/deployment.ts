@@ -3,6 +3,10 @@ import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, Faction, GameState, Piece } from "../
 import { DATASHEETS } from "./datasheets";
 import { PieceMove } from "../core/commands";
 import { resolveOverlaps } from "../core/placement";
+import { PLAYERS } from "../core/state";
+import { rollDice } from "../core/rng";
+import { formation, formationModels } from "./leaders";
+import { note, unitName } from "./history";
 
 // Fase de despliegue: cada bando recoloca sus miniaturas dentro de su zona, sin solapes.
 
@@ -56,4 +60,62 @@ export function checkDeploy(s: GameState, moves: PieceMove[]): { moves: PieceMov
   if (rejected.length) message = `No hay sitio en la zona de despliegue (${rejected.length === 1 ? "1 miniatura vuelve" : `${rejected.length} vuelven`} a su sitio).`;
   else if (clamped) message = "Solo dentro de tu zona de despliegue (la franja de tu color); los infiltradores, en tu mitad a más de 6\" del centro.";
   return { moves: out, rejected, message };
+}
+
+// --- Despliegue alterno (11.ª, pasos 5 y 8) ---
+
+/** Unidades de este jugador que aún tiene que colocar (la primera de cada formación; sin las de reserva). */
+export function pendingDeploy(s: GameState, player: 0 | 1): string[] {
+  if (!s.deploy) return [];
+  const f = PLAYERS[player];
+  return s.units.filter((u) => u.faction === f && !u.reserve && formation(s, u.id)[0] === u.id
+    && !s.deploy!.done.includes(u.id) && s.pieces.some((p) => p.unit === u.id)).map((u) => u.id);
+}
+
+/**
+ * Empieza el despliegue alterno. Atacante y defensor (paso 5): en las misiones asimétricas ya los
+ * fija la misión; en las demás se tira 1D6 cada uno (los empates se repiten) y quien gana ataca.
+ * Coloca primero el defensor (paso 8).
+ */
+export function startAlternateDeploy(s: GameState) {
+  if (s.defender === undefined) {
+    for (let g = 0; g < 20 && s.defender === undefined; g++) {
+      const [[a, b], rng] = rollDice(s.rng, 2, 6);
+      s.rng = rng;
+      if (a === b) continue;
+      s.defender = a > b ? 1 : 0;
+      note(s, "turno", `Tirada de atacante: Legión ${a}, Enjambre ${b}. Ataca ${a > b ? "la Legión Astral" : "el Enjambre"}; despliega primero ${a > b ? "el Enjambre" : "la Legión Astral"}`, s.defender);
+    }
+    if (s.defender === undefined) s.defender = 1;
+  }
+  s.deploy = { next: s.defender, done: [] };
+  advanceDeploy(s, s.defender);
+}
+
+/** A quién le toca: al otro si le quedan unidades; si no, al mismo; si no queda nadie, null. */
+function advanceDeploy(s: GameState, prefer: 0 | 1) {
+  const d = s.deploy!;
+  d.next = pendingDeploy(s, prefer).length ? prefer : pendingDeploy(s, (1 - prefer) as 0 | 1).length ? (1 - prefer) as 0 | 1 : null;
+}
+
+/** ¿Por qué no se puede dar por colocada esta unidad? (null = se puede) */
+export function deployUnitBlocked(s: GameState, unitId: string): string | null {
+  const d = s.deploy;
+  if (!d || s.phase !== "despliegue" || s.gameOver) return "No hay despliegue alterno en curso.";
+  if (d.next === null) return "Ya están todas desplegadas.";
+  const root = formation(s, unitId)[0];
+  if (d.done.includes(root)) return "Esa unidad ya está desplegada.";
+  if (!pendingDeploy(s, d.next).includes(root)) return `Le toca desplegar ${d.next === 0 ? "a la Legión Astral" : "al Enjambre"}.`;
+  const out = formationModels(s, root).find((p) => { const [lo, hi] = pieceBand(s, p); return p.z < lo - 0.01 || p.z > hi + 0.01; });
+  return out ? "Alguna miniatura está fuera de su zona de despliegue." : null;
+}
+
+/** Da por colocada la unidad (con su líder) y pasa el turno de despliegue. */
+export function deployUnit(s: GameState, unitId: string) {
+  if (deployUnitBlocked(s, unitId)) return;
+  const root = formation(s, unitId)[0];
+  const who = s.deploy!.next!;
+  s.deploy!.done.push(root);
+  note(s, "turno", `Despliega ${unitName(s, root)}`, who);
+  advanceDeploy(s, (1 - who) as 0 | 1);
 }

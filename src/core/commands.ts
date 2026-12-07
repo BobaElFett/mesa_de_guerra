@@ -1,3 +1,4 @@
+import { deployUnit, startAlternateDeploy } from "../rules/deployment";
 import { APP_VERSION } from "./version";
 import { desperateEscape, floatingDeath } from "../rules/eleventh";
 import { discardSecondary, SecondaryId, setupSecondaries } from "../rules/secondaries";
@@ -41,7 +42,7 @@ export type Command =
   /** Sustituye la escenografía por un mapa entero (#51). */
   | { type: "setTerrain"; pieces: TerrainPiece[] }
   /** Sustituye los ejércitos por dos listas desplegadas en sus zonas. */
-  | { type: "setArmies"; legion: ArmyList; swarm: ArmyList; mission?: MissionId; dispositions?: [ForceDisposition | null, ForceDisposition | null]; conditions?: "noche" | "tormenta"; campaign?: number; secondaries?: boolean; firstTurn?: "tirada" }
+  | { type: "setArmies"; legion: ArmyList; swarm: ArmyList; mission?: MissionId; dispositions?: [ForceDisposition | null, ForceDisposition | null]; conditions?: "noche" | "tormenta"; campaign?: number; secondaries?: boolean; firstTurn?: "tirada"; deployment?: "alterno" }
   /** Objetivos secundarios (#97): descartar una orden de la mano por 1 PM. */
   | { type: "startAction"; unit: string; action: ActionId; objective?: string; area?: string; target?: string }
   | { type: "discardSecondary"; id: SecondaryId }
@@ -72,6 +73,8 @@ export type Command =
   | { type: "psychic"; unit: string; target: string }
   /** Una unidad en reserva llega a la mesa con centro en (x, z) (#56). */
   | { type: "arrive"; unit: string; x: number; z: number }
+  /** Despliegue alterno (11.ª): da por colocada la unidad (ya movida a su sitio) y pasa el turno. */
+  | { type: "deployUnit"; unit: string }
   /** El defensor de una carga en espera decide si hace fuego defensivo (#50). */
   | { type: "reactCharge"; fire: boolean }
   /** Ventana de reacción (11.ª): usar una estratagema (o nada) en el turno del rival. */
@@ -111,6 +114,8 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
   // 11.ª: la fase de combate no acaba hasta que hayan combatido todas las unidades que pueden, de los
   // dos bandos (antes, el activo podía cerrarla sin que el rival devolviera los golpes)
   if (cmd.type === "nextPhase" && unfought(state).length) return state;
+  // Despliegue alterno: la batalla no empieza hasta que estén todas las unidades colocadas
+  if (cmd.type === "nextPhase" && state.rulesMode && state.phase === "despliegue" && state.deploy && state.deploy.next !== null) return state;
   const s = cloneState(state);
   switch (cmd.type) {
     case "move": {
@@ -173,8 +178,11 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       setupSecondaries(s, !!cmd.secondaries);
       delete s.first;
       if (cmd.firstTurn === "tirada") s.firstTurnRoll = true; else delete s.firstTurnRoll;
+      delete s.deploy;
+      if (cmd.deployment === "alterno") startAlternateDeploy(s);
       break;
     }
+    case "deployUnit": deployUnit(s, cmd.unit); break;
     case "discardSecondary": discardSecondary(s, cmd.id); break;
     case "startAction": {
       // Solo la acción de su primaria

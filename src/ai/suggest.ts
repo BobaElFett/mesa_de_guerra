@@ -21,6 +21,7 @@ export function suggest(bus: CommandBus, side?: Faction): Suggestion {
   const s = bus.state;
   if (!s.rulesMode || s.gameOver) return { text: "No hay partida en curso.", unit: null, cmds: [] };
   if (s.reaction) return { text: "Primero, decide si usas una estratagema en el turno del rival.", unit: null, cmds: [] };
+  if (s.phase === "despliegue" && s.deploy) return { text: s.deploy.next === null ? "Ya está todo desplegado: pulsa «Empezar partida»." : "Despliegue alterno: arrastra una unidad a tu zona y pulsa «Confirmar la unidad seleccionada» (o «Dejar el resto como están»). Las de choque, tapadas tras la escenografía.", unit: null, cmds: [] };
   if (s.phase === "despliegue") return { text: "Coloca tus unidades en tu zona (o déjalas como están) y pulsa «Empezar partida».", unit: null, cmds: [] };
   const scratch = new CommandBus(bus.seed);
   scratch.state = s;

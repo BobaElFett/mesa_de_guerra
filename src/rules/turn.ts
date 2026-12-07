@@ -103,6 +103,7 @@ function rollFirstTurn(s: GameState) {
 
 /** Fin del despliegue: tirada para el primer turno (11.ª) y ronda 1 (los PM iniciales ya están puestos). */
 function startBattle(s: GameState) {
+  delete s.deploy;
   if (s.rulesMode && s.firstTurnRoll) rollFirstTurn(s);
   const f = firstPlayer(s);
   if (s.rulesMode) note(s, "turno", `Empieza la batalla. Ronda 1: turno ${f === 0 ? "de la Legión Astral" : "del Enjambre"}`, f);

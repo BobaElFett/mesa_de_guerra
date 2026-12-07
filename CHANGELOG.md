@@ -2,6 +2,15 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.60 · fase 41, despliegue alterno (#176–#179)
+- **Atacante y defensor (#176):** al preparar la partida se tira 1D6 por bando (los empates se repiten) y quien gana ataca (simplificado: en la 11.ª quien gana elige). En las misiones asimétricas lo sigue fijando la misión. El panel de la misión dice quién ataca y quién defiende.
+- **Despliegue alterno (#177):** como en el paso 8 de la 11.ª, se coloca una unidad cada vez (con su líder unido), empezando el defensor; quien se queda sin unidades deja seguir al otro, y las reservas no se colocan. Hasta que estén todas, «Empezar partida» no avanza. El registro apunta cada unidad desplegada.
+- **Interfaz (#178):** la barra del despliegue dice a quién le toca y cuántas quedan; «Confirmar la unidad seleccionada» da por colocada la que acabas de mover, y «Dejar el resto como están» confirma las tuyas donde están, una en cada turno tuyo. Solo se puede mover la unidad que vas a colocar, en tu turno. En línea, cada uno confirma las suyas en su turno (probado con dos pestañas: 16 unidades, ningún intento fuera de turno aceptado, mesas iguales).
+- **IA (#179):** coloca una unidad cada vez que le toca, siguiendo su plan de despliegue a cubierto, con una pausa para verlo.
+- **Arreglo:** la barra de la hiperadaptación mostraba «Esa unidad la lleva la IA» en cada repintado cuando la IA llevaba el Enjambre.
+- Las partidas de prueba, los tutoriales y los retos siguen desplegando a la vez, como antes.
+- Pruebas nuevas en `tests/deploy41.test.ts`.
+
 ## 0.59.2 · arreglos de interfaz: paneles que se pisaban y avisos demasiado rápidos (#175)
 - **Avisos en cola:** antes había un solo aviso y el siguiente lo pisaba (la IA ponía uno cada segundo y no daba tiempo a leerlos). Ahora se apilan hasta 3, cada uno dura según su largo (de 2,6 a 7 s) y entran y salen con una transición; un aviso repetido solo alarga el que ya está.
 - **El informe del ataque no se corta:** cualquier orden que llegaba mientras se veía un ataque (una reacción, la tirada de carga justo después del fuego defensivo, un clic) lo saltaba al final de golpe. Ahora sigue hasta acabar, los ataques nuevos esperan su turno («Después: 1 ataque más») y la tirada de carga sale en la bandeja al terminar. Solo deshacer, rehacer o cargar una mesa lo resuelven al instante.

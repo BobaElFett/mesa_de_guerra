@@ -1,6 +1,6 @@
 import type { PieceMove } from "../core/commands";
-import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, Faction, GameState } from "../core/state";
-import { checkDeploy, INFILTRATE_LINE, pieceBand } from "../rules/deployment";
+import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, Faction, GameState, PLAYERS } from "../core/state";
+import { checkDeploy, INFILTRATE_LINE, pendingDeploy, pieceBand } from "../rules/deployment";
 import { DATASHEETS } from "../rules/datasheets";
 import { formation, formationModels } from "../rules/leaders";
 import { Disc, onForbiddenTerrain, sight, TERRAIN_RULES } from "../rules/geometry";
@@ -15,10 +15,9 @@ export function aiDeploy(s: GameState, f: Faction): PieceMove[] {
   const edge = BOARD.d / 2;
   const front = sign * (edge - DEPLOY_DEPTH);                // línea delantera de la zona
   const back = sign * (edge - 1);
-  const heads = s.units.filter((u) => u.faction === f && s.pieces.some((p) => p.unit === u.id) && formation(s, u.id)[0] === u.id);
   const objs = s.objectives ?? [];
   const home = objs.find((o) => Math.sign(o.z) === sign && Math.abs(o.z) > edge - DEPLOY_DEPTH - 1);
-  const order = [...heads].sort((a, b) => rank(s, a.id) - rank(s, b.id));
+  const order = deployOrder(s, f);
   const lanes = [-16, 16, 0, -8, 8, -24, 24];
   let lane = 0;
   const moves: PieceMove[] = [];
@@ -115,4 +114,22 @@ function bestSpot(s: GameState, sign: number, band: [number, number], w: number,
     }
   }
   return best;
+}
+
+/** Orden en que la IA coloca sus unidades (la primera de cada formación). */
+function deployOrder(s: GameState, f: Faction) {
+  const heads = s.units.filter((u) => u.faction === f && s.pieces.some((p) => p.unit === u.id) && formation(s, u.id)[0] === u.id);
+  return [...heads].sort((a, b) => rank(s, a.id) - rank(s, b.id));
+}
+
+/**
+ * Despliegue alterno (11.ª): la siguiente unidad que coloca la IA y adónde, sacada de su plan entero
+ * (el plan no depende de lo que ya esté colocado, así que las unidades acaban donde las pondría de golpe).
+ */
+export function aiDeployNext(s: GameState, f: Faction): { unit: string; moves: PieceMove[] } | null {
+  const pending = pendingDeploy(s, PLAYERS.indexOf(f) as 0 | 1);
+  if (!pending.length) return null;
+  const unit = deployOrder(s, f).map((u) => u.id).find((id) => pending.includes(id)) ?? pending[0];
+  const ids = new Set(formationModels(s, unit).map((p) => p.id));
+  return { unit, moves: aiDeploy(s, f).filter((m) => ids.has(m.id)) };
 }

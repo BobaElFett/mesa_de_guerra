@@ -143,6 +143,11 @@ export interface GameState {
   kills?: KillEntry[];       // unidades destruidas, en orden
   /** Misión asimétrica (#90): quién defiende. */
   defender?: 0 | 1;
+  /**
+   * Despliegue alterno (11.ª, paso 8): a quién le toca colocar una unidad (null: ya están todas) y las
+   * unidades ya colocadas (la primera de cada formación). Sin valor, se despliega como antes, a la vez.
+   */
+  deploy?: { next: 0 | 1 | null; done: string[] };
   /** Quién juega el primer turno de cada ronda (11.ª: tirada tras desplegar; sin valor, la Legión). */
   first?: 0 | 1;
   /** Se tira quién empieza al acabar el despliegue (las partidas normales; tutoriales y pruebas, la Legión). */
