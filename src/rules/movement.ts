@@ -25,6 +25,10 @@ export interface UnitMove {
 /** Registro del turno en curso: qué hizo cada unidad y desde dónde empezó a mover cada miniatura. */
 export interface TurnLog {
   moves: Record<string, UnitMove>;
+  /** Transportes (11.ª): unidades que han embarcado, cómo ha desembarcado cada una y las que ya no cargan este turno. */
+  embarked?: string[];
+  disembarked?: Record<string, "rapido" | "tactico" | "combate">;
+  noCharge?: string[];
   origins: Record<string, [number, number]>;
   /** Armas con las que ya ha disparado cada unidad este turno. */
   shot?: Record<string, string[]>;

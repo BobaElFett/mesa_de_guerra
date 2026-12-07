@@ -76,6 +76,10 @@ function cmdPermission(s: GameState, c: Command, host: boolean, side: Faction): 
       if (sideOfUnit(s, c.unit) !== side) return "Esa unidad es del rival.";
       return active === side ? null : "No es tu turno.";
     case "fight": return sideOfUnit(s, c.unit) === side ? null : "Esa unidad es del rival.";
+    case "embark": case "disembark":
+      if (sideOfUnit(s, c.unit) !== side) return "Esa unidad es del rival.";
+      return active === side ? null : "No es tu turno.";
+    case "chooseRole": return s.roleChoice !== undefined && PLAYERS[s.roleChoice] === side ? null : "Elige tu rival.";
     case "deployUnit":
       if (sideOfUnit(s, c.unit) !== side) return "Esa unidad es del rival.";
       return s.deploy?.next !== null && s.deploy?.next !== undefined && PLAYERS[s.deploy.next] === side ? null : "Le toca desplegar a tu rival.";

@@ -5,7 +5,7 @@ la **Legión Astral** (super soldados con servoarmadura) contra **El Enjambre** 
 Se juega como en una mesa de verdad (mover, medir y tirar dados) o con el **modo reglas**, que guía las fases y resuelve las tiradas.
 Three.js + TypeScript, compilado con esbuild a un único `dist/index.html`.
 
-Versión **0.60**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
+Versión **0.61**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
 
 ## Jugar
 Abre `dist/index.html` con doble clic (Chrome, Edge o Firefox). No hace falta servidor ni conexión.
@@ -20,7 +20,7 @@ Al abrirlo sale el menú:
 - **Ejércitos**, **Historial** (con logros), **En línea** (dos ordenadores) y **Ajustes**.
 
 ## Cómo se juega (modo reglas)
-Cada bando tiene un ejército de **1.000 puntos** (*Incursión*, como en la 11.ª edición) o **500** (*Escaramuza*). La partida dura **5 rondas**; en cada una juegan los dos bandos su turno, con cinco fases. Se despliega por turnos, una unidad cada vez, empezando el defensor (sale de una tirada de atacante). Al acabar el despliegue se tira 1D6 por bando y quien gana juega primero en todas las rondas (en tutoriales y retos, la Legión).
+Cada bando tiene un ejército de **1.000 puntos** (*Incursión*, como en la 11.ª edición) o **500** (*Escaramuza*). La partida dura **5 rondas**; en cada una juegan los dos bandos su turno, con cinco fases. Se despliega por turnos, una unidad cada vez, empezando el defensor (quien gana la tirada elige si ataca o defiende). Las escuadras pueden empezar dentro de un **Transporte Blindado** y bajar en el movimiento (táctico, rápido o de combate, como en la 11.ª). Al acabar el despliegue se tira 1D6 por bando y quien gana juega primero en todas las rondas (en tutoriales y retos, la Legión).
 
 1. **Mando:** +1 punto de mando (PM) por bando para estratagemas; chequean moral las unidades a la mitad o menos y las desmoralizadas (2D6 contra su Liderazgo; 3D6 en sinapsis; si la superan, se recuperan).
 2. **Movimiento:** mover (hasta M), avanzar (+D6, sin disparar ni cargar después) o retirarse del combate (desmoralizada, con tiradas de peligro). Nadie acaba a 2" o menos de un enemigo si no es cargando. No se atraviesan miniaturas enemigas (los monstruos y vehículos, sí la infantería; la huida desesperada, todo). Las unidades con **Vuelo** pueden surcar los cielos: 2" menos, por encima de todo. Desde la ronda 2 llegan las **reservas**: por un borde de la mesa (a 6" o menos; hasta la ronda 3, fuera de la zona rival) o, con Despliegue profundo o Túneles, a cualquier punto; siempre a más de 8" del enemigo.
@@ -48,6 +48,7 @@ Listas de **1.000 puntos** (*Incursión*, por defecto) o **500** (*Escaramuza*):
 | Legión Astral | Equivale a (11.ª) | M | R | Sv | H | CO | Puntos | Armas | Habilidades |
 |---|---|---|---|---|---|---|---|---|---|
 | **Capitán** (personaje) | Captain | 6" | 5 | 3+/4++ | 5 | 1 | 1: 90 | Pistola bólter pesada, Bólter de maestro, Arma de energía de maestro | Hora gloriosa |
+| **Transporte Blindado** | Rhino | 12" | 9 | 3+ | 10 | 2 | 1: 70 (3.ª+: 80) | Bólter de asalto, Orugas | Transporte (12 de infantería), Muerte explosiva D3 |
 | **Tanque Martillo** | Predator Destructor | 10" | 10 | 3+ | 11 | 3 | 1: 140 (3.ª+: 150) | Autocañón de tanque, Cañones láser (×2), Orugas | Destructor, Dañado 4, Muerte explosiva D3 |
 | **Guardia de Honor** | Bladeguard Veteran Squad | 6" | 5 | 3+/4++ | 3 | 1 | 3: 90 (3.ª+: 110) · 6: 180 (3.ª+: 200) | Pistola bólter pesada, Espada de energía de maestro | Guardia de la hoja |
 | **Ingeniero de Combate** (personaje) | Techmarine | 6" | 5 | 2+ | 4 | 1 | 1: 55 | Bólter de forja, Pistola gravitatoria, Hacha y servobrazo | Bendición de la máquina |

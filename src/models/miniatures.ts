@@ -610,6 +610,28 @@ function tanque(pose: number): Part[] {
   return p;
 }
 
+/** Transporte Blindado (fase 42): casco alto con orugas, escotilla, bólter de asalto arriba y rampa atrás. */
+function transporte(pose: number): Part[] {
+  const A = LEG, p: Part[] = [];
+  p.push(box(2.1, 1.1, 3.4, A.armor, 0, 0.55, 0));                               // casco
+  p.push(box(1.9, 0.18, 2.8, A.armorD, 0, 1.2, -0.15));                          // techo
+  p.push(box(1.9, 0.14, 0.55, A.trim, 0, 1.0, 1.55, -0.55));                     // morro inclinado
+  p.push(box(1.7, 0.9, 0.1, A.armorD, 0, 0.6, -1.74));                           // rampa trasera
+  p.push(box(1.0, 0.08, 0.12, A.trim, 0, 0.95, -1.8));
+  for (const s of [-1, 1]) {
+    p.push(box(0.55, 0.9, 3.8, "#3a3a3e", s * 1.3, 0.1, 0));                     // orugas
+    p.push(box(0.6, 0.1, 3.84, A.metal, s * 1.3, 0.62, 0));
+    for (let i = 0; i < 5; i++) p.push(place(new THREE.CylinderGeometry(0.27, 0.27, 0.6, 8), A.dark, s * 1.3, 0.4, -1.4 + i * 0.7, 0, 0, Math.PI / 2));
+    p.push(box(0.06, 0.4, 0.9, A.trim, s * 1.06, 0.75, 0.2));                    // puertas laterales
+  }
+  // Escotilla con el bólter de asalto (gira un poco según la pose)
+  const turn = [0, 0.3, -0.3][pose % 3];
+  p.push(place(new THREE.CylinderGeometry(0.32, 0.36, 0.22, 8), A.armorD, 0.35, 1.4, 0.4, 0, turn, 0));
+  for (const s of [-1, 1]) p.push(segment([0.35 + s * 0.07, 1.52, 0.4], [0.35 + s * 0.07 + Math.sin(turn) * 0.6, 1.52, 0.4 + Math.cos(turn) * 0.6], 0.04, 0.04, A.dark));
+  p.push(place(new THREE.BoxGeometry(0.6, 0.07, 0.04), A.visor, 0, 1.05, 1.72, 0, 0, 0, true));   // visor del conductor
+  return p;
+}
+
 /** Portaestandarte (#116): legionario con un estandarte alto a la espalda. */
 function portaestandarte(pose: number): Part[] {
   const p = legionario(pose, false, "tactico");
@@ -786,7 +808,7 @@ export function makeMiniature(kind: ModelKind, pose = 0, leader = false): THREE.
   if (!proto) {
     proto = new THREE.Group();
     const r = BASE_RADIUS[kind];
-    const legion = ["legionario", "capitan", "pesado", "andador", "exterminador", "moto", "psiquico", "francotirador", "saltador", "medico", "tanque", "estandarte", "guardia", "ingeniero"].includes(kind);
+    const legion = ["legionario", "capitan", "pesado", "andador", "exterminador", "moto", "psiquico", "francotirador", "saltador", "medico", "tanque", "transporte", "estandarte", "guardia", "ingeniero"].includes(kind);
     const rim = leader || kind === "capitan" || kind === "tirano" || kind === "psiquico" || kind === "mente" ? (legion ? LEG.trim : SW.glow) : legion ? LEG.rim : SW.rim;
     const [parts, scale] = bodyOf(kind, pose, leader);
     // El cuerpo escalado se hornea en la geometría: peana y cuerpo en una sola malla (#58)
@@ -821,6 +843,7 @@ function bodyOf(kind: ModelKind, pose: number, leader: boolean): [Part[], number
     case "gargola": return [gargola(pose, leader), 1];
     case "saltador": return [saltador(pose), 1];
     case "tanque": return [tanque(pose), 1];
+    case "transporte": return [transporte(pose), 1];
     case "guardia": return [guardia(pose), 1.15];
     case "ingeniero": return [ingeniero(pose), 1.05];
     case "aguijon": return [aguijon(pose, leader), 0.9];

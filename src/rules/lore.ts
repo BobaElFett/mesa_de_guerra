@@ -21,6 +21,7 @@ export const UNIT_LORE: Record<DatasheetId, string> = {
   ingeniero: "Mitad soldado, mitad mecánico. Un servobrazo a la espalda le basta para enderezar una oruga o soldar una coraza abierta en mitad del fuego cruzado.",
   aguijones: "Criaturas pequeñas y sin voluntad propia, unidas por hilos nerviosos a unas pocas reinas de enjambre. Cerca de una mente mayor, ellas mismas se vuelven nodos y llevan su voz más lejos.",
   lictor: "El cazador que nadie ve llegar. Su piel cambia de color con el entorno; cuando por fin se le distingue entre las ruinas, ya tiene los ganchos clavados en su presa.",
+  transporte: "Una caja de ceramita sobre orugas con sitio para una escuadra y su capitán. No gana batallas por sí sola, pero deja a los legionarios donde hacen falta, enteros y con munición: la rampa de atrás se abre y la escuadra ya está disparando.",
   tanque: "Cuarenta toneladas de blindaje con un cañón capaz de abrir un búnker de un disparo. Los golpes que tumbarían a una escuadra entera apenas le hacen mella: su tripulación lo llama, con cariño, el Martillo.",
   portaestandarte: "Lleva el estandarte de la Legión, cosido con los nombres de los caídos. Mientras ondee, nadie a su alrededor da un paso atrás y cada palmo de tierra que pisan se defiende el doble.",
   guardiana: "Una bestia acorazada con garras como guadañas y un saco de plasma en la garganta. Su grito, antes del fogonazo, basta para que las líneas enemigas se rompan.",

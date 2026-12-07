@@ -14,6 +14,7 @@ function game(seed: number, alt = true) {
   const bus = new CommandBus(seed);
   bus.dispatch({ type: "setArmies", legion: TEST_LEGION, swarm: TEST_SWARM, firstTurn: "tirada", ...(alt ? { deployment: "alterno" as const } : {}) });
   bus.dispatch({ type: "setRulesMode", on: true });
+  if (bus.state.roleChoice !== undefined) bus.dispatch({ type: "chooseRole", attack: true });
   return bus;
 }
 const roots = (bus: CommandBus, f: "legion" | "swarm") => bus.state.units.filter((u) => u.faction === f && !u.reserve && formation(bus.state, u.id)[0] === u.id).map((u) => u.id);
@@ -32,6 +33,7 @@ test("tirada de atacante: empieza a colocar el defensor; las dos posibilidades s
     assert.ok(s.defender === 0 || s.defender === 1);
     assert.equal(s.deploy!.next, s.defender);
     assert.ok((s.history ?? []).some((h) => /Tirada de atacante/.test(h.text)));
+    assert.ok((s.history ?? []).some((h) => /elige atacar/.test(h.text)));
     seen.add(s.defender!);
   }
   assert.deepEqual([...seen].sort(), [0, 1]);
@@ -104,4 +106,32 @@ test("la IA despliega una a una; todas dentro de su zona", () => {
     const [lo, hi] = pieceBand(bus.state, p);
     assert.ok(p.z >= lo - 0.01 && p.z <= hi + 0.01, `${p.id} en su zona`);
   }
+});
+
+test("quien gana la tirada elige: atacar (despliega segundo) o defender (despliega primero)", () => {
+  for (const attack of [true, false]) {
+    const bus = new CommandBus(11);
+    bus.dispatch({ type: "setArmies", legion: TEST_LEGION, swarm: TEST_SWARM, deployment: "alterno" });
+    bus.dispatch({ type: "setRulesMode", on: true });
+    const w = bus.state.roleChoice!;
+    assert.ok(w === 0 || w === 1);
+    assert.equal(bus.state.defender, undefined);
+    // Hasta elegir, ni se despliega ni empieza la batalla
+    bus.dispatch({ type: "deployUnit", unit: pendingDeploy(bus.state, w).length ? bus.state.units[0].id : "x" });
+    assert.deepEqual(bus.state.deploy!.done, []);
+    bus.dispatch({ type: "nextPhase" });
+    assert.equal(bus.state.phase, "despliegue");
+    bus.dispatch({ type: "chooseRole", attack });
+    assert.equal(bus.state.roleChoice, undefined);
+    assert.equal(bus.state.defender, attack ? 1 - w : w);
+    assert.equal(bus.state.deploy!.next, bus.state.defender);
+  }
+});
+
+test("en una misión asimétrica no hay elección: atacante y defensor los fija la misión", () => {
+  const bus = new CommandBus(4);
+  bus.dispatch({ type: "setArmies", legion: TEST_LEGION, swarm: TEST_SWARM, mission: "asalto", deployment: "alterno" });
+  assert.equal(bus.state.roleChoice, undefined);
+  assert.ok(bus.state.defender === 0 || bus.state.defender === 1);
+  assert.equal(bus.state.deploy!.next, bus.state.defender);
 });

@@ -51,6 +51,7 @@ export function chargeOptions(s: GameState, unitId: string): ChargeOptions {
   const move = s.turnLog.moves[unitId];
   let blocked: string | undefined;
   if (performing(s, unitId)) blocked = "Está haciendo una acción: este turno no carga.";
+  else if (s.turnLog.noCharge?.includes(unitId)) blocked = "Ha desembarcado (rápido, de combate o de emergencia): este turno no carga.";
   else if (engaged(models, foesOf(s, unitId))) blocked = "Ya está trabada.";
   else if (!canChargeAfter(move, ds.abilities.includes("rapidez") || doctrine(s, unitId, "asalto"))
     && !(move?.kind === "retirarse" && (ds.abilities.includes("depredadores") || doctrine(s, unitId, "tactica"))))

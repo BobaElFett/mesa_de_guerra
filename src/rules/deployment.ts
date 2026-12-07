@@ -74,22 +74,38 @@ export function pendingDeploy(s: GameState, player: 0 | 1): string[] {
 
 /**
  * Empieza el despliegue alterno. Atacante y defensor (paso 5): en las misiones asimétricas ya los
- * fija la misión; en las demás se tira 1D6 cada uno (los empates se repiten) y quien gana ataca.
- * Coloca primero el defensor (paso 8).
+ * fija la misión; en las demás se tira 1D6 cada uno (los empates se repiten) y quien gana elige si
+ * ataca o defiende (`chooseRole`). Coloca primero el defensor (paso 8).
  */
 export function startAlternateDeploy(s: GameState) {
-  if (s.defender === undefined) {
-    for (let g = 0; g < 20 && s.defender === undefined; g++) {
-      const [[a, b], rng] = rollDice(s.rng, 2, 6);
-      s.rng = rng;
-      if (a === b) continue;
-      s.defender = a > b ? 1 : 0;
-      note(s, "turno", `Tirada de atacante: Legión ${a}, Enjambre ${b}. Ataca ${a > b ? "la Legión Astral" : "el Enjambre"}; despliega primero ${a > b ? "el Enjambre" : "la Legión Astral"}`, s.defender);
-    }
-    if (s.defender === undefined) s.defender = 1;
+  delete s.roleChoice;
+  if (s.defender !== undefined) { beginDeploy(s); return; }
+  let winner: 0 | 1 = 0;
+  for (let g = 0; g < 20; g++) {
+    const [[a, b], rng] = rollDice(s.rng, 2, 6);
+    s.rng = rng;
+    if (a === b) continue;
+    winner = a > b ? 0 : 1;
+    note(s, "turno", `Tirada de atacante: Legión ${a}, Enjambre ${b}. Elige ${winner === 0 ? "la Legión Astral" : "el Enjambre"} si ataca o defiende`, winner);
+    break;
   }
-  s.deploy = { next: s.defender, done: [] };
-  advanceDeploy(s, s.defender);
+  s.roleChoice = winner;
+  s.deploy = { next: null, done: [] };
+}
+
+/** Quien ganó la tirada elige: atacar (despliega segundo) o defender (despliega primero). */
+export function chooseRole(s: GameState, attack: boolean) {
+  if (s.roleChoice === undefined || s.phase !== "despliegue") return;
+  const w = s.roleChoice;
+  s.defender = attack ? (1 - w) as 0 | 1 : w;
+  delete s.roleChoice;
+  note(s, "turno", `${w === 0 ? "La Legión Astral" : "El Enjambre"} elige ${attack ? "atacar" : "defender"}: despliega primero ${s.defender === 0 ? "la Legión Astral" : "el Enjambre"}`, w);
+  beginDeploy(s);
+}
+
+function beginDeploy(s: GameState) {
+  s.deploy = { next: s.defender!, done: [] };
+  advanceDeploy(s, s.defender!);
 }
 
 /** A quién le toca: al otro si le quedan unidades; si no, al mismo; si no queda nadie, null. */
@@ -102,6 +118,7 @@ function advanceDeploy(s: GameState, prefer: 0 | 1) {
 export function deployUnitBlocked(s: GameState, unitId: string): string | null {
   const d = s.deploy;
   if (!d || s.phase !== "despliegue" || s.gameOver) return "No hay despliegue alterno en curso.";
+  if (s.roleChoice !== undefined) return "Antes se elige quién ataca y quién defiende.";
   if (d.next === null) return "Ya están todas desplegadas.";
   const root = formation(s, unitId)[0];
   if (d.done.includes(root)) return "Esa unidad ya está desplegada.";

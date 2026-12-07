@@ -1,4 +1,5 @@
 import { ENHANCEMENTS, EnhancementId } from "./detachments";
+import { embarkAtStart, transportErrors } from "./transports";
 import { entryInReserve, reserveErrors, sendToReserves } from "./reserves";
 import { onForbiddenTerrain } from "./geometry";
 import { resolveOverlaps } from "../core/placement";
@@ -20,6 +21,8 @@ export interface ArmyEntry {
   options?: string[];
   /** Veterana (campaña, #71). */
   veteran?: boolean;
+  /** Empieza embarcada (11.ª): índice (en la lista) del transporte. Sus personajes unidos suben con ella. */
+  embark?: number;
   /** Mejora del destacamento (11.ª), solo personajes. */
   enhancement?: EnhancementId;
 }
@@ -68,6 +71,7 @@ export function validateList(list: ArmyList, faction: Faction, limit = POINTS_LI
     if (ds.character) characters++;
   }
   errs.push(...reserveErrors(list));
+  errs.push(...transportErrors(list));
   // Mejoras (11.ª): solo personajes que puedan llevarla, cada una una vez
   const enh = new Set<string>();
   for (const u of list.units) {
@@ -107,6 +111,7 @@ export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mi
   s.pieces = [];
   s.reserves = [];
   const reserved: string[] = [];
+  const embarks = new Map<string, string[]>();          // transporte → unidades que empiezan dentro
   let unitN = 0;
   for (const [faction, list] of [["legion", legion], ["swarm", swarm]] as [Faction, ArmyList][]) {
     const prefix = faction === "legion" ? "L" : "E";
@@ -139,6 +144,7 @@ export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mi
     const behindSquad = (b: (typeof blocks)[number]) => b.attached && charsOf(b.u.leads!) > 1;
     const total = blocks.reduce((n, b, k) => n + (behindSquad(b) ? 0 : b.width + (k ? gapBefore(b) : 0)), 0);
     const unitIdOf = new Map<number, string>();
+    const pendingEmbark: [string, number][] = [];
     const squadAt = new Map<number, { x: number; rowOffset: number; r: number; step: number; rows: number; perRow: number; chars: number }>();
     let x = -Math.min(total, BOARD.w - 2) / 2;
     let rowOffset = 0;
@@ -158,6 +164,7 @@ export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mi
       unitIdOf.set(b.i, unit.id);
       if (entryInReserve(list, b.i)) reserved.push(unit.id);
       s.units.push(unit);
+      if (b.u.embark !== undefined && b.u.leads === undefined) pendingEmbark.push([unit.id, b.u.embark]);
       if (!b.attached) squadAt.set(b.i, { x, rowOffset, r: b.r, step: b.step, rows: Math.ceil(b.u.models / b.perRow), perRow: b.perRow, chars: 0 });
       for (let i = 0; i < b.u.models; i++) {
         const col = i % b.perRow, row = Math.floor(i / b.perRow);
@@ -180,9 +187,15 @@ export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mi
       if (sq) sq.chars++;
       else x += b.width;
     });
+    for (const [unit, ti] of pendingEmbark) {
+      const t = unitIdOf.get(ti);
+      if (t && DATASHEETS[list.units[ti].datasheet].transport) embarks.set(t, [...(embarks.get(t) ?? []), unit]);
+    }
   }
   // Reservas (#56): fuera de la mesa hasta que lleguen
   sendToReserves(s, reserved);
+  // Transportes (11.ª): las que empiezan embarcadas, dentro (con sus personajes)
+  for (const [t, units] of embarks) embarkAtStart(s, units, t);
   // Nadie empieza encima de contenedores, búnker o barricadas: al hueco más cercano de su zona
   const mine = s.pieces.filter((p) => p.unit);
   const fixed = resolveOverlaps(s.pieces, mine.map((p) => ({ id: p.id, x: p.x, z: p.z })), {

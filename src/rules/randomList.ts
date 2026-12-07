@@ -4,6 +4,7 @@ import { ArmyEntry, ArmyList, listPoints, POINTS_LIMIT, unitLimit, validateList 
 import { DATASHEETS, Datasheet, DatasheetId } from "./datasheets";
 import { canReserve, deepStrikes } from "./reserves";
 import { ENHANCEMENT_IDS, ENHANCEMENTS } from "./detachments";
+import { canRide } from "./transports";
 
 // Listas al azar (#82): una lista válida de hasta 1.000 puntos (o los que se pidan), con un personaje (que lidera si
 // puede), equipo opcional y, a veces, reservas. Con semilla, para repetirla y para las pruebas.
@@ -13,7 +14,13 @@ export function randomList(faction: Faction, seed: number, limit = POINTS_LIMIT)
   const rnd = () => { const [r, s] = nextRandom(st); st = s; return r; };
   const pick = <T,>(xs: T[]): T => xs[Math.floor(rnd() * xs.length)];
   const sheets = Object.values(DATASHEETS).filter((d) => d.faction === faction);
-  const chars = sheets.filter((d) => d.character), troops = sheets.filter((d) => !d.character);
+  const chars = sheets.filter((d) => d.character), troops = sheets.filter((d) => !d.character && !d.transport);
+  // Transporte (11.ª): la Legión, con un 35 %, lleva uno con una escuadra dentro (otra semilla, para no
+  // cambiar el resto de la lista más que lo justo: deja sitio para él)
+  const [r3] = nextRandom((seed ^ 0x2f6b1d3a) >>> 0);
+  const transport = sheets.find((d) => d.transport);
+  const wantTransport = !!transport && r3 < 0.35;
+  const room = wantTransport ? transport!.sizes[0].points : 0;
 
   for (let attempt = 0; attempt < 60; attempt++) {
     const units: ArmyEntry[] = [];
@@ -35,7 +42,7 @@ export function randomList(faction: Faction, seed: number, limit = POINTS_LIMIT)
     const leader = add(pick(chars));
     if (!leader) continue;
     // Tropas hasta acercarse al límite (respetando cuántas iguales se pueden llevar)
-    for (let tries = 0; tries < 60 && listPoints({ units }) < limit - 40; tries++) {
+    for (let tries = 0; tries < 60 && listPoints({ units }) < limit - 40 - room; tries++) {
       const ds = pick(rnd() < 0.15 ? chars : troops);
       if (units.filter((u) => u.datasheet === ds.id).length >= unitLimit(ds)) continue;
       add(ds);
@@ -48,6 +55,17 @@ export function randomList(faction: Faction, seed: number, limit = POINTS_LIMIT)
         && !units.some((o) => o !== c && o.leads === units.indexOf(u) && !!DATASHEETS[o.datasheet].support === !!cd.support));
       if (i >= 0) c.leads = i;
     });
+    if (wantTransport) {
+      // La escuadra más grande que quepa (con sus personajes) sube; el transporte va al final de la lista
+      const fits = units.map((u, i) => ({ u, i, n: u.models + units.reduce((k, c) => k + (c.leads === i ? c.models : 0), 0) }))
+        .filter(({ u, i, n }) => u.leads === undefined && canRide(DATASHEETS[u.datasheet]) && !DATASHEETS[u.datasheet].character
+          && units.every((c) => c.leads !== i || canRide(DATASHEETS[c.datasheet])) && n <= transport!.transport!.capacity)
+        .sort((a, b) => b.n - a.n);
+      if (fits.length && listPoints({ units: [...units, { datasheet: transport!.id, models: 1 }] }) <= limit) {
+        units.push({ datasheet: transport!.id, models: 1 });
+        fits[0].u.embark = units.length - 1;
+      }
+    }
     // Mejoras (11.ª): cada personaje, con un 60 %, una que pueda llevar y quepa (con otra semilla, para no
     // cambiar el resto de la lista)
     let st2 = (seed ^ 0x5bd1e995) >>> 0;
@@ -61,7 +79,7 @@ export function randomList(faction: Faction, seed: number, limit = POINTS_LIMIT)
     }
     // Reservas (a veces), sin pasar de la mitad de los puntos
     for (const u of units) {
-      if (u.leads !== undefined || !canReserve(DATASHEETS[u.datasheet]) || rnd() < (deepStrikes(DATASHEETS[u.datasheet]) ? 0.5 : 0.88)) continue;
+      if (u.leads !== undefined || u.embark !== undefined || DATASHEETS[u.datasheet].transport || !canReserve(DATASHEETS[u.datasheet]) || rnd() < (deepStrikes(DATASHEETS[u.datasheet]) ? 0.5 : 0.88)) continue;
       u.reserve = true;
       if (validateList({ units }, faction, limit).length) delete u.reserve;
     }

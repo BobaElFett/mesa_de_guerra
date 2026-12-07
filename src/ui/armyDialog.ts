@@ -1,3 +1,4 @@
+import { canRide } from "../rules/transports";
 import { randomList } from "../rules/randomList";
 import { canReserve, deepStrikes, entryInReserve } from "../rules/reserves";
 import { ENHANCEMENT_IDS, ENHANCEMENTS, EnhancementId } from "../rules/detachments";
@@ -168,6 +169,11 @@ export class ArmyDialog {
         if (u.leads === gone) delete u.leads;
         else if (u.leads > gone) u.leads--;
       }
+      // Igual con el transporte en el que empiezan
+      for (const u of list.units) if (u.embark !== undefined) {
+        if (u.embark === gone) delete u.embark;
+        else if (u.embark > gone) u.embark--;
+      }
     } else if (b.dataset.act === "save") {
       const saved = readSaved();
       const name = (list.name ?? "").trim() || `${FACTIONS[f].name} ${listPoints(list)} pts`;
@@ -213,6 +219,13 @@ export class ArmyDialog {
       this.render();
       return;
     }
+    if (t.dataset.embark !== undefined) {
+      const [f, i] = t.dataset.embark.split("|");
+      const u = this.lists[f as Faction].units[Number(i)];
+      if (t.value === "") delete u.embark; else { u.embark = Number(t.value); delete u.reserve; }
+      this.render();
+      return;
+    }
     if (t.dataset.reserve !== undefined) {
       const [f, i] = t.dataset.reserve.split("|");
       const u = this.lists[f as Faction].units[Number(i)];
@@ -253,7 +266,7 @@ export class ArmyDialog {
           + squads.map(({ x, j }) => `<option value="${j}"${u.leads === j ? " selected" : ""}>${j + 1}. ${DATASHEETS[x.datasheet].name} (${x.models})</option>`).join("")
           + `</select></div>` : "";
         return `<tr><td><span class="dim">${i + 1}.</span> ${ds.name}${ds.character ? ' <span class="dim">(personaje)</span>' : ""}${leads}${u.leads !== undefined ? (entryInReserve(list, i) ? `<div class="dim">En reserva con su escuadra</div>` : "")
-          : canReserve(ds) ? `<label class="reserve-pick" title="${deepStrikes(ds) ? "Despliegue profundo: llega desde la ronda 2 a cualquier punto a más de 8&quot; de los enemigos" : "Reserva estratégica: llega desde la ronda 2 por un borde de la mesa (a 6&quot; o menos), a más de 8&quot; de los enemigos y, hasta la ronda 3, fuera de la zona rival"}. Si al acabar la ronda 3 no ha llegado, se pierde. Sus personajes van con ella."><input type="checkbox" data-reserve="${f}|${i}"${u.reserve ? " checked" : ""}> En reserva${deepStrikes(ds) ? " (despliegue profundo)" : " (por un borde)"}</label>` : ""}${enhancementPick(this.lists[f as Faction], f as Faction, i)}${(ds.options ?? []).map((o) => `<label class="reserve-pick"><input type="checkbox" data-option="${f}|${i}|${o.id}"${u.options?.includes(o.id) ? " checked" : ""}> ${o.name}${o.points ? ` <span class="dim">+${o.perModel ? o.points * u.models : o.points}</span>` : ""}</label>`).join("")}</td>`
+          : canReserve(ds) ? `<label class="reserve-pick" title="${deepStrikes(ds) ? "Despliegue profundo: llega desde la ronda 2 a cualquier punto a más de 8&quot; de los enemigos" : "Reserva estratégica: llega desde la ronda 2 por un borde de la mesa (a 6&quot; o menos), a más de 8&quot; de los enemigos y, hasta la ronda 3, fuera de la zona rival"}. Si al acabar la ronda 3 no ha llegado, se pierde. Sus personajes van con ella."><input type="checkbox" data-reserve="${f}|${i}"${u.reserve ? " checked" : ""}> En reserva${deepStrikes(ds) ? " (despliegue profundo)" : " (por un borde)"}</label>` : ""}${embarkPick(list, f as Faction, i)}${enhancementPick(this.lists[f as Faction], f as Faction, i)}${(ds.options ?? []).map((o) => `<label class="reserve-pick"><input type="checkbox" data-option="${f}|${i}|${o.id}"${u.options?.includes(o.id) ? " checked" : ""}> ${o.name}${o.points ? ` <span class="dim">+${o.perModel ? o.points * u.models : o.points}</span>` : ""}</label>`).join("")}</td>`
           + `<td>${ds.sizes.length > 1 ? `<select data-size="${f}|${i}">${sizes}</select>` : u.models}</td>`
           + `<td class="pts">${unitPoints(ds, u.models) === null ? "—" : entryPoints(list, i)}</td>`
           + `<td><button data-side="${f}" data-act="remove" data-i="${i}" title="Quitar">×</button></td></tr>`;
@@ -285,6 +298,16 @@ export class ArmyDialog {
     const mineOk = this.online?.role === "guest" ? validateList(this.lists[this.online.side], this.online.side, settings.gameSize).length === 0 : allOk;
     $<HTMLButtonElement>("armies-deploy").disabled = !mineOk;
   }
+}
+
+/** Transporte en el que empieza (11.ª): solo escuadras que caben, si la lista lleva alguno. */
+function embarkPick(list: ArmyList, f: Faction, i: number): string {
+  const u = list.units[i], ds = DATASHEETS[u.datasheet];
+  if (!ds || u.leads !== undefined || !canRide(ds)) return u.leads !== undefined && list.units[u.leads]?.embark !== undefined ? `<div class="dim">Embarcado con su escuadra</div>` : "";
+  const ts = list.units.map((x, j) => ({ x, j })).filter(({ x }) => DATASHEETS[x.datasheet]?.transport);
+  if (!ts.length) return "";
+  return `<label class="reserve-pick" title="Empieza dentro del transporte (sus personajes, con ella). Baja en el movimiento: a 3&quot; si el transporte está quieto (y luego mueve) o tras moverse él (y ya no mueve ni carga).">Embarcada en <select data-embark="${f}|${i}"><option value="">—</option>`
+    + ts.map(({ x, j }) => `<option value="${j}"${u.embark === j ? " selected" : ""}>${j + 1}. ${DATASHEETS[x.datasheet].name}</option>`).join("") + `</select></label>`;
 }
 
 /** Selector de mejora del destacamento para un personaje (cada mejora una vez por ejército). */

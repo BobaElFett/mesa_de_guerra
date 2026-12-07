@@ -1,3 +1,4 @@
+import { disembarkMode, disembarkPlacement, passengers } from "../rules/transports";
 import { aiAction } from "./actionAi";
 import { fightSteps } from "../rules/melee";
 import { attackTarget, shootSteps } from "../rules/shooting";
@@ -459,14 +460,21 @@ function moveStep(bus: CommandBus, W: Weights): boolean {
   // Primero, lo que llega desde la reserva (#56)
   const arrived = arriveStep(bus, true);
   if (arrived) { lastActor = arrived; lastAction = `${nameOf(bus.state, arrived)} llega desde la reserva`; return true; }
+  // Transportes (11.ª): tras mover el transporte, los de dentro bajan (desembarco rápido) hacia su meta
+  const off = disembarkStep(bus);
+  if (off) { lastActor = off; lastAction = `${nameOf(bus.state, off)} desembarca`; return true; }
   const s = bus.state;
   const f = mine(s);
-  const todo = heads(s, f).filter((u) => !s.turnLog.moves[u.id]);
+  // Los transportes con alguien dentro mueven primero (así los de dentro bajan en esta misma fase)
+  const todo = heads(s, f).filter((u) => !s.turnLog.moves[u.id])
+    .sort((a, b) => (passengers(s, b.id).length ? 1 : 0) - (passengers(s, a.id).length ? 1 : 0));
   if (!todo.length) return false;
   // Objetivos que ya cubren las unidades que han movido este turno
   const claimed = new Map<string, number>();
   const u = todo[0];
   const plan = planMove(s, u.id, W, claimed, W.assign ? assignObjectives(s, f).get(u.id) ?? null : null);
+  // Un transporte cargado no avanza (si avanza, este turno no baja nadie)
+  if (passengers(s, u.id).length && plan.kind === "avanzar") plan.kind = "normal";
   bus.dispatch({ type: "declareMove", unit: u.id, kind: plan.kind, fly: plan.fly });
   const verb = plan.kind === "avanzar" ? "avanza" : plan.kind === "retirarse" ? "se retira" : "mueve";
   lastActor = u.id;
@@ -492,6 +500,38 @@ function moveStep(bus: CommandBus, W: Weights): boolean {
   const r = checkMove(s2, u.id, moves, move);
   if (r.moves.length) bus.dispatch({ type: "moveMany", moves: r.moves });
   return true;
+}
+
+/**
+ * Desembarco de la IA: si un transporte suyo ya ha movido (normal), baja a los de dentro hacia el
+ * objetivo más cercano que no sea suyo (o hacia el enemigo más cercano). Devuelve la unidad que baja.
+ */
+function disembarkStep(bus: CommandBus): string | null {
+  const s = bus.state, f = mine(s);
+  for (const t of s.units.filter((u) => u.faction === f && alive(s, u.id) && passengers(s, u.id).length)) {
+    for (const p of passengers(s, t.id)) {
+      const { mode } = disembarkMode(s, p);
+      if (mode !== "rapido") continue;
+      const tp = s.pieces.find((q) => q.unit === t.id)!;
+      const enemies = s.pieces.filter((q) => q.faction !== f);
+      const goals = (s.objectives ?? []).map((o) => ({ x: o.x, z: o.z }));
+      const goalOf = (x: number, z: number) => Math.min(...(goals.length ? goals : enemies).map((g) => Math.hypot(g.x - x, g.z - z)), 999);
+      let best: { x: number; z: number; v: number } | null = null;
+      for (let a = 0; a < 16; a++) {
+        const ang = (a / 16) * Math.PI * 2;
+        for (const d of [BASE_RADIUS[tp.model] + 2, BASE_RADIUS[tp.model] + 3.2]) {
+          const x = tp.x + Math.sin(ang) * d, z = tp.z + Math.cos(ang) * d;
+          if (!disembarkPlacement(s, p, x, z, mode)) continue;
+          const v = goalOf(x, z);
+          if (!best || v < best.v) best = { x, z, v };
+        }
+      }
+      if (!best) continue;
+      bus.dispatch({ type: "disembark", unit: p, x: best.x, z: best.z });
+      if (!bus.state.units.find((u) => u.id === p)!.embarkedIn) return p;
+    }
+  }
+  return null;
 }
 
 // --- Disparo ------------------------------------------------------------------

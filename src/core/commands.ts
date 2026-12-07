@@ -1,4 +1,5 @@
-import { deployUnit, startAlternateDeploy } from "../rules/deployment";
+import { disembark, embark } from "../rules/transports";
+import { chooseRole, deployUnit, startAlternateDeploy } from "../rules/deployment";
 import { APP_VERSION } from "./version";
 import { desperateEscape, floatingDeath } from "../rules/eleventh";
 import { discardSecondary, SecondaryId, setupSecondaries } from "../rules/secondaries";
@@ -75,6 +76,11 @@ export type Command =
   | { type: "arrive"; unit: string; x: number; z: number }
   /** Despliegue alterno (11.ª): da por colocada la unidad (ya movida a su sitio) y pasa el turno. */
   | { type: "deployUnit"; unit: string }
+  /** Transportes (11.ª): subir tras moverse; bajar con centro en (x, z). */
+  | { type: "embark"; unit: string; transport: string }
+  | { type: "disembark"; unit: string; x: number; z: number }
+  /** Quien ganó la tirada de atacante elige (11.ª, paso 5). */
+  | { type: "chooseRole"; attack: boolean }
   /** El defensor de una carga en espera decide si hace fuego defensivo (#50). */
   | { type: "reactCharge"; fire: boolean }
   /** Ventana de reacción (11.ª): usar una estratagema (o nada) en el turno del rival. */
@@ -115,7 +121,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
   // dos bandos (antes, el activo podía cerrarla sin que el rival devolviera los golpes)
   if (cmd.type === "nextPhase" && unfought(state).length) return state;
   // Despliegue alterno: la batalla no empieza hasta que estén todas las unidades colocadas
-  if (cmd.type === "nextPhase" && state.rulesMode && state.phase === "despliegue" && state.deploy && state.deploy.next !== null) return state;
+  if (cmd.type === "nextPhase" && state.rulesMode && state.phase === "despliegue" && state.deploy && (state.deploy.next !== null || state.roleChoice !== undefined)) return state;
   const s = cloneState(state);
   switch (cmd.type) {
     case "move": {
@@ -178,11 +184,14 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       setupSecondaries(s, !!cmd.secondaries);
       delete s.first;
       if (cmd.firstTurn === "tirada") s.firstTurnRoll = true; else delete s.firstTurnRoll;
-      delete s.deploy;
+      delete s.deploy; delete s.roleChoice;
       if (cmd.deployment === "alterno") startAlternateDeploy(s);
       break;
     }
     case "deployUnit": deployUnit(s, cmd.unit); break;
+    case "chooseRole": chooseRole(s, cmd.attack); break;
+    case "embark": embark(s, cmd.unit, cmd.transport); break;
+    case "disembark": disembark(s, cmd.unit, cmd.x, cmd.z); break;
     case "discardSecondary": discardSecondary(s, cmd.id); break;
     case "startAction": {
       // Solo la acción de su primaria

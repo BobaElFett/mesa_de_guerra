@@ -1,3 +1,4 @@
+import { DISEMBARK_NAME, disembarkMode, embarkOptions, load, passengers } from "../rules/transports";
 import { pendingDeploy } from "../rules/deployment";
 import { ACTIONS, actionBlocked, actionChoices, ActionId } from "../rules/operations";
 import { primaryAction } from "../rules/primaries";
@@ -148,6 +149,10 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
   const unit = s.units.find((u) => u.id === uid)!;
   const ds = DATASHEETS[unit.datasheet], P = ds.profile;
   let html = "";
+  if (ds.transport) {
+    const inside = passengers(s, uid).map((p) => DATASHEETS[s.units.find((x) => x.id === p)!.datasheet].name);
+    html += `<div><span class="badge" title="Transporte (11.ª): caben ${ds.transport.capacity} de infantería de la Legión (sin armadura pesada, retrorreactores ni de abordaje)">Lleva ${load(s, uid)}/${ds.transport.capacity}</span>${inside.length ? ` <span class="dim">Dentro: ${inside.join(", ")}</span>` : ` <span class="dim">Vacío</span>`}</div>`;
+  }
   if (s.phase === "movimiento" && inFormation) html += `<div class="dim">Mueve con su escuadra.</div>`;
   else if (s.phase === "movimiento" && unit.faction === PLAYERS[s.active] && !s.gameOver) {
     const mv = s.turnLog.moves[uid];
@@ -166,6 +171,16 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
       const M = allowance(s, uid, undefined);
       html += `<div class="move-btns">${b("normal", `Mover ${M}"`, !engagedNow)}${b("avanzar", "Avanzar +D6", !engagedNow)}${b("retirarse", "Retirarse", engagedNow)}</div>`;
       if (flies(s, uid)) html += `<div class="move-btns">${b("normal", `Volar ${Math.max(0, M - FLY_PENALTY)}"`, !engagedNow, true)}${b("avanzar", "Avanzar volando", !engagedNow, true)}${b("retirarse", "Retirarse volando", engagedNow, true)}</div>`;
+    }
+    const dis = s.turnLog.disembarked?.[uid];
+    if (dis) html += `<div class="dim">Ha desembarcado (${DISEMBARK_NAME[dis]})${dis === "tactico" ? ": ahora hace su movimiento normal o de avance" : ": este turno ya no mueve ni carga"}.</div>`;
+    // Transportes (11.ª): embarcar tras moverse; y si es un transporte, bajar a los de dentro
+    const eo = embarkOptions(s, uid);
+    if (eo.transports.length) html += `<div class="move-btns">${eo.transports.map((t) => `<button data-embark-to="${uid}|${t}" title="Toda la unidad está a 3&quot; o menos: sube con sus personajes">Embarcar en ${DATASHEETS[s.units.find((x) => x.id === t)!.datasheet].name}</button>`).join("")}</div>`;
+    if (ds.transport) for (const p of passengers(s, uid)) {
+      const m = disembarkMode(s, p);
+      const n = DATASHEETS[s.units.find((x) => x.id === p)!.datasheet].name;
+      html += `<div class="move-btns"><button data-disembark="${p}"${m.mode ? "" : ` disabled title="${(m.blocked ?? "").replace(/"/g, "&quot;")}"`}${m.mode ? ` title="${m.mode === "rapido" ? "El transporte ha movido: baja a 3&quot; y ya no mueve ni carga este turno" : m.mode === "tactico" ? "El transporte está quieto: baja a 3&quot; y luego hace su movimiento" : "No cabe sin trabarse: baja a 6&quot;, tirada de peligro, acobardada y sin cargar"}"` : ""}>Desembarcar ${n}${m.mode ? ` (${DISEMBARK_NAME[m.mode]})` : ""}</button></div>`;
     }
     if (mv?.kind === "avanzar") html += `<div class="dim">Tras avanzar no dispara (salvo armas de Asalto) ni carga${ds.abilities.includes("rapidez") ? " (Rapidez: esta sí puede cargar)" : ""}.</div>`;
     if (mv?.kind === "retirarse") html += `<div class="dim">Tras retirarse no dispara ni carga este turno.</div>`;
@@ -297,6 +312,10 @@ export class Hud {
       const d = any?.dataset;
       const actor = d ? (d.unit ?? d.shoot?.split("|")[0] ?? d.charge?.split("|")[0] ?? d.fight?.split("|")[0] ?? d.strat?.split("|")[1]) : undefined;
       if (actor && !this.canAct(actor)) return;
+      const em = (e.target as HTMLElement).closest("button[data-embark-to]") as HTMLButtonElement | null;
+      if (em && !em.disabled) { const [u, t] = em.dataset.embarkTo!.split("|"); this.onEmbark(u, t); return; }
+      const de = (e.target as HTMLElement).closest("button[data-disembark]") as HTMLButtonElement | null;
+      if (de && !de.disabled) { this.onDisembark(de.dataset.disembark!); return; }
       const b = (e.target as HTMLElement).closest("button[data-move]") as HTMLButtonElement | null;
       if (b && !b.disabled) this.onDeclareMove(b.dataset.unit!, b.dataset.move as MoveKind, !!b.dataset.fly);
       if ((e.target as HTMLElement).closest("button[data-toggle=sheet]")) { toggleSheet(); this.onSheetToggle(); return; }
@@ -323,6 +342,8 @@ export class Hud {
       if (b && !b.disabled) this.onArrive(b.dataset.arrive!);
       const d = (e.target as HTMLElement).closest("button[data-doctrine]") as HTMLButtonElement | null;
       if (d && !d.disabled) bus.dispatch({ type: "setDoctrine", doctrine: (d.dataset.doctrine || null) as DoctrineId | null });
+      const ro = (e.target as HTMLElement).closest("button[data-role]") as HTMLButtonElement | null;
+      if (ro && !ro.disabled) bus.dispatch({ type: "chooseRole", attack: ro.dataset.role === "attack" });
       const dp = (e.target as HTMLElement).closest("button[data-deploy]") as HTMLButtonElement | null;
       if (dp && !dp.disabled) this.onDeploy(dp.dataset.deploy as "confirm" | "rest");
       const a = (e.target as HTMLElement).closest("button[data-adapt]") as HTMLButtonElement | null;
@@ -387,7 +408,7 @@ export class Hud {
     const endText = !s.mission ? "5 rondas jugadas"
       : res.winner ? `gana ${FACTIONS[res.winner].name.replace(/^(.*)$/, `<b style="color:${FACTIONS[res.winner].color}">$1</b>`)} ${res.vp[0]}–${res.vp[1]}` : `empate ${res.vp[0]}–${res.vp[1]}`;
     $("turn-text").innerHTML = s.gameOver ? `<b>Fin de la partida</b> · ${endText}`
-      : deploying ? (s.deploy ? (s.deploy.next === null ? `<b>Despliegue</b> · terminado` : `<b>Despliegue</b> · coloca ${s.deploy.next === 0 ? "la Legión" : "el Enjambre"}`) : `<b>Despliegue</b> · los dos bandos colocan`) : `Ronda ${rounds} · Turno ${who}`;
+      : deploying ? (s.deploy ? (s.roleChoice !== undefined ? `<b>Despliegue</b> · ¿quién ataca?` : s.deploy.next === null ? `<b>Despliegue</b> · terminado` : `<b>Despliegue</b> · coloca ${s.deploy.next === 0 ? "la Legión" : "el Enjambre"}`) : `<b>Despliegue</b> · los dos bandos colocan`) : `Ronda ${rounds} · Turno ${who}`;
     $("mode").textContent = s.rulesMode ? "Modo reglas" : "Mesa libre";
     $("mode").classList.toggle("on", s.rulesMode);
     const btn = $<HTMLButtonElement>("end-turn");
@@ -448,6 +469,13 @@ export class Hud {
   private deployBar(s: GameState): string {
     const d = s.deploy;
     if (!d || !s.rulesMode || s.gameOver || s.phase !== "despliegue") return "";
+    if (s.roleChoice !== undefined) {
+      const w = PLAYERS[s.roleChoice];
+      const who = `<b style="color:${FACTIONS[w].color}">${FACTIONS[w].name}</b>`;
+      if (!this.controls(w)) return `<div class="deploy-bar">${who} ganó la tirada de atacante y elige si ataca o defiende…</div>`;
+      return `<div class="deploy-bar">Has ganado la tirada de atacante, ${who}: ¿atacas o defiendes? El defensor despliega primero; el atacante, después (ve dónde ha puesto el rival cada unidad).`
+        + ` <button data-role="attack">Atacar</button> <button data-role="defend">Defender</button></div>`;
+    }
     const n = [pendingDeploy(s, 0).length, pendingDeploy(s, 1).length];
     const left = `quedan <b style="color:${FACTIONS.legion.color}">${n[0]}</b> · <b style="color:${FACTIONS.swarm.color}">${n[1]}</b>`;
     if (d.next === null) return `<div class="deploy-bar"><b>Despliegue terminado.</b> Pulsa «Empezar partida»: se tira quién juega primero.</div>`;
@@ -487,6 +515,8 @@ export class Hud {
 
   /** El jugador quiere traer una unidad de la reserva (main entra en modo colocación). */
   onArrive: (unit: string) => void = () => {};
+  onEmbark: (unit: string, transport: string) => void = () => {};
+  onDisembark: (unit: string) => void = () => {};
 
   /** Resumen de la selección, abajo a la izquierda. */
   /** El jugador elige cómo mueve una unidad (botones del panel de unidad). */

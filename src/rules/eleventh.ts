@@ -1,3 +1,4 @@
+import { emergencyDisembark, passengers } from "./transports";
 import { BASE_RADIUS, GameState, Piece, PLAYERS } from "../core/state";
 import { rollDice } from "../core/rng";
 import { DATASHEETS, Dice, hasAbility, Weapon } from "./datasheets";
@@ -54,6 +55,8 @@ export function mortalWounds(s: GameState, unitId: string, n: number, why: strin
 /** Muerte explosiva X: al caer la miniatura, con un 6 cada unidad a 6" o menos sufre X heridas mortales. */
 export const DEMISE_RANGE = 6;
 export function deadlyDemise(s: GameState, unitId: string, dead: Piece, depth = 0) {
+  // Transporte que cae (11.ª, 18.05): lo que lleva dentro sale antes de que explote
+  if (passengers(s, unitId).length && !s.pieces.some((p) => p.unit === unitId)) emergencyDisembark(s, unitId, dead);
   const u = s.units.find((x) => x.id === unitId);
   const dd = u ? DATASHEETS[u.datasheet].deadlyDemise : undefined;
   if (!u || dd === undefined || depth > 4) return;

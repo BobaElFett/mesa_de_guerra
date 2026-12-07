@@ -1,3 +1,4 @@
+import { COMBAT_DISEMBARK_RANGE, DISEMBARK_NAME, DISEMBARK_RANGE, disembarkMode, disembarkPlacement, embarkOptions } from "./rules/transports";
 import { deployUnitBlocked, pendingDeploy } from "./rules/deployment";
 import { StatusIcons } from "./view/statusIcons";
 import { attackTarget } from "./rules/shooting";
@@ -23,7 +24,7 @@ import { Picker } from "./input/picker";
 import { TapeMeasure } from "./tools/tapeMeasure";
 import { RangeRings } from "./view/rangeRings";
 import { RANGES } from "./core/measure";
-import { outOfCoherency } from "./rules/geometry";
+import { ENGAGEMENT, outOfCoherency } from "./rules/geometry";
 import { createRulesGate } from "./input/rulesGate";
 import { CircleSet } from "./view/rangeRings";
 import { allowance, originOf, movedSoFar } from "./rules/movement";
@@ -567,7 +568,47 @@ hud.onArrive = (unit) => {
   document.body.classList.add("placing");
   toast("Haz clic en la mesa donde quieras que llegue (fuera de lo rojo: 9\" de cualquier enemigo). Esc cancela.");
 };
+// Desembarco (fase 42): como la llegada, se elige en la mesa dónde baja la unidad
+let disembarking: string | null = null;
+function stopDisembark() {
+  if (!disembarking) return;
+  disembarking = null;
+  arrival.show(null);
+  document.body.classList.remove("placing");
+}
+hud.onDisembark = (unit) => {
+  const s = bus.state;
+  if (!hud.canAct(unit)) return;
+  const { mode, blocked } = disembarkMode(s, unit);
+  if (!mode) { toast(blocked ?? "No puede desembarcar."); return; }
+  if (disembarking === unit) { stopDisembark(); return; }
+  stopArrival();
+  disembarking = unit;
+  controls.selected.clear(); controls.onSelectionChange();
+  const t = s.pieces.find((p) => p.unit === s.units.find((u) => u.id === unit)!.embarkedIn)!;
+  const range = mode === "combate" ? COMBAT_DISEMBARK_RANGE : DISEMBARK_RANGE;
+  arrival.showAround(s, s.units.find((u) => u.id === unit)!.faction, t.x, t.z, BASE_RADIUS[t.model] + range, mode === "combate" ? 0 : ENGAGEMENT);
+  document.body.classList.add("placing");
+  toast(`Desembarco ${DISEMBARK_NAME[mode]}: haz clic en la zona verde, junto al transporte. Esc cancela.`);
+};
+hud.onEmbark = (unit, transport) => {
+  if (!hud.canAct(unit)) return;
+  const o = embarkOptions(bus.state, unit);
+  if (!o.transports.includes(transport)) { toast(o.blocked ?? "No puede embarcar ahí."); return; }
+  bus.dispatch({ type: "embark", unit, transport });
+  controls.selected.clear(); controls.onSelectionChange();
+};
 controls.interceptBoard = (x, z) => {
+  if (disembarking) {
+    const unit = disembarking, { mode } = disembarkMode(bus.state, unit);
+    if (!mode || !disembarkPlacement(bus.state, unit, x, z, mode)) {
+      toast(mode === "combate" ? `No cabe ahí: entera a ${COMBAT_DISEMBARK_RANGE}" del transporte y fuera de la escenografía.` : `No cabe ahí: entera a ${DISEMBARK_RANGE}" del transporte, sin trabarse con enemigos ni pisar escenografía.`);
+      return true;
+    }
+    stopDisembark();
+    bus.dispatch({ type: "disembark", unit, x, z });
+    return true;
+  }
   if (!arriving) return false;
   const unit = arriving;
   if (!arrivalPlacement(bus.state, unit, x, z)) {
@@ -581,6 +622,15 @@ controls.interceptBoard = (x, z) => {
 };
 let lastPreview = 0;
 controls.onBoardHover = (x, z) => {
+  if (disembarking) {
+    const now = performance.now();
+    if (now - lastPreview < 60) return;
+    lastPreview = now;
+    const s = bus.state, { mode } = disembarkMode(s, disembarking);
+    const m = (s.reserves ?? []).find((p) => p.unit === disembarking);
+    arrival.preview(x, z, mode ? disembarkPlacement(s, disembarking, x, z, mode) : null, m ? BASE_RADIUS[m.model] : 0.6);
+    return;
+  }
   if (!arriving) return;
   const now = performance.now();
   if (now - lastPreview < 60) return;
@@ -664,7 +714,7 @@ window.addEventListener("keydown", (e) => {
   const cur = selectedFormation(s, controls.selected)?.[0];
   const i = cur ? units.indexOf(cur) : -1;
   const next = units[(i + 1) % units.length];
-  if (s.units.find((u) => u.id === next)?.reserve) { hud.onArrive(next); return; }
+  if (s.units.find((u) => u.id === next)?.reserve && !s.units.find((u) => u.id === next)?.embarkedIn) { hud.onArrive(next); return; }
   controls.selected.clear();
   for (const p of formationModels(s, next)) controls.selected.add(p.id);
   controls.onSelectionChange();
@@ -760,6 +810,7 @@ function autoDeploy() {
 bus.onChange(() => autoDeploy());
 hud.beforeAdvance = () => {
   const s = bus.state;
+  if (s.rulesMode && s.phase === "despliegue" && s.roleChoice !== undefined) { toast("Antes se elige quién ataca y quién defiende."); return false; }
   if (s.rulesMode && s.phase === "despliegue" && s.deploy && s.deploy.next !== null) {
     toast(`Aún queda despliegue: le toca colocar ${s.deploy.next === 0 ? "a la Legión Astral" : "al Enjambre"}.`);
     return false;
@@ -905,6 +956,7 @@ function refresh(_s?: unknown, cmd?: Command | null) {
   solids.sync(bus.state.terrain);
   applyAtmosphere(bus.state.rulesMode ? bus.state.conditions : undefined);
   if (arriving && arrivalBlocked(bus.state, arriving)) stopArrival();
+  if (disembarking && !disembarkMode(bus.state, disembarking).mode) stopDisembark();
   {
     const s = bus.state, dep = s.rulesMode && s.phase === "despliegue";
     const has = (f: "legion" | "swarm") => s.units.some((u) => u.faction === f && DATASHEETS[u.datasheet].abilities.includes("infiltrador") && s.pieces.some((p) => p.unit === u.id));
@@ -985,7 +1037,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Enter") hud.advance();
   if (e.code === "KeyM") tape.toggle();
   if (e.code === "KeyC") cycleRange(e.shiftKey ? -1 : 1);
-  if (e.code === "Escape") { if (arriving) stopArrival(); else tape.escape(); }
+  if (e.code === "Escape") { if (disembarking) stopDisembark(); else if (arriving) stopArrival(); else tape.escape(); }
   if (e.code === "KeyB") cam.focus(TRAY.x, TRAY.z, 24);
   if (e.code === "KeyT") setTerrainEdit(pieces.terrainLocked);
   if (e.code === "Delete" || e.code === "Backspace") {

@@ -75,7 +75,7 @@ export function reserveGroup(s: GameState, unitId: string): string[] {
 
 /** Unidades en reserva (una por grupo: la escuadra, no sus personajes). */
 export const reserveUnits = (s: GameState, faction?: "legion" | "swarm") =>
-  s.units.filter((u) => u.reserve && (!faction || u.faction === faction) && reserveGroup(s, u.id)[0] === u.id);
+  s.units.filter((u) => u.reserve && !u.embarkedIn && (!faction || u.faction === faction) && reserveGroup(s, u.id)[0] === u.id);
 
 /** ¿Llega el grupo con Despliegue profundo? (todas sus unidades lo tienen) */
 export const groupDeepStrikes = (s: GameState, unitId: string) =>
@@ -85,6 +85,7 @@ export const groupDeepStrikes = (s: GameState, unitId: string) =>
 export function arrivalBlocked(s: GameState, unitId: string): string | null {
   const u = s.units.find((x) => x.id === unitId);
   if (!u?.reserve) return "No está en reserva.";
+  if (u.embarkedIn) return "Está embarcada: desembarca desde su transporte.";
   if (!s.rulesMode || s.gameOver) return "Solo en modo reglas.";
   if (u.faction !== PLAYERS[s.active]) return "Solo en tu turno.";
   if (s.phase !== "movimiento") return "Llega en la fase de movimiento.";
@@ -199,7 +200,7 @@ export function applyArrival(s: GameState, unitId: string, x: number, z: number)
 
 /** Al acabar la ronda 3: lo que siga en reserva se pierde (cuenta como destruido). */
 export function loseLateReserves(s: GameState) {
-  for (const u of s.units.filter((x) => x.reserve)) {
+  for (const u of s.units.filter((x) => x.reserve && !x.embarkedIn)) {
     const n = (s.reserves ?? []).filter((p) => p.unit === u.id).length;
     s.reserves = (s.reserves ?? []).filter((p) => p.unit !== u.id);
     u.reserve = false;

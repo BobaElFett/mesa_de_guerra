@@ -37,6 +37,7 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
         if (!runtime.online && settings.aiSide && factions.has(settings.aiSide)) return "Esas unidades las coloca la IA.";
         if (factions.size > 1) return "Despliega cada bando por separado.";
         const d = s.deploy;
+        if (s.roleChoice !== undefined) return "Antes se elige quién ataca y quién defiende.";
         if (d) {
           // Despliegue alterno (11.ª): solo la unidad que vas a colocar, en tu turno de despliegue
           const units = new Set(minis.map((id) => { const u = unitOf(id); return u ? formation(s, u)[0] : null; }));

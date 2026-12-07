@@ -75,10 +75,23 @@ export class AiController {
     if (side && s.rulesMode && s.phase === "despliegue" && !s.gameOver && s.deploy) {
       // Despliegue alterno (11.ª): una unidad cada vez que le toca, con una pausa para verlo
       const d = s.deploy;
+      if (s.roleChoice !== undefined) {
+        // Quien gana la tirada: la IA ataca (despliega después, viendo dónde pone el rival cada unidad)
+        if (!this.paused && (runtime.spectate || PLAYERS[s.roleChoice] === side)) {
+          this.wait -= dt * 1000;
+          if (this.wait > 0) return;
+          this.bus.dispatch({ type: "chooseRole", attack: true });
+          this.onAction("elige atacar");
+          this.wait = STEP_MS;
+        }
+        this.onStatus(null);
+        return;
+      }
       const mine = d.next !== null && (runtime.spectate || PLAYERS[d.next] === side);
       if (this.paused) { this.onStatus(`IA ${AI_LEVEL_NAME[settings.aiLevel]} en pausa`); return; }
       if (d.next === null) {
         this.onStatus(null);
+        if (s.roleChoice !== undefined) return;
         if (runtime.spectate) { this.bus.dispatch({ type: "nextPhase" }); this.wait = STEP_MS; }
         return;
       }

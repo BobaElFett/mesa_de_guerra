@@ -116,7 +116,9 @@ export interface Datasheet {
   /** Personaje de apoyo: va con una escuadra aunque ya lleve líder. */
   support?: boolean;
   /** Palabras clave que usan las estratagemas (11.ª). */
-  keywords?: ("explosivos" | "humo" | "andador")[];
+  keywords?: ("explosivos" | "humo" | "andador" | "transporte")[];
+  /** Transporte (11.ª, 18.01): cuántas miniaturas caben y Plataforma de tiro X. */
+  transport?: { capacity: number; firingDeck?: number };
   /** Dañado X: con X heridas o menos, −1 para impactar. */
   damaged?: number;
   /** Muerte explosiva X: al caer, con un 6, X heridas mortales a cada unidad a 6". */
@@ -143,7 +145,7 @@ export type DatasheetId =
   | "motoristas" | "carnifice" | "psiquico" | "mente" | "francotiradores" | "gargolas"
   | "saltadores" | "medico" | "biomorteros" | "reventadores"
   | "tanque" | "portaestandarte" | "guardiana" | "devorador"
-  | "guardiaHonor" | "ingeniero" | "aguijones" | "lictor";
+  | "guardiaHonor" | "ingeniero" | "aguijones" | "lictor" | "transporte";
 
 /** Qué hace cada habilidad de arma (#110), para el Códice y las fichas. */
 export const WEAPON_ABILITY_TEXT: Record<WeaponAbility["kind"], { name: string; text: string }> = {
@@ -382,6 +384,13 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
       { id: "perf", name: "Todos: lanzacohetes perforante (en vez del de fragmentación)", who: "todos", replace: "cohetesFrag", with: "cohetesPerf", points: 0 },
       { id: "vengadora", name: "Sargento: lanzadera vengadora (en vez del lanzacohetes)", who: "lider", replace: ["cohetesFrag", "cohetesPerf"], with: "lanzaderaVengadora", points: 5 },
     ],
+  },
+  // Transporte (11.ª, fase 42): blindado de la Legión con sitio para 12 de infantería
+  transporte: {
+    id: "transporte", keywords: ["humo", "transporte"], name: "Transporte Blindado", faction: "legion", big: true, type: "vehiculo", deadlyDemise: "D3",
+    profile: { M: 12, T: 9, Sv: 3, W: 10, Ld: 6, OC: 2 },
+    sizes: [{ models: 1, points: 70, points3: 80 }], weapons: ["bolterTormenta", "orugas"],
+    abilities: [], model: "transporte", transport: { capacity: 12, firingDeck: 2 },
   },
   andador: {
     id: "andador", keywords: ["humo", "andador"], name: "Andador de Combate", faction: "legion", big: true, type: "vehiculo", deadlyDemise: 1,
