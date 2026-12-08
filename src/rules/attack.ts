@@ -65,7 +65,9 @@ export function saveTarget(p: Profile, ap: number): number | null {
  */
 export interface TargetModel { id: string; woundsLeft: number; profile?: Profile; character?: boolean;
   /** No hay dolor X+: cada punto de daño se ignora con un X+ en 1D6. */
-  fnp?: number }
+  fnp?: number;
+  /** Repite una salvación fallada de esta miniatura (Perfectamente adaptado). */
+  rerollSave?: boolean }
 
 export interface AttackInput {
   weapon: Weapon;
@@ -102,7 +104,7 @@ export interface AttackInput {
   critHitOn?: number;
   /** Si hay algún impacto crítico, el ataque gana Precisión (Depredadores de la colmena). */
   precisionOnCrit?: boolean;
-  /** Repite un dado para impactar fallado (Perfectamente adaptado). */
+  /** Repite un dado fallado: el primero para impactar o, si no falla ninguno, para herir (Perfectamente adaptado). */
   rerollOneHit?: boolean;
 }
 
@@ -139,6 +141,10 @@ export interface AttackResult {
   damageRolls: number[];
   /** Tiradas de No hay dolor. */
   fnpRolls?: number[];
+  /** Se ha usado la repetición del atacante (Perfectamente adaptado). */
+  rerollUsed?: boolean;
+  /** Miniatura que ha repetido una salvación (Perfectamente adaptado). */
+  saveRerolledBy?: string;
   /** Daño final por miniatura y si cae. */
   allocations: { id: string; damage: number; slain: boolean }[];
   slain: string[];
@@ -179,7 +185,7 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
       let r = dice.d6();
       if (r === 1 && input.rerollHitOnes) r = dice.d6();
       const okRoll = (x: number) => (input.onlySixes ? x === 6 : x !== 1 && x >= (input.failBelow ?? 2) && (x >= critOnHit || x + mod >= skill));
-      if (!okRoll(r) && oneReroll) { oneReroll = false; r = dice.d6(); }
+      if (!okRoll(r) && oneReroll) { oneReroll = false; res.rerollUsed = true; r = dice.d6(); }
       res.hitRolls.push(r);
       const crit = input.onlySixes ? r === 6 : r >= critOnHit;
       const ok = okRoll(r);
@@ -203,9 +209,11 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
   let wounds = lethal, critWounds = 0;
   if (input.mortal) wounds = res.hits;
   const woundOk = (r: number) => r !== 1 && (r >= critOn || r + wmod >= toWound);
+  let oneWound = !!input.rerollOneHit && !res.rerollUsed;
   for (let i = 0; i < (input.mortal ? 0 : res.hits - lethal); i++) {
     let r = dice.d6();
     if (twin ? !woundOk(r) : r === 1 && input.rerollWoundOnes) r = dice.d6();   // Gemela: repite la fallada
+    if (!woundOk(r) && oneWound) { oneWound = false; res.rerollUsed = true; r = dice.d6(); }   // Perfectamente adaptado
     res.woundRolls.push(r);
     const crit = r >= critOn;
     if (r !== 1 && (crit || r + wmod >= toWound)) {
@@ -235,7 +243,9 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
     // Primero se gastan las heridas devastadoras (sin salvación)
     let saved = false;
     if (i >= devastating && svHere !== null) {
-      const r = dice.d6();
+      let r = dice.d6();
+      const m = id0 ? target.models.find((x) => x.id === id0) : undefined;
+      if ((r === 1 || r < svHere) && m?.rerollSave && !res.saveRerolledBy) { res.saveRerolledBy = m.id; r = dice.d6(); }   // Perfectamente adaptado
       res.saveRolls.push(r);
       saved = r !== 1 && r >= svHere;
     }

@@ -155,7 +155,7 @@ export const ENHANCEMENTS: Record<EnhancementId, Enhancement> = {
   astucia: { id: "astucia", name: "Astucia alienígena", faction: "swarm", points: 30, whoText: "personaje del Enjambre", who: anyChar,
     text: "Hasta 3 unidades del Enjambre pueden empezar en reserva estratégica aunque se pase del límite de puntos." },
   adaptado: { id: "adaptado", name: "Perfectamente adaptado", faction: "swarm", points: 15, whoText: "personaje del Enjambre", who: anyChar,
-    text: "Una vez por turno repite una tirada para impactar fallada con sus armas." },
+    text: "Una vez por turno repite una tirada: la primera para impactar fallada de sus ataques (o, si no falla ninguna, para herir), una salvación fallada suya, una carga fallada o un avance de 1 o 2." },
   enlace: { id: "enlace", name: "Enlace sináptico", faction: "swarm", points: 20, whoText: "personaje del Enjambre", who: anyChar,
     text: "Las unidades del Enjambre a 9\" o menos de él están en alcance de sinapsis." },
   biologia: { id: "biologia", name: "Biología adaptativa", faction: "swarm", points: 25, whoText: "personaje del Enjambre", who: anyChar,

@@ -2,6 +2,14 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.70 · fase 50, fidelidad a la 11.ª: Flota de invasión y reacciones opcionales (#208–#210)
+Revisión del destacamento del Enjambre contra la 11.ª (Wahapedia). La regla (Hiperadaptaciones), Regeneración rápida, Oleada adrenal, Frenesí mortal, Imperativo depredador, Enjambre sin fin, Enlace sináptico y Biología adaptativa ya coincidían; cambia esto:
+- **Perfectamente adaptado (#208):** una vez por turno, el portador repite una tirada: la primera para impactar fallada de sus ataques (si no falla ninguna, la primera para herir), una salvación fallada suya, una carga fallada (de su unidad) o un avance de 1 o 2. Antes solo repetía un impacto, y gastaba el uso aunque no repitiera nada.
+- **Arrollar (#209):** al consolidar, 3" más si acaba trabada (como antes); y, si la unidad está en sinapsis y ya no queda nadie a quien trabarse, en su lugar un movimiento normal de 6" (hacia el objetivo cercano o, si no, hacia el enemigo, sin trabarse).
+- **Reacciones opcionales (#210):** las oleadas del Tyranid Prime y los Carnifexes y los Horrores acechantes de los Termagants son opcionales en la 11.ª: el panel de esas unidades tiene la casilla «Reaccionar sola»; desmarcada, no las hacen. La IA siempre reacciona.
+- Queda: *Astucia alienígena* sigue siendo «hasta 3 unidades en reserva aunque se pase del límite»; en la 11.ª, además, se pueden redesplegar tras el despliegue.
+- Pruebas nuevas en `tests/fleet50.test.ts`.
+
 ## 0.69 · fase 49, fidelidad a la 11.ª: habilidades que colocan miniaturas (#204–#207)
 Cuarta fase de la revisión contra las hojas de la 11.ª: las habilidades que faltaban porque piden colocar algo fuera de su momento.
 - **Enjambre alado (#204, Gargoyles):** en tu fase de disparo, después de disparar y si no están trabadas, el botón de su panel les deja hacer un movimiento normal de hasta 6" (se arrastran como en el movimiento, con sus anillos); ese turno ya no cargan. La IA lo usa para acercarse a un objetivo que no controla.

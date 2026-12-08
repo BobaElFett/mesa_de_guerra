@@ -95,7 +95,7 @@ export const STRATAGEMS: Record<StratId, Stratagem> = {
   oleadaAdrenal: { id: "oleadaAdrenal", name: "Oleada adrenal", cost: 2, phase: "combate", turn: "ambos", faction: "swarm",
     text: "Una unidad del Enjambre (y, si está en sinapsis, otra en sinapsis que aún pueda combatir): sus impactos críticos en combate salen con 5+ esta fase." },
   arrollar: { id: "arrollar", name: "Arrollar", cost: 1, phase: "combate", turn: "ambos", faction: "swarm",
-    text: "Una unidad del Enjambre que va a combatir: al consolidar, mueve hasta 6\" en vez de 3\"." },
+    text: "Una unidad del Enjambre que va a combatir: al consolidar, 3\" más si acaba trabada; si está en sinapsis y ya no queda trabada, en su lugar un movimiento normal de 6\"." },
   imperativo: { id: "imperativo", name: "Imperativo depredador", cost: 1, phase: "mando", turn: "propio", faction: "swarm",
     choices: ["instintos", "hiperagresion", "depredadores"],
     text: "En tu mando: una unidad del Enjambre (y, si está en sinapsis, otra en sinapsis) gana otra hiperadaptación hasta tu siguiente mando (no la del ejército)." },

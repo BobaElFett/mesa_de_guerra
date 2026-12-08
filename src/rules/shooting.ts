@@ -136,6 +136,12 @@ export function heavyStill(s: GameState, unitId: string): boolean {
   return !mv?.arrived && movedSoFar(s, unitId) <= 3 + 1e-6;
 }
 
+/** Perfectamente adaptado: ¿puede esta miniatura repetir una salvación este turno? (el portador, una vez por turno) */
+function adaptedBearer(s: GameState, p: Piece): boolean {
+  const u = p.unit ? s.units.find((x) => x.id === p.unit) : undefined;
+  return !!u && u.enhancement === "adaptado" && !(s.turnLog.adapted ?? []).includes(u.id);
+}
+
 /**
  * Operativo solitario (11.ª): no se le puede disparar desde más lejos. Lo tiene quien no acompaña a una
  * escuadra y tiene la habilidad, o el Techmarine a 3" o menos de un vehículo propio.
@@ -343,7 +349,8 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
     .sort((a, b) => a.d - b.d)
     .map((x) => ({ id: x.p.id, woundsLeft: pieceW(x.ds, x.p) - (x.p.damage ?? 0),
       ...(attached || x.p.bonusW ? { profile: { ...modelProfile(s, x.p), W: pieceW(x.ds, x.p) }, character: !!x.ds.character } : {}),
-      ...(modelFnp(s, x.p, !!extra.mortal, psychic) ? { fnp: modelFnp(s, x.p, !!extra.mortal, psychic) } : {}) }));
+      ...(modelFnp(s, x.p, !!extra.mortal, psychic) ? { fnp: modelFnp(s, x.p, !!extra.mortal, psychic) } : {}),
+      ...(adaptedBearer(s, x.p) ? { rerollSave: true } : {}) }));
 
   const ads = DATASHEETS[attacker.datasheet];
   const ranged = kind === "disparo" && !extra.mortal;
@@ -418,7 +425,7 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
   const adrenal = melee && !extra.mortal && hasStrat(s, "oleadaAdrenal", unitId);
   if (adrenal) notes.push("críticos con 5+ (Oleada adrenal)");
   const adapted = !extra.mortal && attacker.enhancement === "adaptado" && !(s.turnLog.adapted ?? []).includes(unitId);
-  if (adapted) notes.push("repite un fallo al impactar (Perfectamente adaptado)");
+  if (adapted) notes.push("repite un fallo al impactar o, si no, al herir (Perfectamente adaptado)");
   if (extra.cover) notes.push("objetivo en cobertura (−1 a la HP)");
   const dome = (target.domeUntil ?? 0) > turnIndex(s) && (tds.profile.Inv ?? 7) > 4;
   if (dome) notes.push("invulnerable 4+ (Cúpula de fuerza)");
@@ -521,7 +528,9 @@ export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId
   const dice = new SeededDice(s.rng);
   const res = resolveAttack(input, dice);
   s.rng = dice.state;
-  if (input.rerollOneHit) s.turnLog.adapted = [...(s.turnLog.adapted ?? []), unitId];   // Perfectamente adaptado: una vez por turno
+  // Perfectamente adaptado: una vez por turno, solo si de verdad ha repetido algo
+  if (res.rerollUsed) s.turnLog.adapted = [...(s.turnLog.adapted ?? []), unitId];
+  if (res.saveRerolledBy) { const u = s.pieces.find((p) => p.id === res.saveRerolledBy)?.unit; if (u) s.turnLog.adapted = [...(s.turnLog.adapted ?? []), u]; }
 
   const group = new Set(formation(s, targetId));
   const Wof = (p: Piece) => pieceW(DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet], p);

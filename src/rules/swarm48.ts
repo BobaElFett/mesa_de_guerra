@@ -17,6 +17,21 @@ import { surgeBlocked, surgeMove } from "./surge";
 const has = (s: GameState, unitId: string, a: UnitAbility) =>
   formation(s, unitId).some((id) => DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].abilities.includes(a));
 
+/** Reacciones opcionales: ¿ha dicho el jugador que esta unidad (o su formación) no reaccione sola? */
+export const restrained = (s: GameState, unitId: string) => formation(s, unitId).some((id) => s.units.find((u) => u.id === id)?.restrain);
+
+/** ¿Tiene la unidad alguna reacción que se haga sola? */
+export const hasAutoReaction = (s: GameState, unitId: string) =>
+  has(s, unitId, "liderBestia") || has(s, unitId, "asaltoAbrasador") || has(s, unitId, "horroresAcechantes");
+
+/** Activa o desactiva las reacciones automáticas de la unidad. */
+export function setRestrain(s: GameState, unitId: string, on: boolean): boolean {
+  const u = s.units.find((x) => x.id === unitId);
+  if (!u || !hasAutoReaction(s, unitId)) return false;
+  for (const id of formation(s, unitId)) { const x = s.units.find((q) => q.id === id)!; x.restrain = on || undefined; }
+  return true;
+}
+
 // --- Oleadas tras el disparo rival ----------------------------------------------------------------
 
 export interface ShotSnapshot { [unitId: string]: { models: number; wounds: number } }
@@ -28,6 +43,7 @@ export function snapshotReactive(s: GameState): ShotSnapshot {
   for (const u of s.units) {
     if (u.faction === PLAYERS[s.active] || formation(s, u.id)[0] !== u.id) continue;
     if (!has(s, u.id, "liderBestia") && !has(s, u.id, "asaltoAbrasador")) continue;
+    if (restrained(s, u.id)) continue;
     const ms = formationModels(s, u.id);
     out[u.id] = { models: ms.length, wounds: ms.reduce((a, p) => a + (p.damage ?? 0), 0) };
   }
@@ -77,7 +93,7 @@ export function skulkingHorrors(s: GameState) {
     if (u.faction === PLAYERS[s.active] || !DATASHEETS[u.datasheet].abilities.includes("horroresAcechantes")) continue;
     const mine = formationModels(s, u.id);
     if (!mine.length || formation(s, u.id)[0] !== u.id || formation(s, u.id).some((id) => isEngaged(s, id))) continue;
-    if ((s.turnLog.skulked ?? []).includes(u.id)) continue;
+    if ((s.turnLog.skulked ?? []).includes(u.id) || restrained(s, u.id)) continue;
     const near = movers.filter((e) => mine.some((p) => gap(disc(p), disc(e)) <= SKULK_RANGE + 1e-6));
     if (!near.length) continue;
     const [[d], rng] = rollDice(s.rng, 1, 6);

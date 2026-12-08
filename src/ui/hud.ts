@@ -10,7 +10,7 @@ import { isPsyker, powerOf, psychicBlocked } from "../rules/psychic";
 import { CHOICE_NAME, hasStrat, STRAT_IDS, StratId, STRATAGEMS, stratBlocked, stratCost } from "../rules/stratagems";
 import { formation, underCommand } from "../rules/leaders";
 import { DOCTRINES, turnIndex } from "../rules/eleventh";
-import { burrowBlocked, inMinefield } from "../rules/swarm48";
+import { burrowBlocked, hasAutoReaction, inMinefield, restrained } from "../rules/swarm48";
 import { homerOf, seedBlocked, wingedBlocked } from "../rules/abilities49";
 import { shadowBlocked } from "../rules/eleventh";
 import { acumenBlocked, ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
@@ -157,6 +157,11 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
   if (ds.transport) {
     const inside = passengers(s, uid).map((p) => DATASHEETS[s.units.find((x) => x.id === p)!.datasheet].name);
     html += `<div><span class="badge" title="Transporte (11.ª): caben ${ds.transport.capacity} de infantería de la Legión (sin armadura pesada, retrorreactores ni de abordaje)">Lleva ${load(s, uid)}/${ds.transport.capacity}</span>${inside.length ? ` <span class="dim">Dentro: ${inside.join(", ")}</span>` : ` <span class="dim">Vacío</span>`}</div>`;
+  }
+  // Reacciones automáticas (oleadas, Horrores acechantes): el jugador puede desactivarlas
+  if (s.rulesMode && !s.gameOver && hasAutoReaction(s, uid)) {
+    const off = restrained(s, uid);
+    html += `<div><label title="Líder bestial agresivo, Asalto abrasador y Horrores acechantes son opcionales: si lo desmarcas, la unidad no los hace."><input type="checkbox" data-restrain="${uid}"${off ? "" : " checked"}> Reaccionar sola (oleadas / apartarse)</label></div>`;
   }
   // Muerte desde abajo (11.ª, Raveners): se marca para volver a la reserva al acabar el turno del rival
   if (!burrowBlocked(s, uid) && !s.gameOver) html += `<div><button data-burrow="${uid}|${unit.burrow ? "" : "1"}"${unit.burrow ? ' class="on"' : ""} title="${UNIT_ABILITY_TEXT.muerteDesdeAbajo.text}">${unit.burrow ? "Volverá a la reserva al acabar el turno rival (anular)" : "Muerte desde abajo: volver a la reserva"}</button></div>`;
@@ -353,6 +358,8 @@ export class Hud {
       if (fi && !fi.disabled) { const [u, t] = fi.dataset.fight!.split("|"); this.onFight(u, t); }
       const am = (e.target as HTMLElement).closest("button[data-aim]") as HTMLButtonElement | null;
       if (am && !am.disabled) this.onAim(am.dataset.aim!);
+      const rs = (e.target as HTMLElement).closest("input[data-restrain]") as HTMLInputElement | null;
+      if (rs && this.canAct(rs.dataset.restrain!)) bus.dispatch({ type: "restrain", unit: rs.dataset.restrain!, on: !rs.checked });
       const wg = (e.target as HTMLElement).closest("button[data-winged]") as HTMLButtonElement | null;
       if (wg && !wg.disabled) bus.dispatch({ type: "winged", unit: wg.dataset.winged! });
       const sd = (e.target as HTMLElement).closest("button[data-seed]") as HTMLButtonElement | null;

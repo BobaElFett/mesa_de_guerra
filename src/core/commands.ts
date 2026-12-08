@@ -2,7 +2,7 @@ import { disembark, embark } from "../rules/transports";
 import { chooseRole, deployUnit, startAlternateDeploy } from "../rules/deployment";
 import { APP_VERSION } from "./version";
 import { desperateEscape, floatingDeath, shadowInTheWarp } from "../rules/eleventh";
-import { inMinefield, reactAfterShot, setBurrow, snapshotReactive } from "../rules/swarm48";
+import { inMinefield, reactAfterShot, setBurrow, setRestrain, snapshotReactive } from "../rules/swarm48";
 import { cancelSeed, homerSweep, seedMines, setHomer, setOptics, startWinged, useHomer } from "../rules/abilities49";
 import { discardSecondary, SecondaryId, setupSecondaries } from "../rules/secondaries";
 import { applyArrival } from "../rules/reserves";
@@ -72,6 +72,8 @@ export type Command =
   /** Estratagema: gasta PM y da su efecto a una unidad del jugador activo. */
   | { type: "stratagem"; id: StratId; unit: string; target?: string; choice?: string }
   | { type: "setDoctrine"; doctrine: DoctrineId | null }
+  /** Reacciones opcionales del Enjambre: que la unidad no haga sola sus oleadas o Horrores acechantes. */
+  | { type: "restrain"; unit: string; on: boolean }
   /** Enjambre alado (11.ª, Gargoyles): tras disparar, recolocarse hasta 6". */
   | { type: "winged"; unit: string }
   /** Sembrar minas (11.ª, Biovores): unas Spore Mines nuevas en vez de disparar. */
@@ -271,10 +273,20 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
         move.advance = d;
         s.rolls.push({ player: s.active, turn: s.turn, sides: 6, results: [d] });
         if (s.rulesMode) note(s, "mover", `${unitName(s, cmd.unit)} avanza: D6 = ${d}`);
+        // Perfectamente adaptado (Flota de invasión): una vez por turno, repite un avance de 1 o 2
+        const adaptedBy = formation(s, cmd.unit).find((id) => s.units.find((u) => u.id === id)?.enhancement === "adaptado" && !(s.turnLog.adapted ?? []).includes(id));
+        if (s.rulesMode && adaptedBy && d <= 2) {
+          const [[d2], r3] = rollDice(s.rng, 1, 6);
+          s.rng = r3;
+          s.rolls.push({ player: s.active, turn: s.turn, sides: 6, results: [d2] });
+          move.advance = d2;
+          s.turnLog.adapted = [...(s.turnLog.adapted ?? []), adaptedBy];
+          note(s, "mover", `Perfectamente adaptado: repite el avance, D6 = ${d2}`);
+        }
         // Velo del tiempo (11.ª, Librarian): tirada psíquica; con un 1 queda desmoralizada, y el avance es un 6
         const seer = formation(s, cmd.unit).find((id) => (DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].abilities as string[]).includes("velo"));
         const unit = s.units.find((u) => u.id === cmd.unit)!;
-        if (s.rulesMode && seer && d < 6 && !unit.shocked) {
+        if (s.rulesMode && seer && (move.advance ?? d) < 6 && !unit.shocked) {
           const [[p], r2] = rollDice(s.rng, 1, 6);
           s.rng = r2;
           s.rolls.push({ player: s.active, turn: s.turn, sides: 6, results: [p] });
@@ -354,6 +366,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     case "unitDoctrine": setAcumen(s, cmd.unit, cmd.doctrine); break;
     case "shadow": shadowInTheWarp(s); break;
     case "winged": startWinged(s, cmd.unit); break;
+    case "restrain": setRestrain(s, cmd.unit, cmd.on); break;
     case "seedMines": seedMines(s, cmd.unit); break;
     case "setHomer": setHomer(s, cmd.unit, cmd.x, cmd.z); break;
     case "useHomer": useHomer(s); break;

@@ -11,10 +11,11 @@ import { rollDice } from "../core/rng";
 import { resolveOverlaps } from "../core/placement";
 import { DATASHEETS, WEAPONS } from "./datasheets";
 import { disc, engaged, gap, ENGAGEMENT } from "./geometry";
-import { canChargeAfter, unitModels } from "./movement";
+import { canChargeAfter, isEngaged, unitModels } from "./movement";
 import { performAttack, AttackLogEntry } from "./shooting";
 import { applyImpact } from "./special";
 import { battleShockTest, doctrine } from "./eleventh";
+import { inSynapse } from "./morale";
 
 // Fases de carga y combate del reglamento.
 //  - Carga: a 12" o menos de un enemigo, 2D6; si alcanza para quedar trabada (a 2"), la unidad entra en contacto.
@@ -86,6 +87,17 @@ export function applyCharge(s: GameState, unitId: string, targetId: string): Cha
     roll = dice[0] + dice[1] + bonus;
     s.rolls.push({ player: s.active, turn: s.turn, sides: 6, results: dice });
     success = roll >= t.distance - ENGAGEMENT;
+  }
+  // Perfectamente adaptado (Flota de invasión): una vez por turno, el portador repite la tirada de carga fallada
+  const bearer = formation(s, unitId).find((id) => s.units.find((u) => u.id === id)?.enhancement === "adaptado" && !(s.turnLog.adapted ?? []).includes(id));
+  if (!success && bearer) {
+    [dice, rng] = rollDice(s.rng, 2, 6);
+    s.rng = rng;
+    roll = dice[0] + dice[1] + bonus;
+    s.rolls.push({ player: s.active, turn: s.turn, sides: 6, results: dice });
+    success = roll >= t.distance - ENGAGEMENT;
+    s.turnLog.adapted = [...(s.turnLog.adapted ?? []), bearer];
+    note(s, "carga", `Perfectamente adaptado: repite la carga`);
   }
   const rec: ChargeRecord = { target: targetId, roll, need: t.need, success };
   note(s, "carga", `${unitName(s, unitId)} carga a ${unitName(s, targetId)}: 2D6 = ${roll} (necesita ${t.need}) — ${success ? "llega" : "no llega"}${hasStrat(s, "repeticion", unitId) ? " · con Repetición de mando" : ""}`);
@@ -251,6 +263,8 @@ function withinReach(a: Piece[], b: Piece[]): boolean {
 
 /** Consolidación (11.ª): distancia máxima y alcance para buscar enemigos u objetivos. */
 export const CONSOLIDATE = 3;
+/** Arrollar (Flota de invasión): movimiento normal en sinapsis si ya no hay a quién trabarse. */
+export const OVERRUN_MOVE = 6;
 const BASE_CONSOLIDATE = CONSOLIDATE;
 
 /**
@@ -266,6 +280,28 @@ export function consolidate(s: GameState, unitId: string) {
     .map((u) => ({ id: u.id, d: nearestGap(mine, unitModels(s, u.id)) })).sort((a, b) => a.d - b.d);
   const near = foes[0];
   if (near && near.d <= CONSOLIDATE + 1e-6) { advanceInto(s, unitId, near.id, CONSOLIDATE, true); return; }
+  // Arrollar (Flota de invasión): en sinapsis y sin enemigos a los que trabarse, un movimiento normal de 6"
+  // (hacia el objetivo más cercano si está a tiro; si no, hacia el enemigo más cercano, sin trabarse)
+  if (hasStrat(s, "arrollar", unitId) && inSynapse(s, unitId) && !formation(s, unitId).some((id) => isEngaged(s, id))) {
+    const cx = mine.reduce((a, p) => a + p.x, 0) / mine.length, cz = mine.reduce((a, p) => a + p.z, 0) / mine.length;
+    const o = (s.objectives ?? []).filter((x) => !x.relic).sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
+    const e = near ? unitModels(s, near.id)[0] : undefined;
+    const goal = o && Math.hypot(o.x - cx, o.z - cz) <= OVERRUN_MOVE + 3 ? { x: o.x, z: o.z, stop: 2.5 } : e ? { x: e.x, z: e.z, stop: 0 } : o ? { x: o.x, z: o.z, stop: 2.5 } : null;
+    if (goal) {
+      const moves = mine.map((p) => {
+        const dx = goal.x - p.x, dz = goal.z - p.z, len = Math.hypot(dx, dz) || 1;
+        const travel = Math.min(OVERRUN_MOVE, Math.max(0, len - goal.stop));
+        return { id: p.id, x: p.x + (dx / len) * travel, z: p.z + (dz / len) * travel };
+      });
+      const enemies = s.pieces.filter((p) => p.faction !== mine[0].faction).map((q) => ({ x: q.x, z: q.z, r: BASE_RADIUS[q.model] + ENGAGEMENT }));
+      const fixed = resolveOverlaps(s.pieces, moves, { avoid: () => enemies, blocked: (x, z, r) => onForbiddenTerrain(s.terrain, x, z, r + 0.05) !== null,
+        limit: (id) => { const p = mine.find((m) => m.id === id)!; return { x: p.x, z: p.z, max: OVERRUN_MOVE }; } });
+      const byId = new Map(fixed.map((m) => [m.id, m]));
+      for (const p of s.pieces) { const m = byId.get(p.id); if (m) { p.x = m.x; p.z = m.z; } }
+      note(s, "combate", `${unitName(s, unitId)}: Arrollar, movimiento normal de ${OVERRUN_MOVE}" en sinapsis`);
+      return;
+    }
+  }
   // Hacia un objetivo: cada miniatura se acerca al marcador hasta quedar a su alcance
   const obj = (s.objectives ?? []).filter((o) => !o.relic)
     .map((o) => ({ o, d: Math.min(...mine.map((p) => Math.hypot(p.x - o.x, p.z - o.z))) }))
