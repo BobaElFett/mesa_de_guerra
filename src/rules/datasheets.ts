@@ -99,7 +99,9 @@ export type UnitAbility =
   // Fidelidad a la 11.ª (fase 48)
   | "liderBestia" | "asaltoAbrasador" | "horroresAcechantes" | "muerteDesdeAbajo" | "rastroFeromonas" | "campoMinas"
   // Fidelidad a la 11.ª (fase 49)
-  | "enjambreAlado" | "sembrarMinas" | "baliza" | "opticasEspeciales";
+  | "enjambreAlado" | "sembrarMinas" | "baliza" | "opticasEspeciales"
+  // Fidelidad a la 11.ª (fase 52)
+  | "estratega";
 
 /**
  * Equipo opcional (#63): cambia un arma por otra en el líder, en una miniatura normal o en todas.
@@ -355,7 +357,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "capitan", keywords: ["explosivos"], name: "Captain", faction: "legion", character: true, type: "infanteria",
     profile: { M: 6, T: 5, Sv: 3, Inv: 4, W: 5, Ld: 6, OC: 1 },
     sizes: [{ models: 1, points: 90 }], weapons: ["pistolaPesadaMaestra", "bolterMaestro", "armaEnergiaMaestra"],
-    abilities: ["acumen", "horaGloriosa"], model: "capitan", leads: ["asalto", "fuegoPesado", "guardiaHonor"],
+    abilities: ["acumen", "horaGloriosa", "estratega"], model: "capitan", leads: ["asalto", "fuegoPesado", "guardiaHonor"],
     options: [
       { id: "plasma", name: "Pistola de plasma (en vez de la pistola pesada y el bólter)", who: "lider", replace: ["pistolaPesadaMaestra", "bolterMaestro"], with: "pistolaPlasmaMaestra", points: 0, excludes: ["volkite", "escudo"] },
       { id: "volkite", name: "Pistola volkite (en vez de la pistola pesada y el bólter)", who: "lider", replace: ["pistolaPesadaMaestra", "bolterMaestro"], with: "pistolaVolkiteMaestra", points: 0, excludes: ["plasma", "escudo"] },
@@ -791,5 +793,6 @@ export const UNIT_ABILITY_TEXT: Record<UnitAbility, { name: string; text: string
   sembrarMinas: { name: "Sembrar minas", text: "Una vez por turno, en tu fase de disparo, en vez de disparar: una unidad nueva de Spore Mines (una mina por Biovore) que se coloca entera a 48\" o menos de ella y a más de 8\" de los enemigos." },
   baliza: { name: "Baliza de teletransporte", text: "Al empezar la batalla puedes poner su baliza en la mesa (fuera de la zona rival). Con Llegada rápida y 1 PM más, llega a 3\" de la baliza (y a más de 8\" de los enemigos); la baliza se quita. Si un enemigo acaba un movimiento a 1\" o menos, la baliza se destruye." },
   opticasEspeciales: { name: "Munición y ópticas especiales", text: "Al disparar elige: sus ataques ignoran la cobertura, o marca al enemigo (a 24\" o menos) y lo ve a 6\" más de su alcance de detección. Botón en su panel." },
+  estratega: { name: "Estratega transhumano", text: "Al empezar cada ronda de batalla, si es tu señor de la guerra y no ha sido destruido, ganas 1 PM." },
   alfa: { name: "Guerrero alfa", text: "Mientras lidera una escuadra, las armas de esa escuadra tienen Sostenida 1." },
 };

@@ -2,6 +2,12 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.72 · fase 52, fidelidad a la 11.ª: señor de la guerra (#213)
+- **Señor de la guerra (#213):** cada ejército tiene uno: un personaje, que se elige en Ejércitos («Señor de la guerra», junto a la mejora). Si no se elige, es el primer personaje de la lista. Su panel lo muestra.
+- **Estratega transhumano (Captain):** al empezar cada ronda, si el Captain es tu señor de la guerra y no ha sido destruido (aunque esté en reserva), ganas 1 PM.
+- Con esto, las 29 hojas y los dos destacamentos son los de la 11.ª (Wahapedia): puntos, perfiles, armas, equipo y habilidades. Lo único que queda son los nombres de las habilidades, que siguen en español.
+- Pruebas nuevas en `tests/warlord52.test.ts`.
+
 ## 0.71 · fase 51, fidelidad a la 11.ª: Astucia alienígena y Gladius (#211–#212)
 - **Astucia alienígena (#211):** como en la 11.ª, tras el despliegue alterno, el bando que la lleva puede redesplegar hasta 3 unidades: arrastrarlas dentro de su zona o, con «A la reserva» en su panel, pasarlas a la reserva estratégica aunque se pase del límite. La barra del despliegue dice cuántas quedan; «Empezar partida» lo acaba. Ya no cambia el límite de reservas al hacer la lista. La IA no la usa.
 - **Gladius (#212):** revisado contra la 11.ª. La regla (Disciplina del Códice), las doctrinas, las cuatro mejoras y las seis estratagemas ya coincidían. Lo único distinto: *Tácticas de respuesta* vale también para unidades montadas (Outrider Squad).

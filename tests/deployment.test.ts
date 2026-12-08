@@ -28,7 +28,8 @@ test("Empezar partida pasa al mando de la ronda 1 sin ganar PM extra", () => {
   assert.equal(bus.state.phase, "mando");
   assert.equal(bus.state.turn, 1);
   assert.equal(bus.state.active, 0);
-  assert.deepEqual(bus.state.cp, [1, 1]);
+  // 1 PM inicial; la Legión, 1 más por el Estratega transhumano (su Captain es el señor de la guerra)
+  assert.deepEqual(bus.state.cp, [2, 1]);
   bus.undo();
   assert.equal(bus.state.phase, "despliegue");
 });

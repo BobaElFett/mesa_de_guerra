@@ -1,7 +1,8 @@
 import { rollDice } from "../core/rng";
 import { LAST_ARRIVAL_ROUND, loseLateReserves } from "./reserves";
 import { note } from "./history";
-import { firstPlayer, GameState, secondPlayer } from "../core/state";
+import { firstPlayer, GameState, PLAYERS, secondPlayer } from "../core/state";
+import { DATASHEETS } from "./datasheets";
 import { runMoraleTests } from "./morale";
 import { determineControl, scoreObjectives, updateSecured } from "./missions";
 import { primaryEndBattle, primaryEndCommand, primaryEndTurn, primaryStartBattle, primaryStartTurn } from "./primaries";
@@ -31,11 +32,28 @@ export const PHASE_INFO: Record<Phase, { name: string; hint: string }> = {
   combate: { name: "Combate", hint: "Primero las que cargaron; luego se alternan. Agrupar 3\", golpear, consolidar 3\"." },
 };
 
+/**
+ * Estratega transhumano (11.ª, Captain): al empezar la ronda, quien tenga como señor de la guerra una
+ * miniatura con la habilidad, y no destruida (07.01: aunque esté en reserva), gana 1 PM.
+ */
+export function transhumanStrategist(s: GameState) {
+  for (const u of s.units) {
+    if (!u.warlord || !DATASHEETS[u.datasheet].abilities.includes("estratega")) continue;
+    const alive = s.pieces.some((p) => p.unit === u.id) || (s.reserves ?? []).some((p) => p.unit === u.id);
+    if (!alive) continue;
+    const me = PLAYERS.indexOf(u.faction) as 0 | 1;
+    s.cp = [...s.cp] as [number, number];
+    s.cp[me] += 1;
+    note(s, "turno", `Estratega transhumano: ${DATASHEETS[u.datasheet].name}, señor de la guerra, da 1 PM`, me);
+  }
+}
+
 /** Al empezar la fase de mando, los dos jugadores ganan 1 punto de mando y empieza un registro nuevo. */
 function enterCommand(s: GameState) {
   s.cp = [s.cp[0] + 1, s.cp[1] + 1];
   s.turnLog = { moves: {}, origins: {} };
   primaryStartTurn(s);
+  if (s.rulesMode && s.active === firstPlayer(s)) transhumanStrategist(s);   // empieza la ronda
   if (s.rulesMode) note(s, "turno", `Ronda ${s.turn}: turno ${s.active === 0 ? "de la Legión Astral" : "del Enjambre"} (PM ${s.cp[s.active]})`);
   if (s.rulesMode) healLedSquads(s);
   if (s.rulesMode) runMoraleTests(s);
@@ -119,6 +137,7 @@ function startBattle(s: GameState) {
   primaryStartTurn(s);
   drawSecondaries(s);
   if (s.rulesMode) { if (!s.adaptation) s.adaptation = bestAdaptation(s); selectDoctrine(s); adaptiveBiology(s); }
+  if (s.rulesMode) transhumanStrategist(s);   // empieza la ronda 1
 }
 
 /** Salta al turno del otro jugador, a su fase de mando. En mesa libre no hay límite de rondas. */

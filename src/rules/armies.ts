@@ -26,7 +26,20 @@ export interface ArmyEntry {
   /** Mejora del destacamento (11.ª), solo personajes. */
   enhancement?: EnhancementId;
 }
-export interface ArmyList { name?: string; units: ArmyEntry[] }
+export interface ArmyList {
+  name?: string;
+  units: ArmyEntry[];
+  /** Señor de la guerra (11.ª): índice de la entrada; si no se dice, el primer personaje de la lista. */
+  warlord?: number;
+}
+
+/** El señor de la guerra de la lista: el elegido si es un personaje; si no, el primer personaje (o la primera unidad). */
+export function warlordIndex(list: ArmyList): number {
+  const isChar = (i: number) => !!DATASHEETS[list.units[i]?.datasheet]?.character;
+  if (list.warlord !== undefined && list.warlord < list.units.length && (isChar(list.warlord) || !list.units.some((_, i) => isChar(i)))) return list.warlord;
+  const c = list.units.findIndex((_, i) => isChar(i));
+  return c >= 0 ? c : 0;
+}
 
 /** Tamaño de partida por defecto: Incursión de la 11.ª edición (fase 30). */
 export const POINTS_LIMIT = 1000;
@@ -159,6 +172,7 @@ export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mi
       if (cost !== unitPoints(b.ds, b.u.models)) unit.points = cost;   // equipo de pago o 3.ª unidad igual
       if (b.u.veteran) unit.veteran = true;
       if (b.u.enhancement) unit.enhancement = b.u.enhancement;
+      if (b.i === warlordIndex(list)) unit.warlord = true;
       unit.entry = b.i;
       if (b.attached) unit.attachedTo = unitIdOf.get(b.u.leads!);
       unitIdOf.set(b.i, unit.id);

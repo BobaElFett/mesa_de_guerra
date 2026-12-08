@@ -9,7 +9,7 @@ import { AiLevel, saveSettings, settings } from "../ai/settings";
 import { CommandBus } from "../core/commands";
 import { Faction, FACTIONS } from "../core/state";
 import { DATASHEETS, DatasheetId, optionPoints, unitPoints } from "../rules/datasheets";
-import { ArmyList, entryPoints, listPoints, validateList, POINTS_LIMIT, TEST_LEGION, TEST_SWARM, testLists } from "../rules/armies";
+import { ArmyList, entryPoints, listPoints, validateList, POINTS_LIMIT, TEST_LEGION, TEST_SWARM, testLists, warlordIndex } from "../rules/armies";
 import { modal } from "./modal";
 
 // Diálogo «Ejércitos»: una lista por bando con las hojas de datos de ese bando, puntos,
@@ -197,6 +197,12 @@ export class ArmyDialog {
 
   private change(e: Event) {
     const t = e.target as HTMLSelectElement;
+    if (t.dataset.warlord !== undefined) {
+      const [f, i] = t.dataset.warlord.split("|");
+      this.lists[f as Faction].warlord = Number(i);
+      this.render();
+      return;
+    }
     if (t.dataset.enh !== undefined) {
       const [f, i] = t.dataset.enh.split("|");
       const u = this.lists[f as Faction].units[Number(i)];
@@ -321,10 +327,12 @@ function embarkPick(list: ArmyList, f: Faction, i: number): string {
 function enhancementPick(list: ArmyList, f: Faction, i: number): string {
   const u = list.units[i], ds = DATASHEETS[u.datasheet];
   if (!ds?.character) return "";
+  // Señor de la guerra (11.ª): uno de los personajes
+  const wl = `<label class="reserve-pick" title="Señor de la guerra: un personaje de tu ejército. El Captain, si lo es, da 1 PM al empezar cada ronda (Estratega transhumano)."><input type="radio" name="warlord-${f}" data-warlord="${f}|${i}"${warlordIndex(list) === i ? " checked" : ""}> Señor de la guerra</label>`;
   const taken = new Set(list.units.filter((x, j) => j !== i && x.enhancement).map((x) => x.enhancement));
   const opts = ENHANCEMENT_IDS.filter((id) => ENHANCEMENTS[id].faction === f && ENHANCEMENTS[id].who(ds) && !taken.has(id));
-  if (!opts.length && !u.enhancement) return "";
+  if (!opts.length && !u.enhancement) return wl;
   const title = u.enhancement ? ENHANCEMENTS[u.enhancement].text : "Mejora del destacamento (Gladius o Flota de invasión), solo para personajes";
   return `<label class="reserve-pick" title="${title.replace(/"/g, "&quot;")}">Mejora <select data-enh="${f}|${i}"><option value="">—</option>`
-    + opts.map((id) => `<option value="${id}"${u.enhancement === id ? " selected" : ""}>${ENHANCEMENTS[id].name} (+${ENHANCEMENTS[id].points})</option>`).join("") + `</select></label>`;
+    + opts.map((id) => `<option value="${id}"${u.enhancement === id ? " selected" : ""}>${ENHANCEMENTS[id].name} (+${ENHANCEMENTS[id].points})</option>`).join("") + `</select></label>` + wl;
 }

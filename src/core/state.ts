@@ -88,6 +88,8 @@ export interface Unit {
   domeUntil?: number;
   /** Munición y ópticas especiales (11.ª, Eliminators): marcar al objetivo en vez de ignorar la cobertura. */
   opticsMark?: boolean;
+  /** Señor de la guerra (11.ª). */
+  warlord?: boolean;
   /** El jugador no quiere que haga sola sus reacciones (oleadas, Horrores acechantes). */
   restrain?: boolean;
   /** Muerte desde abajo (11.ª, Raveners): vuelve a la reserva al acabar el turno del rival. */

@@ -74,6 +74,7 @@ function singleCard(s: GameState, uid: string, inFormation = false): string {
     unit.faction === "legion" && s.unitDoctrines?.[uid] ? `<span class="badge lead" title="Doctrina propia (Estrategia adaptativa o Perspicacia estratégica): ${DOCTRINES[s.unitDoctrines[uid]].text}">${DOCTRINES[s.unitDoctrines[uid]].name} (propia)</span>` : "",
     (() => { const a = adaptationOf(s, uid); return a ? `<span class="badge${s.unitAdaptations?.[uid] ? " lead" : ""}" title="Flota de invasión: ${ADAPTATIONS[a].text}">${ADAPTATIONS[a].name}</span>` : ""; })(),
     unit.enhancement ? `<span class="badge lead" title="${ENHANCEMENTS[unit.enhancement].text}">${ENHANCEMENTS[unit.enhancement].name}</span>` : "",
+    unit.warlord ? `<span class="badge lead" title="Señor de la guerra${ds.abilities.includes("estratega") ? ": Estratega transhumano, 1 PM al empezar cada ronda" : ""}">Señor de la guerra</span>` : "",
     (unit.domeUntil ?? 0) > turnIndex(s) ? `<span class="badge lead" title="${UNIT_ABILITY_TEXT.cupula.text}">Cúpula 4+</span>` : "",
     leaderBadge(s, uid),
   ].join("");
