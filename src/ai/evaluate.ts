@@ -1,5 +1,5 @@
 import { SECONDARIES } from "../rules/secondaries";
-import { unitCost as costOf } from "../rules/datasheets";
+import { unitCost as costOf, pieceW } from "../rules/datasheets";
 import { conditionHitMod } from "../rules/conditions";
 import { meleeWeaponIds, pieceWeaponIds } from "../rules/datasheets";
 import { BASE_RADIUS, GameState, Piece, PLAYERS } from "../core/state";
@@ -107,8 +107,8 @@ export function unitCost(s: GameState, unitId: string): number {
 export function woundsLeft(s: GameState, unitId: string): number {
   const u = s.units.find((x) => x.id === unitId);
   if (!u) return 0;
-  const W = DATASHEETS[u.datasheet].profile.W;
-  return s.pieces.filter((p) => p.unit === unitId).reduce((n, p) => n + W - (p.damage ?? 0), 0);
+  const ds = DATASHEETS[u.datasheet];
+  return s.pieces.filter((p) => p.unit === unitId).reduce((n, p) => n + pieceW(ds, p) - (p.damage ?? 0), 0);
 }
 
 /** Valor en puntos de cada herida de la unidad. */

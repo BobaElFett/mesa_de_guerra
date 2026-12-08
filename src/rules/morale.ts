@@ -4,7 +4,7 @@ import { attachedGroup, formation, ledBy } from "./leaders";
 import { note, unitName } from "./history";
 import { GameState, PLAYERS } from "../core/state";
 import { rollDice } from "../core/rng";
-import { DATASHEETS } from "./datasheets";
+import { DATASHEETS, pieceW } from "./datasheets";
 import { disc, gap } from "./geometry";
 import { unitModels } from "./movement";
 
@@ -41,7 +41,7 @@ export function belowHalf(s: GameState, unitId: string): boolean {
   if (!models.length) return false;
   const start = units.reduce((n, u) => n + u.startingModels, 0);
   if (start === 1) {
-    const W = DATASHEETS[units[0].datasheet].profile.W;
+    const W = pieceW(DATASHEETS[units.find((u) => u.id === models[0].unit)!.datasheet], models[0]);
     return W - (models[0].damage ?? 0) <= W / 2;
   }
   return models.length <= start / 2;

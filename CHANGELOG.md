@@ -2,6 +2,17 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.67 · fase 47, fidelidad a la 11.ª: habilidades de la Legión (#194–#198)
+Segunda fase de la revisión contra las hojas de la 11.ª: las habilidades de la Legión que faltaban o hacían otra cosa.
+- **Escudo de reliquia (#194):** nueva opción del Captain, en vez del bólter maestro: +1 herida (6). El panel, las barras de vida, el reparto de heridas, la moral y la IA cuentan las heridas de cada miniatura con su equipo.
+- **Perspicacia estratégica (#195, Captain):** en tu mando, una doctrina de combate para la unidad del capitán (y la escuadra que acompaña), además de la del ejército; no gasta los usos por partida. Botones junto a los de la doctrina; la IA la elige sola (táctica si está trabada; si no, asalto, o devastadora si el ejército ya está en asalto).
+- **Techmarine (#196):** *Bendiciones del Omnissiah* pasa a la fase de movimiento: cura D3 a un vehículo propio a 3" y, hasta tu siguiente movimiento, ese vehículo ignora los modificadores negativos para impactar y herir (antes, solo curaba en el mando). A 3" de un vehículo propio tiene *Operativo solitario*.
+- **Librarian (#197):** *Capucha psíquica* (su unidad tiene No hay dolor 4+ contra ataques psíquicos) y *Velo del tiempo* (al avanzar, tirada psíquica: con un 1 queda desmoralizada; el avance pasa a ser 6").
+- **Intercessor Squad y Rhino (#198):** *Pilar táctico* (empiezan acciones aunque estén trabados o desmoralizados, y la acción no les impide disparar) y *Humo velado* (el Rhino recibe Cortina de humo aunque ya se haya usado en la fase, por 1 PM más; la ventana sigue abierta para él).
+- Ya coincidían: Hora gloriosa, Honor de la compañía, Alzar el estandarte, Botiquín, Guardia de la hoja, Martillo de ira, Disciplina bólter, Ópticas, Capas camaleónicas, Sabiduría de los antiguos, Furia de la Primera, Asalto a todo gas, Destructor y Cúpula de fuerza.
+- Queda: la Baliza de teletransporte de los Terminators, la elección de las Ópticas de los Eliminators (marcar a un enemigo) y el Estratega transhumano (no hay señor de la guerra).
+- Pruebas nuevas en `tests/legion47.test.ts`.
+
 ## 0.66 · fase 46, fidelidad a la 11.ª: perfiles y equipo (#190–#193)
 Primera fase de la auditoría contra las hojas de datos de la 11.ª (Wahapedia, diciembre de 2026): a partir de ahora los puntos, perfiles, armas y habilidades son los del juego, sin balance propio. Perfiles, puntos y atributos ya coincidían casi en todo; lo que faltaba era esto:
 - **Armas con varios perfiles (#190, 11.ª 04.01.03):** pistolas de plasma (estándar o sobrecarga, Peligrosa), rifle bólter (saturación o fuego concentrado: 1 ataque F6 D2, Pesada), lanzagranadas (fragmentación o perforante F10 D3), cañón de plasma pesado (sobrecarga F10 FP−3 D3), lanzamisiles y ciclón (fragmentación o perforante), golpe mental (concentrado: D3+3 ataques FP−2, Devastadora y Peligrosa) y puño sierra. Cada vez que se elige el arma se ataca con un perfil: en el panel de ataque marcar uno desmarca el otro (de entrada, el primero), y disparar con uno gasta el arma esa fase. En combate se elige solo el mejor contra el objetivo. El panel de la unidad y el Códice muestran todos los perfiles.

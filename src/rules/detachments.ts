@@ -60,6 +60,26 @@ export function selectDoctrine(s: GameState) {
   if (pick && s.turn <= DOCTRINE_ORDER.length && DOCTRINE_ORDER[s.turn - 1] !== null) setDoctrine(s, pick);
 }
 
+/** Perspicacia estratégica (11.ª, Captain): ¿por qué no puede elegir ahora una doctrina propia? */
+export function acumenBlocked(s: GameState, unitId: string): string | null {
+  const u = s.units.find((x) => x.id === unitId);
+  if (!u || !s.rulesMode || s.gameOver) return "Solo en modo reglas.";
+  if (!DATASHEETS[u.datasheet].abilities.includes("acumen")) return "No tiene Perspicacia estratégica.";
+  if (PLAYERS[s.active] !== u.faction || s.phase !== "mando") return "Solo en tu fase de mando.";
+  if (!unitModels(s, unitId).length) return "No está en la mesa.";
+  return null;
+}
+
+/** Perspicacia estratégica: activa una doctrina para su unidad hasta su siguiente mando (muta `s`). */
+export function setAcumen(s: GameState, unitId: string, d: DoctrineId | null): boolean {
+  if (acumenBlocked(s, unitId)) return false;
+  const all = { ...(s.unitDoctrines ?? {}) };
+  if (d) all[unitId] = d; else delete all[unitId];
+  s.unitDoctrines = all;
+  if (d) note(s, "turno", `${DATASHEETS[s.units.find((x) => x.id === unitId)!.datasheet].name}: Perspicacia estratégica, ${DOCTRINES[d].name.toLowerCase()} para su unidad`, s.active);
+  return true;
+}
+
 /** ¿Tiene esta unidad de la Legión activa la doctrina? (la del ejército, la suya o Adepto del Códice) */
 export function doctrine(s: GameState, unitId: string, d: DoctrineId): boolean {
   const u = s.units.find((x) => x.id === unitId);

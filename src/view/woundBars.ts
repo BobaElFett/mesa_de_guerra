@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { GameState } from "../core/state";
-import { DATASHEETS } from "../rules/datasheets";
+import { DATASHEETS, pieceW } from "../rules/datasheets";
 import type { PiecesView } from "./piecesView";
 
 // Vida de las miniaturas dañadas: una barra con las heridas que le quedan («3/11») flota sobre
@@ -14,7 +14,7 @@ export function woundedModels(s: GameState): { id: string; left: number; max: nu
     const u = s.units.find((x) => x.id === p.unit);
     const ds = u ? DATASHEETS[u.datasheet] : undefined;
     if (!ds) continue;
-    const max = ds.profile.W;
+    const max = pieceW(ds, p);
     const left = Math.max(0, max - (p.damage ?? 0));
     if (left > 0 && left < max) out.push({ id: p.id, left, max });
   }

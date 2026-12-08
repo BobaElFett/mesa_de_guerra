@@ -36,7 +36,7 @@ function enterCommand(s: GameState) {
   s.turnLog = { moves: {}, origins: {} };
   primaryStartTurn(s);
   if (s.rulesMode) note(s, "turno", `Ronda ${s.turn}: turno ${s.active === 0 ? "de la Legión Astral" : "del Enjambre"} (PM ${s.cp[s.active]})`);
-  if (s.rulesMode) { healLedSquads(s); repairVehicles(s); }
+  if (s.rulesMode) healLedSquads(s);
   if (s.rulesMode) runMoraleTests(s);
   if (s.rulesMode) { selectDoctrine(s); shadowInTheWarp(s); adaptiveBiology(s); if (s.active === 1) s.unitAdaptations = {}; }
   scoreObjectives(s, "inicio");
@@ -47,7 +47,7 @@ function enterCommand(s: GameState) {
 function enterMovement(s: GameState) {
   const f = s.active === 0 ? "legion" : "swarm";
   s.turnLog.origins = Object.fromEntries(s.pieces.filter((p) => p.faction === f).map((p) => [p.id, [p.x, p.z]]));
-  if (s.rulesMode) forceDomes(s);
+  if (s.rulesMode) { forceDomes(s); repairVehicles(s); }
 }
 
 /** Pasa a la fase siguiente (muta `s`, que ya es una copia). */

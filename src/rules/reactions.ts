@@ -63,6 +63,8 @@ export function resolveReactionWindow(s: GameState, choice?: ReactionOption): Re
   if (choice && WINDOW_STRATS[r.kind].includes(choice.id)) {
     if (!applyStratagem(s, choice.id, choice.unit, choice.target)) note(s, "estratagema", `No se pudo usar ${STRATAGEMS[choice.id].name}`, r.player);
     if (choice.id === "humo") s.turnLog.smoke = [...(s.turnLog.smoke ?? []), choice.unit];
+    // Humo velado (Rhino): la ventana sigue abierta mientras quede otra Cortina de humo que usar
+    if (choice.id === "humo" && reactionOptions(s, r.kind, r.player).some((o) => o.id === "humo")) return null;
   }
   s.reaction = null;
   // La ventana «objetivo» se abre una vez por atacante y objetivo en cada fase

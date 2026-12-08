@@ -16,7 +16,7 @@ import { ActionId, cancelActions, startAction } from "../rules/operations";
 import { openTargetReaction } from "../rules/reactions";
 import { attackTarget, shootingOptions } from "../rules/shooting";
 import { fightOptions, unfought } from "../rules/melee";
-import { AdaptationId, DoctrineId, setAdaptation, setDoctrine } from "../rules/detachments";
+import { AdaptationId, DoctrineId, setAcumen, setAdaptation, setDoctrine } from "../rules/detachments";
 import { formation } from "../rules/leaders";
 import { GameState, BOARD, cloneState, createInitialState, TerrainKind, TerrainPiece, TERRAIN, PLAYERS } from "./state";
 import { rollDice } from "./rng";
@@ -70,6 +70,8 @@ export type Command =
   /** Estratagema: gasta PM y da su efecto a una unidad del jugador activo. */
   | { type: "stratagem"; id: StratId; unit: string; target?: string; choice?: string }
   | { type: "setDoctrine"; doctrine: DoctrineId | null }
+  /** Perspicacia estratégica (11.ª): doctrina propia de la unidad del capitán. */
+  | { type: "unitDoctrine"; unit: string; doctrine: DoctrineId | null }
   | { type: "setAdaptation"; adaptation: AdaptationId }
   | { type: "psychic"; unit: string; target: string }
   /** Una unidad en reserva llega a la mesa con centro en (x, z) (#56). */
@@ -252,6 +254,17 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
         move.advance = d;
         s.rolls.push({ player: s.active, turn: s.turn, sides: 6, results: [d] });
         if (s.rulesMode) note(s, "mover", `${unitName(s, cmd.unit)} avanza: D6 = ${d}`);
+        // Velo del tiempo (11.ª, Librarian): tirada psíquica; con un 1 queda desmoralizada, y el avance es un 6
+        const seer = formation(s, cmd.unit).find((id) => (DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].abilities as string[]).includes("velo"));
+        const unit = s.units.find((u) => u.id === cmd.unit)!;
+        if (s.rulesMode && seer && d < 6 && !unit.shocked) {
+          const [[p], r2] = rollDice(s.rng, 1, 6);
+          s.rng = r2;
+          s.rolls.push({ player: s.active, turn: s.turn, sides: 6, results: [p] });
+          move.advance = 6;
+          if (p === 1) for (const id of formation(s, cmd.unit)) s.units.find((u) => u.id === id)!.shocked = true;
+          note(s, "mover", `Velo del tiempo (tirada psíquica ${p}): el avance pasa a ser 6"${p === 1 ? `; ${unitName(s, cmd.unit)} queda desmoralizada` : ""}`);
+        }
       }
       for (const u of formation(s, cmd.unit)) s.turnLog.moves[u] = move;   // el líder y su escuadra, juntos
       if (s.rulesMode && cmd.kind === "retirarse") desperateEscape(s, cmd.unit);   // 11.ª: si está desmoralizada
@@ -311,6 +324,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       break;
     }
     case "setDoctrine": setDoctrine(s, cmd.doctrine); break;
+    case "unitDoctrine": setAcumen(s, cmd.unit, cmd.doctrine); break;
     case "setAdaptation": setAdaptation(s, cmd.adaptation); break;
     case "psychic": {
       applyPsychic(s, cmd.unit, cmd.target);

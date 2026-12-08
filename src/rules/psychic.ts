@@ -1,7 +1,7 @@
 import { formationModels, isGuarded } from "./leaders";
 import { GameState, PLAYERS } from "../core/state";
 import { rollDice } from "../core/rng";
-import { DATASHEETS, WEAPONS } from "./datasheets";
+import { DATASHEETS, WEAPONS, pieceW } from "./datasheets";
 import { disc, gap, sight } from "./geometry";
 import { note, unitName } from "./history";
 import { recordCasualties } from "./missions";
@@ -72,7 +72,7 @@ function perils(s: GameState, unitId: string) {
   const p = unitModels(s, unitId)[0];
   if (!p) return;
   const u = s.units.find((x) => x.id === unitId)!;
-  const W = DATASHEETS[u.datasheet].profile.W;
+  const W = pieceW(DATASHEETS[u.datasheet], p);
   const dead = (p.damage ?? 0) + 1 >= W;
   note(s, "baja", `Peligros de la disformidad: ${unitName(s, unitId)} sufre 1 herida mortal${dead ? " y cae" : ""}`);
   recordDamage(s, null, unitId, 1, dead ? 1 : 0);

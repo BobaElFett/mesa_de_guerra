@@ -183,7 +183,16 @@ function hiveWill(s: GameState, unitId: string): boolean {
 
 /** Lo que cuesta ahora la estratagema en esta unidad. */
 export function stratCost(s: GameState, id: StratId, unitId: string): number {
-  return Math.max(0, STRATAGEMS[id].cost - (hiveWill(s, unitId) ? 1 : 0));
+  return Math.max(0, STRATAGEMS[id].cost - (hiveWill(s, unitId) ? 1 : 0) + (veilingSmoke(s, id, unitId) ? 1 : 0));
+}
+
+/** Humo velado (11.ª, Rhino): Cortina de humo ya usada esta fase por su bando, pero la puede recibir por 1 PM más. */
+function veilingSmoke(s: GameState, id: StratId, unitId: string): boolean {
+  if (id !== "humo") return false;
+  const u = s.units.find((x) => x.id === unitId);
+  if (!u || !DATASHEETS[u.datasheet].abilities.includes("humoVelado")) return false;
+  const me = ownerOf(s, unitId);
+  return thisPhase(s).some((x) => x.id === "humo" && ownerOf(s, x.unit) === me);
 }
 
 /** El jugador (0/1) que manda la unidad. */
@@ -220,7 +229,7 @@ export function stratBlocked(s: GameState, id: StratId, unitId: string): string 
     } }
   else if (s.phase !== st.phase) return `Solo en la fase de ${st.phase}.`;
   const used = thisPhase(s);
-  if (used.some((x) => x.id === id && ownerOf(s, x.unit) === me)) return "Ya usada esta fase.";
+  if (used.some((x) => x.id === id && ownerOf(s, x.unit) === me) && !veilingSmoke(s, id, unitId)) return "Ya usada esta fase.";
   if (st.oncePerBattle && (s.oncePerBattle?.[me] ?? []).includes(id)) return "Ya usada en esta partida.";
   if (used.some((x) => formation(s, unitId).includes(x.unit))) return "Esta unidad ya ha recibido una estratagema esta fase.";
   if (s.cp[me] < stratCost(s, id, unitId)) return "No quedan PM.";

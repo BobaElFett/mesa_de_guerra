@@ -5,12 +5,12 @@ import { primaryAction } from "../rules/primaries";
 import { previewAttacks, chance2d6, expectText } from "../rules/preview";
 import { outcome } from "../rules/missions";
 import { adjustingArrival, arrivalBlocked, ENEMY_ZONE_ROUND, groupDeepStrikes, reserveUnits, LAST_ARRIVAL_ROUND } from "../rules/reserves";
-import { pieceWeaponIds, unitCost, abilityLabel, withProfiles } from "../rules/datasheets";
+import { pieceW, pieceWeaponIds, unitCost, abilityLabel, withProfiles } from "../rules/datasheets";
 import { isPsyker, powerOf, psychicBlocked } from "../rules/psychic";
 import { CHOICE_NAME, hasStrat, STRAT_IDS, StratId, STRATAGEMS, stratBlocked, stratCost } from "../rules/stratagems";
 import { formation, underCommand } from "../rules/leaders";
 import { DOCTRINES, turnIndex } from "../rules/eleventh";
-import { ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
+import { acumenBlocked, ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
 import { CommandBus } from "../core/commands";
 import { Faction, FACTIONS, GameState, PLAYERS, RollRecord, TERRAIN } from "../core/state";
 import { PHASES, PHASE_INFO, MAX_ROUNDS, Phase } from "../rules/turn";
@@ -59,14 +59,16 @@ function selectionHint(s: GameState, selected: Set<string>, uid: string): string
 function singleCard(s: GameState, uid: string, inFormation = false): string {
   const unit = s.units.find((u) => u.id === uid);
   if (!unit) return "";
-  const ds = DATASHEETS[unit.datasheet], P = ds.profile;
-  const alive = s.pieces.filter((p) => p.unit === uid).length;
+  const ds = DATASHEETS[unit.datasheet];
+  const one = s.pieces.filter((p) => p.unit === uid);
+  const P = one.length === 1 && one[0].bonusW ? { ...ds.profile, W: pieceW(ds, one[0]) } : ds.profile;   // Escudo de reliquia
+  const alive = one.length;
   const badges = [
     unit.shocked ? `<span class="badge bad">Desmoralizada</span>` : "",
     belowHalf(s, uid) && !unit.shocked ? `<span class="badge warnb">A la mitad o menos</span>` : "",
     unit.faction === "swarm" && inSynapse(s, uid) ? `<span class="badge syn" title="${UNIT_ABILITY_TEXT.sinaptico.text}">En sinapsis</span>` : "",
     unit.faction === "legion" && s.rulesMode && s.doctrine ? `<span class="badge" title="${DOCTRINES[s.doctrine].text}">${DOCTRINES[s.doctrine].name}</span>` : "",
-    unit.faction === "legion" && s.unitDoctrines?.[uid] ? `<span class="badge lead" title="Estrategia adaptativa: ${DOCTRINES[s.unitDoctrines[uid]].text}">${DOCTRINES[s.unitDoctrines[uid]].name} (propia)</span>` : "",
+    unit.faction === "legion" && s.unitDoctrines?.[uid] ? `<span class="badge lead" title="Doctrina propia (Estrategia adaptativa o Perspicacia estratégica): ${DOCTRINES[s.unitDoctrines[uid]].text}">${DOCTRINES[s.unitDoctrines[uid]].name} (propia)</span>` : "",
     (() => { const a = adaptationOf(s, uid); return a ? `<span class="badge${s.unitAdaptations?.[uid] ? " lead" : ""}" title="Flota de invasión: ${ADAPTATIONS[a].text}">${ADAPTATIONS[a].name}</span>` : ""; })(),
     unit.enhancement ? `<span class="badge lead" title="${ENHANCEMENTS[unit.enhancement].text}">${ENHANCEMENTS[unit.enhancement].name}</span>` : "",
     (unit.domeUntil ?? 0) > turnIndex(s) ? `<span class="badge lead" title="${UNIT_ABILITY_TEXT.cupula.text}">Cúpula 4+</span>` : "",
@@ -116,7 +118,7 @@ function sheetDetails(s: GameState, uid: string): string {
   if (unit.veteran) html += `<div class="abil"><div><b style="color:#e8b84a">Veterana:</b> sobrevivió a una batalla de la campaña; repite los 1 al herir.</div></div>`;
   if (ds.abilities.length) html += `<div class="abil">${ds.abilities.map((a) => `<div><b>${UNIT_ABILITY_TEXT[a].name}:</b> ${UNIT_ABILITY_TEXT[a].text}</div>`).join("")}</div>`;
   const hurt = models.filter((p) => (p.damage ?? 0) > 0);
-  if (hurt.length) html += `<div class="dim">Heridas: ${hurt.map((p) => `${p.leader ? leaderName : p.id} ${ds.profile.W - (p.damage ?? 0)}/${ds.profile.W}`).join(" · ")}</div>`;
+  if (hurt.length) html += `<div class="dim">Heridas: ${hurt.map((p) => `${p.leader ? leaderName : p.id} ${pieceW(ds, p) - (p.damage ?? 0)}/${pieceW(ds, p)}`).join(" · ")}</div>`;
   if (s.rulesMode) {
     const t = s.turnLog, done: string[] = [];
     const mv = t.moves[uid];
@@ -343,6 +345,8 @@ export class Hud {
       if (b && !b.disabled) this.onArrive(b.dataset.arrive!);
       const d = (e.target as HTMLElement).closest("button[data-doctrine]") as HTMLButtonElement | null;
       if (d && !d.disabled) bus.dispatch({ type: "setDoctrine", doctrine: (d.dataset.doctrine || null) as DoctrineId | null });
+      const ac = (e.target as HTMLElement).closest("button[data-acumen]") as HTMLButtonElement | null;
+      if (ac) { const [u, dd] = ac.dataset.acumen!.split("|"); bus.dispatch({ type: "unitDoctrine", unit: u, doctrine: (dd || null) as DoctrineId | null }); }
       const ig = (e.target as HTMLElement).closest("button[data-ingress]") as HTMLButtonElement | null;
       if (ig) this.onIngress(ig.dataset.ingress as "place" | "cancel");
       const ro = (e.target as HTMLElement).closest("button[data-role]") as HTMLButtonElement | null;
@@ -514,6 +518,13 @@ export class Hud {
       html += `<span title="Disciplina del Códice: cada doctrina una vez por partida y una de ellas dos veces">Doctrina:</span> `
         + DOCTRINE_IDS.map((d) => `<button data-doctrine="${d}"${s.doctrine === d ? ' class="on"' : ""}${doctrineAvailable(s, d) || s.doctrine === d ? "" : " disabled"} title="${DOCTRINES[d].text} (usada ${s.doctrineUses?.[d] ?? 0} vez/veces)">${DOCTRINES[d].name.replace("Doctrina ", "")}</button>`).join(" ")
         + ` <button data-doctrine=""${!s.doctrine ? ' class="on"' : ""}>Ninguna</button> `;
+      // Perspicacia estratégica: una doctrina más para la unidad de cada capitán
+      for (const u of s.units.filter((x) => x.faction === "legion" && !acumenBlocked(s, x.id))) {
+        const cur = s.unitDoctrines?.[u.id];
+        html += `<br><span title="${UNIT_ABILITY_TEXT.acumen.text}">${DATASHEETS[u.datasheet].name} (Perspicacia):</span> `
+          + DOCTRINE_IDS.map((d) => `<button data-acumen="${u.id}|${d}"${cur === d ? ' class="on"' : ""} title="${DOCTRINES[d].text}">${DOCTRINES[d].name.replace("Doctrina ", "")}</button>`).join(" ")
+          + ` <button data-acumen="${u.id}|"${!cur ? ' class="on"' : ""}>Ninguna</button> `;
+      }
     }
     if (adaptationOpen(s) && can("swarm")) {
       html += `<span title="Flota de invasión: se elige al empezar la ronda 1 y vale toda la partida">Hiperadaptación:</span> `

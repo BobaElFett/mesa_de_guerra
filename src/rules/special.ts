@@ -6,6 +6,7 @@ import { ENGAGEMENT, onForbiddenTerrain } from "./geometry";
 import { note, unitName } from "./history";
 import { enemyModels, unitModels } from "./movement";
 import { performAttack } from "./shooting";
+import { turnIndex } from "./eleventh";
 
 // Reglas especiales de las tropas de la fase 24 (#111–#114), adaptadas a la 11.ª en la fase 30:
 // Martillo de ira, Botiquín y Bendición de la máquina.
@@ -102,21 +103,30 @@ export function devour(s: GameState, unitId: string, kills: number) {
   if (healed) note(s, "combate", `${unitName(s, unitId)} devora a sus víctimas y recupera ${healed} herida${healed === 1 ? "" : "s"}`);
 }
 
-/** Reparar (#120): al empezar tu mando, cada ingeniero cura D3 heridas a un vehículo propio a 3" o menos. */
+/**
+ * Bendiciones del Omnissiah (11.ª, Techmarine): en tu movimiento, cada uno cura D3 heridas a un vehículo propio
+ * a 3" o menos (el más dañado; si ninguno lo está, el más cercano), y hasta tu siguiente movimiento los ataques
+ * de ese vehículo ignoran los modificadores negativos para impactar y herir.
+ */
 export function repairVehicles(s: GameState) {
   for (const u of s.units) {
     if (u.faction !== PLAYERS[s.active] || !has(s, u.id, "reparar")) continue;
     const eng = unitModels(s, u.id)[0];
     if (!eng) continue;
+    const gapTo = (p: Piece) => Math.hypot(p.x - eng.x, p.z - eng.z) - BASE_RADIUS[p.model] - BASE_RADIUS[eng.model];
     const near = s.pieces
-      .filter((p) => p.faction === u.faction && p.damage && p.unit && DATASHEETS[s.units.find((x) => x.id === p.unit)!.datasheet].type === "vehiculo"
-        && Math.hypot(p.x - eng.x, p.z - eng.z) - BASE_RADIUS[p.model] - BASE_RADIUS[eng.model] <= 3)
-      .sort((a, b) => (b.damage ?? 0) - (a.damage ?? 0))[0];
+      .filter((p) => p.faction === u.faction && p.unit && DATASHEETS[s.units.find((x) => x.id === p.unit)!.datasheet].type === "vehiculo" && gapTo(p) <= 3)
+      .sort((a, b) => (b.damage ?? 0) - (a.damage ?? 0) || gapTo(a) - gapTo(b))[0];
     if (!near) continue;
-    const [d, rng] = rollDice(s.rng, 1, 3);
-    s.rng = rng;
-    const h = Math.min(near.damage!, d[0]);
-    near.damage! -= h;
-    note(s, "turno", `${unitName(s, u.id)} repara ${h} herida${h === 1 ? "" : "s"} a ${unitName(s, near.unit!)}`);
+    const veh = s.units.find((x) => x.id === near.unit)!;
+    veh.blessedUntil = turnIndex(s) + 2;
+    let h = 0;
+    if (near.damage) {
+      const [d, rng] = rollDice(s.rng, 1, 3);
+      s.rng = rng;
+      h = Math.min(near.damage, d[0]);
+      near.damage -= h;
+    }
+    note(s, "turno", `${unitName(s, u.id)} bendice a ${unitName(s, near.unit!)}${h ? ` y le repara ${h} herida${h === 1 ? "" : "s"}` : ""}: ignora los modificadores negativos al impactar y herir hasta tu siguiente movimiento`);
   }
 }

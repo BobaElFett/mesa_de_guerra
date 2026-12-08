@@ -230,7 +230,8 @@ export function applyOptions(s: GameState, unitId: string, ids: string[] = []) {
   const ps = s.pieces.filter((p) => p.unit === unitId);
   const used = new Set<string>();
   // Cambia por `to` la primera de `from` que lleve y quita las demás; con `from` vacía, la añade
-  const swap = (p: Piece, from: string | string[], to: string | string[]) => {
+  const swap = (p: Piece, from: string | string[], to: string | string[], wounds?: number) => {
+    if (wounds) p.bonusW = (p.bonusW ?? 0) + wounds;
     const cur = pieceWeaponIds(ds, p), list = [from].flat(), add = [to].flat();
     if (!list.length) { p.weapons = [...cur, ...add]; return; }
     const at = cur.findIndex((w) => list.includes(w));
@@ -241,11 +242,11 @@ export function applyOptions(s: GameState, unitId: string, ids: string[] = []) {
   for (const id of ids) {
     const o = ds.options?.find((x) => x.id === id);
     if (!o) continue;
-    if (o.who === "lider") { const lead = ps.filter((q) => q.leader); for (const p of lead.length ? lead : ps.length === 1 ? ps : []) swap(p, o.replace, o.with); }
-    else if (o.who === "todos") { for (const p of ps) swap(p, o.replace, o.with); }
+    if (o.who === "lider") { const lead = ps.filter((q) => q.leader); for (const p of lead.length ? lead : ps.length === 1 ? ps : []) swap(p, o.replace, o.with, o.wounds); }
+    else if (o.who === "todos") { for (const p of ps) swap(p, o.replace, o.with, o.wounds); }
     else {
       const p = [...ps].reverse().find((q) => !q.leader && !used.has(q.id) && carries(q, o.replace));
-      if (p) { used.add(p.id); swap(p, o.replace, o.with); }
+      if (p) { used.add(p.id); swap(p, o.replace, o.with, o.wounds); }
     }
   }
 }

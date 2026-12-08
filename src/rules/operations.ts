@@ -309,9 +309,11 @@ export function actionBlocked(s: GameState, unitId: string, id: ActionId): strin
   const def = ACTIONS[id];
   if (def.fromRound && s.turn < def.fromRound) return `Desde la ronda ${def.fromRound}.`;
   if (!unitModels(s, unitId).length) return "No está en la mesa.";
-  if (u.shocked) return "Desmoralizada.";
+  // Pilar táctico (11.ª, Intercessor Squad): trabada o desmoralizada, puede empezar la acción igual
+  const mainstay = formation(s, unitId).some((id) => DATASHEETS[s.units.find((x) => x.id === id)!.datasheet].abilities.includes("pilar"));
+  if (u.shocked && !mainstay) return "Desmoralizada.";
   if (DATASHEETS[u.datasheet].profile.OC <= 0) return "Sin CO.";
-  if (isEngaged(s, unitId)) return "Trabada en combate.";
+  if (isEngaged(s, unitId) && !mainstay) return "Trabada en combate.";
   const mv = s.turnLog.moves[unitId];
   if (mv?.kind === "avanzar" || mv?.kind === "retirarse") return mv.kind === "avanzar" ? "Ha avanzado este turno." : "Se ha retirado este turno.";
   if (runs(s).some((r) => formation(s, unitId).includes(r.unit))) return "Ya ha empezado una acción este turno.";
@@ -340,7 +342,8 @@ export function startAction(s: GameState, unitId: string, id: ActionId, choice?:
   const p = PLAYERS.indexOf(s.units.find((x) => x.id === unitId)!.faction) as 0 | 1;
   const run: ActionRun = { unit: unitId, id, objective: c.objective, area: c.area, target: c.target, state: "curso", player: p };
   s.turnLog.actions = [...runs(s), run];
-  note(s, "pv", `${unitName(s, unitId)} empieza la acción ${ACTIONS[id].name}${c.label ? ` (${c.label})` : ""}: este turno no dispara ni carga`, p);
+  const mainstay = formation(s, unitId).some((x) => DATASHEETS[s.units.find((y) => y.id === x)!.datasheet].abilities.includes("pilar"));
+  note(s, "pv", `${unitName(s, unitId)} empieza la acción ${ACTIONS[id].name}${c.label ? ` (${c.label})` : ""}: ${mainstay ? "este turno no carga (Pilar táctico: puede disparar)" : "este turno no dispara ni carga"}`, p);
   if (ACTIONS[id].now) finish(s, run);
   return true;
 }

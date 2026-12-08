@@ -1,7 +1,7 @@
 import { emergencyDisembark, passengers } from "./transports";
 import { BASE_RADIUS, GameState, Piece, PLAYERS } from "../core/state";
 import { rollDice } from "../core/rng";
-import { DATASHEETS, Dice, hasAbility, Weapon } from "./datasheets";
+import { DATASHEETS, Dice, hasAbility, Weapon, pieceW } from "./datasheets";
 import { rollDiceExpr, SeededDice } from "./attack";
 import { note, unitName } from "./history";
 import { recordCasualties } from "./missions";
@@ -39,7 +39,7 @@ export function mortalWounds(s: GameState, unitId: string, n: number, why: strin
   while (left > 0) {
     const ms = formationModels(s, unitId).sort((a, b) => (dsOf(a).character ? 1 : 0) - (dsOf(b).character ? 1 : 0) || (b.damage ?? 0) - (a.damage ?? 0));
     if (!ms.length) break;
-    const p = ms[0], W = dsOf(p).profile.W;
+    const p = ms[0], W = pieceW(dsOf(p), p);
     const take = Math.min(left, W - (p.damage ?? 0));
     p.damage = (p.damage ?? 0) + take;
     left -= take;

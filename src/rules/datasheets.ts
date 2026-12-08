@@ -93,7 +93,9 @@ export type UnitAbility =
   // Habilidades de ficha de la 11.ª edición (fase 30)
   | "horaGloriosa" | "destructor" | "guardiaHoja" | "alzarEstandarte" | "opticas" | "disciplina" | "sabiduria"
   | "furiaPrimera" | "cupula" | "aceleron" | "embate" | "voluntadColmena" | "neurocitos" | "solitario" | "tentaculos"
-  | "gritoMortal" | "espectaculo" | "minaFlotante" | "depredadores" | "alfa" | "camaleon";
+  | "gritoMortal" | "espectaculo" | "minaFlotante" | "depredadores" | "alfa" | "camaleon"
+  // Fidelidad a la 11.ª (fase 47)
+  | "acumen" | "solitarioVehiculo" | "capucha" | "velo" | "pilar" | "humoVelado";
 
 /**
  * Equipo opcional (#63): cambia un arma por otra en el líder, en una miniatura normal o en todas.
@@ -117,6 +119,8 @@ export interface WargearOption {
   excludes?: string[];
   /** Cupo «una por cada N miniaturas»: las opciones con la misma clave suman como mucho eso. */
   quota?: { key: string; per: number };
+  /** Equipo que no es un arma (Escudo de reliquia): heridas de más para quien lo lleva. */
+  wounds?: number;
 }
 
 export interface Datasheet {
@@ -347,10 +351,11 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "capitan", keywords: ["explosivos"], name: "Captain", faction: "legion", character: true, type: "infanteria",
     profile: { M: 6, T: 5, Sv: 3, Inv: 4, W: 5, Ld: 6, OC: 1 },
     sizes: [{ models: 1, points: 90 }], weapons: ["pistolaPesadaMaestra", "bolterMaestro", "armaEnergiaMaestra"],
-    abilities: ["horaGloriosa"], model: "capitan", leads: ["asalto", "fuegoPesado", "guardiaHonor"],
+    abilities: ["acumen", "horaGloriosa"], model: "capitan", leads: ["asalto", "fuegoPesado", "guardiaHonor"],
     options: [
-      { id: "plasma", name: "Pistola de plasma (en vez de la pistola pesada y el bólter)", who: "lider", replace: ["pistolaPesadaMaestra", "bolterMaestro"], with: "pistolaPlasmaMaestra", points: 0, excludes: ["volkite"] },
-      { id: "volkite", name: "Pistola volkite (en vez de la pistola pesada y el bólter)", who: "lider", replace: ["pistolaPesadaMaestra", "bolterMaestro"], with: "pistolaVolkiteMaestra", points: 0, excludes: ["plasma"] },
+      { id: "plasma", name: "Pistola de plasma (en vez de la pistola pesada y el bólter)", who: "lider", replace: ["pistolaPesadaMaestra", "bolterMaestro"], with: "pistolaPlasmaMaestra", points: 0, excludes: ["volkite", "escudo"] },
+      { id: "volkite", name: "Pistola volkite (en vez de la pistola pesada y el bólter)", who: "lider", replace: ["pistolaPesadaMaestra", "bolterMaestro"], with: "pistolaVolkiteMaestra", points: 0, excludes: ["plasma", "escudo"] },
+      { id: "escudo", name: "Escudo de reliquia (en vez del bólter; +1 herida)", who: "lider", replace: "bolterMaestro", with: [], points: 0, wounds: 1, excludes: ["plasma", "volkite"] },
       { id: "puno", name: "Puño de energía (en vez del arma de energía)", who: "lider", replace: "armaEnergiaMaestra", with: "punoEnergiaMaestro", points: 0 },
     ],
   },
@@ -379,7 +384,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "ingeniero", keywords: ["explosivos"], name: "Techmarine", faction: "legion", character: true, type: "infanteria",
     profile: { M: 6, T: 5, Sv: 2, W: 4, Ld: 6, OC: 1 },
     sizes: [{ models: 1, points: 55 }], weapons: ["bolterForja", "pistolaGrav", "hachaServobrazo"],
-    abilities: ["reparar"], model: "ingeniero", leads: ["asalto", "fuegoPesado"],
+    abilities: ["reparar", "solitarioVehiculo"], model: "ingeniero", leads: ["asalto", "fuegoPesado"],
   },
   portaestandarte: {
     id: "portaestandarte", keywords: ["explosivos"], name: "Ancient", faction: "legion", character: true, support: true, type: "infanteria",
@@ -424,7 +429,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     profile: { M: 6, T: 5, Sv: 3, W: 2, Ld: 6, OC: 2 },
     sizes: [{ models: 5, points: 85 }, { models: 10, points: 170 }],
     weapons: ["pistolaBolter", "rifleBolter", "punos"],
-    abilities: ["disciplina"], model: "legionario",
+    abilities: ["disciplina", "pilar"], model: "legionario",
     options: [
       { id: "sgtSierra", name: "Sargento: espada sierra (en vez de los puños)", who: "lider", replace: "punos", with: "espadaSierra5", points: 0 },
       { id: "sgtEnergia", name: "Sargento: arma de energía (en vez de los puños)", who: "lider", replace: "punos", with: "armaEnergia", points: 0 },
@@ -453,7 +458,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "transporte", keywords: ["humo", "transporte"], name: "Rhino", faction: "legion", big: true, type: "vehiculo", deadlyDemise: "D3",
     profile: { M: 12, T: 9, Sv: 3, W: 10, Ld: 6, OC: 2 },
     sizes: [{ models: 1, points: 70, points3: 80 }], weapons: ["bolterTormenta", "orugas"],
-    abilities: [], model: "transporte", transport: { capacity: 12, firingDeck: 2 },
+    abilities: ["humoVelado"], model: "transporte", transport: { capacity: 12, firingDeck: 2 },
     options: [
       { id: "misil", name: "Misil cazador-asesino (un solo uso)", who: "lider", replace: [], with: "misilCazador", points: 0 },
     ],
@@ -491,7 +496,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "psiquico", keywords: ["explosivos"], name: "Librarian", faction: "legion", character: true, type: "infanteria",
     profile: { M: 6, T: 5, Sv: 3, W: 4, Ld: 6, OC: 1 },
     sizes: [{ models: 1, points: 75 }], weapons: ["pistolaBolter", "golpeMental", "armaPsiquica"],
-    abilities: ["cupula"], model: "psiquico", leads: ["asalto", "fuegoPesado"],
+    abilities: ["cupula", "velo", "capucha"], model: "psiquico", leads: ["asalto", "fuegoPesado"],
   },
   motoristas: {
     id: "motoristas", keywords: ["explosivos"], name: "Outrider Squad", faction: "legion", type: "montada",
@@ -665,6 +670,9 @@ export function meleeWeaponIds(ds: Datasheet, p: { leader?: boolean; weapons?: s
   return [...(best ? [best] : []), ...extra];
 }
 
+/** Heridas máximas de una miniatura: las de su hoja más las de su equipo (Escudo de reliquia). */
+export function pieceW(ds: Datasheet, p: { bonusW?: number }): number { return ds.profile.W + (p.bonusW ?? 0); }
+
 /** Lo que vale una unidad en la mesa: su tamaño inicial más el equipo opcional (#66). */
 export function unitCost(u: { datasheet: string; startingModels: number; points?: number }): number {
   return u.points ?? unitPoints(DATASHEETS[u.datasheet as DatasheetId], u.startingModels) ?? 0;
@@ -742,7 +750,7 @@ export const UNIT_ABILITY_TEXT: Record<UnitAbility, { name: string; text: string
   estandarte: { name: "Honor de la compañía", text: "La escuadra a la que acompaña suma +1 al control de objetivos de cada miniatura." },
   alzarEstandarte: { name: "Alzar el estandarte", text: "Al acabar tu fase de movimiento, si su escuadra controla un objetivo, ese objetivo queda asegurado: sigue siendo tuyo aunque te vayas, hasta que el rival lo controle." },
   contraataque: { name: "Golpea primero", text: "Combate primero, como si hubiera cargado, aunque sea ella la cargada." },
-  reparar: { name: "Bendición de la máquina", text: "Al empezar tu fase de mando, cura D3 heridas a un vehículo propio a 3\" o menos." },
+  reparar: { name: "Bendiciones del Omnissiah", text: "En tu fase de movimiento, cura D3 heridas a un vehículo propio a 3\" o menos; hasta tu siguiente fase de movimiento, los ataques de ese vehículo ignoran los modificadores negativos para impactar y para herir." },
   sigilo: { name: "Sigilo", text: "Los disparos contra ella la tratan siempre como en cobertura." },
   horaGloriosa: { name: "Hora gloriosa", text: "Una vez por partida, la primera vez que combate: +3 ataques con su arma de combate y sus heridas críticas no permiten salvación (Devastadora)." },
   destructor: { name: "Destructor", text: "Sus disparos contra infantería mejoran 1 la penetración." },
@@ -763,5 +771,11 @@ export const UNIT_ABILITY_TEXT: Record<UnitAbility, { name: string; text: string
   minaFlotante: { name: "Muerte flotante", text: "Cuando ella o un enemigo acaban un movimiento, cada mina a 3\" o menos de un enemigo revienta: con 2–5 en 1D6 le hace 1 herida mortal; con un 6, D3." },
   depredadores: { name: "Depredadores adaptables", text: "Puede disparar y cargar aunque se haya retirado este turno." },
   camaleon: { name: "Capas camaleónicas", text: "Su alcance de detección baja 3\": oculta, solo la ven los enemigos a 12\" (9\" cuerpo a tierra)." },
+  acumen: { name: "Perspicacia estratégica", text: "En tu fase de mando puedes elegir una doctrina de combate que estará activa para esta unidad (y la escuadra a la que acompaña) hasta tu siguiente fase de mando, además de la del ejército; no cuenta para el límite de una vez por partida." },
+  solitarioVehiculo: { name: "Tecnosacerdote", text: "Mientras esté a 3\" o menos de un vehículo propio, tiene Operativo solitario." },
+  capucha: { name: "Capucha psíquica", text: "Su unidad tiene No hay dolor 4+ contra los ataques psíquicos." },
+  velo: { name: "Velo del tiempo", text: "Cuando su unidad avanza, si no está desmoralizada, tira 1D6 (tirada psíquica): con un 1 queda desmoralizada; pase lo que pase, la tirada de avance pasa a ser un 6." },
+  pilar: { name: "Pilar táctico", text: "Puede empezar una acción aunque esté trabada o desmoralizada, y empezar una acción no le impide disparar." },
+  humoVelado: { name: "Humo velado", text: "Una vez por fase: puede recibir Cortina de humo aunque ya se haya usado en esta fase, por 1 PM más (y sin impedir que otra unidad la reciba)." },
   alfa: { name: "Guerrero alfa", text: "Mientras lidera una escuadra, las armas de esa escuadra tienen Sostenida 1." },
 };

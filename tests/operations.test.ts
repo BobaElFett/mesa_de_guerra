@@ -44,7 +44,7 @@ test("las 25 primarias están en las cartas y cada disposición se puede elegir"
   assert.equal(primaryFor("disrupcion", "purga"), "maniobra");
 });
 
-test("acción: quién puede empezarla; mientras, no dispara ni carga", () => {
+test("acción: quién puede empezarla; mientras, no carga (los intercesores sí disparan)", () => {
   const s = shootingScene(["activos", "activos"], 2, (t) => [unitOf(t, "asalto"), unitOf(t, "escupidores")]);
   const asl = unitOf(s, "asalto"), w = obj(s, /Flanco oeste/);
   assert.match(actionBlocked(s, asl, "sabotaje")!, /dónde/);       // lejos de cualquier objetivo
@@ -53,11 +53,12 @@ test("acción: quién puede empezarla; mientras, no dispara ni carga", () => {
   s.turnLog.moves[asl] = { kind: "avanzar", advance: 3 };
   assert.match(actionBlocked(s, asl, "sabotaje")!, /avanzado/);
   delete s.turnLog.moves[asl];
+  // Pilar táctico (11.ª): los intercesores la empiezan desmoralizados y, haciéndola, disparan
   s.units.find((u) => u.id === asl)!.shocked = true;
-  assert.match(actionBlocked(s, asl, "sabotaje")!, /Desmoralizada/);
+  assert.equal(actionBlocked(s, asl, "sabotaje"), null);
   s.units.find((u) => u.id === asl)!.shocked = false;
   assert.ok(startAction(s, asl, "sabotaje"));
-  assert.match(shootingOptions(s, asl).blocked!, /acción/);
+  assert.ok(!/acción/.test(shootingOptions(s, asl).blocked ?? ""));
   s.phase = "carga";
   assert.match(chargeOptions(s, asl).blocked!, /acción/);
   s.phase = "disparo";

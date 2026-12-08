@@ -3,7 +3,7 @@ import { arriveStep } from "./arrival";
 import { formation, formationModels, partnerOf } from "../rules/leaders";
 import { CommandBus, PieceMove } from "../core/commands";
 import { GameState, Piece, PLAYERS } from "../core/state";
-import { DATASHEETS, hasAbility, WEAPONS } from "../rules/datasheets";
+import { DATASHEETS, hasAbility, WEAPONS, pieceW } from "../rules/datasheets";
 import { disc, gap } from "../rules/geometry";
 import { allowance, checkMove, isEngaged, unitModels, enemyModels } from "../rules/movement";
 import { shootingOptions } from "../rules/shooting";
@@ -131,8 +131,7 @@ export function survivingPoints(s: GameState, faction: "legion" | "swarm"): numb
     const ds = DATASHEETS[u.datasheet];
     const pts = ds.sizes.find((x) => x.models === u.startingModels)?.points ?? 0;
     const alive = unitModels(s, u.id);
-    const W = ds.profile.W;
-    const health = alive.reduce((a, p) => a + (W - (p.damage ?? 0)) / W, 0);
+    const health = alive.reduce((a, p) => a + (pieceW(ds, p) - (p.damage ?? 0)) / pieceW(ds, p), 0);
     n += pts * health / u.startingModels;
   }
   return Math.round(n);

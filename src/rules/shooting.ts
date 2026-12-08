@@ -3,7 +3,7 @@ import { rollDice } from "../core/rng";
 import { performing } from "./operations";
 import { nearAura } from "./auras";
 import { conditionHitMod, reach } from "./conditions";
-import { pieceWeaponIds, profileBase, withProfiles } from "./datasheets";
+import { pieceW, pieceWeaponIds, profileBase, withProfiles } from "./datasheets";
 import { recordDamage } from "./stats";
 import { note } from "./history";
 import { hasStrat } from "./stratagems";
@@ -135,7 +135,20 @@ export function heavyStill(s: GameState, unitId: string): boolean {
   return !mv?.arrived && movedSoFar(s, unitId) <= 3 + 1e-6;
 }
 
-/** Operativo solitario (11.ª): no se le puede disparar desde más lejos. */
+/**
+ * Operativo solitario (11.ª): no se le puede disparar desde más lejos. Lo tiene quien no acompaña a una
+ * escuadra y tiene la habilidad, o el Techmarine a 3" o menos de un vehículo propio.
+ */
+export function loneOperative(s: GameState, unitId: string): boolean {
+  if (formation(s, unitId).length !== 1) return false;
+  const ab = DATASHEETS[s.units.find((u) => u.id === unitId)!.datasheet].abilities;
+  if (ab.includes("solitario")) return true;
+  if (!ab.includes("solitarioVehiculo")) return false;
+  const me = unitModels(s, unitId), f = s.units.find((u) => u.id === unitId)!.faction;
+  return s.pieces.some((p) => p.faction === f && p.unit && DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet].type === "vehiculo"
+    && me.some((m) => gap(disc(m), disc(p)) <= 3 + 1e-6));
+}
+
 export const LONE_RANGE = 12;
 
 export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
@@ -144,7 +157,8 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
   const models = unitModels(s, unitId);
   if (!models.length) return { blocked: "La unidad ha sido destruida.", weapons: [] };
   if (unit.faction !== PLAYERS[s.active]) return { blocked: "No es su turno.", weapons: [] };
-  if (performing(s, unitId)) return { blocked: "Está haciendo una acción: este turno no dispara.", weapons: [] };
+  if (performing(s, unitId) && !formation(s, unitId).some((id) => DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].abilities.includes("pilar")))
+    return { blocked: "Está haciendo una acción: este turno no dispara.", weapons: [] };
   const ds = DATASHEETS[unit.datasheet];
   const move = s.turnLog.moves[unitId];
   const selfEngaged = engagedWithAny(s, unitId);
@@ -224,7 +238,7 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
       const hunt = weapon.abilities.find((a) => a.kind === "cazador") as { vs: string[] } | undefined;
       if (opt.blocked) t.blocked = opt.blocked;
       else if (hunt && !hunt.vs.includes(eds.type)) t.blocked = `Cazador: solo ataca a ${hunt.vs.join(" o ")}.`;
-      else if (eds.abilities.includes("solitario") && formation(s, e.id).length === 1 && t.distance > LONE_RANGE + 1e-6)
+      else if (loneOperative(s, e.id) && t.distance > LONE_RANGE + 1e-6)
         t.blocked = `Operativo solitario: solo se le puede disparar a ${LONE_RANGE}" o menos.`;
       else if (selfEngaged && !bigUnit && !engagedWithMe) t.blocked = "Trabada: solo puede disparar a quien la traba.";
       else if (selfEngaged && bigUnit && !engagedWithMe && targetEngaged && !targetBig) t.blocked = "Está trabada con tus tropas.";
@@ -320,13 +334,14 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
   const near = (p: Piece) => Math.min(...attackers.map((a) => gap(disc(a), disc(p))));
   const group = formation(s, targetId);
   const attached = group.length > 1;
+  const psychic = hasAbility(weapon, "psiquica");
   const dsOf = (p: Piece) => DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet];
   const targetModels = group.flatMap((id) => unitModels(s, id))
     .map((p) => ({ p, d: near(p), ds: dsOf(p) }))
     .sort((a, b) => a.d - b.d)
-    .map((x) => ({ id: x.p.id, woundsLeft: x.ds.profile.W - (x.p.damage ?? 0),
-      ...(attached ? { profile: modelProfile(s, x.p), character: !!x.ds.character } : {}),
-      ...(modelFnp(s, x.p, !!extra.mortal) ? { fnp: modelFnp(s, x.p, !!extra.mortal) } : {}) }));
+    .map((x) => ({ id: x.p.id, woundsLeft: pieceW(x.ds, x.p) - (x.p.damage ?? 0),
+      ...(attached || x.p.bonusW ? { profile: { ...modelProfile(s, x.p), W: pieceW(x.ds, x.p) }, character: !!x.ds.character } : {}),
+      ...(modelFnp(s, x.p, !!extra.mortal, psychic) ? { fnp: modelFnp(s, x.p, !!extra.mortal, psychic) } : {}) }));
 
   const ads = DATASHEETS[attacker.datasheet];
   const ranged = kind === "disparo" && !extra.mortal;
@@ -369,13 +384,13 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
   const hammer = w.id === "martilloTrueno";
   // Dañado X: la miniatura con X heridas o menos resta 1 para impactar
   const damaged = !extra.mortal && ads.damaged !== undefined && attackers.length > 0
-    && attackers.every((a) => ads.profile.W - (a.damage ?? 0) <= ads.damaged!);
+    && attackers.every((a) => pieceW(ads, a) - (a.damage ?? 0) <= ads.damaged!);
   // Guardia de la hoja: una vez por turno, +1 al golpear o −1 a quien la ataca primero
   const guarded = s.turnLog.guarded ?? {};
   const bladeAtk = melee && ads.abilities.includes("guardiaHoja") && guarded[unitId] === undefined;
   const bladeDef = melee && tds.abilities.includes("guardiaHoja") && !(s.turnLog.fought ?? []).includes(targetId)
     && (guarded[targetId] === undefined || guarded[targetId] === unitId);
-  const hitMod = add(storm !== 0, storm, `${storm > 0 ? "+" : "−"}1 impactar (${s.conditions === "tormenta" ? "tormenta" : "noche"})`)
+  const hitMod0 = add(storm !== 0, storm, `${storm > 0 ? "+" : "−"}1 impactar (${s.conditions === "tormenta" ? "tormenta" : "noche"})`)
     + add(!!extra.penalty, -1, "−1 impactar (disparo trabado)")
     + add(ranged && ads.abilities.includes("disciplina") && (nearObj(unitId) || nearObj(targetId)), 1, "+1 impactar (Disciplina bólter)")
     + add(melee && charged && hammer && ads.abilities.includes("aceleron"), 1, "+1 impactar (Asalto a todo gas)")
@@ -384,7 +399,11 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
     + add(damaged, -1, "−1 impactar (dañado)");
   if (hasAbility(weapon, "pesada") && extra.stationary) notes.push("+1 impactar (Pesada: no ha movido más de 3\")");
   // Poder de los ángeles: Lanza (+1 para herir si la unidad ha cargado este turno)
-  const woundMod = add(melee && charged && hasStrat(s, "poderAngeles", unitId), 1, "+1 herir (Lanza: Poder de los ángeles)");
+  const woundMod0 = add(melee && charged && hasStrat(s, "poderAngeles", unitId), 1, "+1 herir (Lanza: Poder de los ángeles)");
+  // Bendiciones del Omnissiah: el vehículo bendecido ignora los modificadores negativos
+  const blessed = (attacker.blessedUntil ?? 0) > turnIndex(s) && !extra.mortal;
+  if (blessed && (hitMod0 < 0 || woundMod0 < 0)) notes.push("ignora los modificadores negativos (Bendiciones del Omnissiah)");
+  const hitMod = blessed ? Math.max(0, hitMod0) : hitMod0, woundMod = blessed ? Math.max(0, woundMod0) : woundMod0;
   if (extra.indirect) notes.push(`sin visión (Indirecto): fallan los ${extra.failBelow === 4 ? "1–3" : "1–5"} y no se repite`);
   const apMod = add(ranged && ads.abilities.includes("destructor") && tds.type === "infanteria", 1, "+1 penetración (Destructor)")
     + add(!extra.mortal && ads.abilities.includes("furiaPrimera") && dist <= FURY_RANGE + 1e-6, 1, "+1 penetración (Furia de la Primera, a 9\")")
@@ -459,8 +478,10 @@ const targetProfile = (s: GameState, unitId: string) => {
 };
 
 /** No hay dolor de una miniatura: mejoras y Regeneración rápida (esta, no contra heridas mortales). */
-export function modelFnp(s: GameState, p: Piece, mortal = false): number | undefined {
-  const all = [enhancementFnp(s, p), mortal ? undefined : s.turnLog.regen?.[p.unit ?? ""]].filter((x): x is number => !!x);
+export function modelFnp(s: GameState, p: Piece, mortal = false, psychic = false): number | undefined {
+  // Capucha psíquica (11.ª, Librarian): su unidad tiene No hay dolor 4+ contra los ataques psíquicos
+  const hood = psychic && p.unit && formation(s, p.unit).some((id) => DATASHEETS[s.units.find((x) => x.id === id)!.datasheet].abilities.includes("capucha")) ? 4 : undefined;
+  const all = [enhancementFnp(s, p), mortal ? undefined : s.turnLog.regen?.[p.unit ?? ""], hood].filter((x): x is number => !!x);
   return all.length ? Math.min(...all) : undefined;
 }
 
@@ -501,7 +522,7 @@ export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId
   if (input.rerollOneHit) s.turnLog.adapted = [...(s.turnLog.adapted ?? []), unitId];   // Perfectamente adaptado: una vez por turno
 
   const group = new Set(formation(s, targetId));
-  const Wof = (p: Piece) => DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet].profile.W;
+  const Wof = (p: Piece) => pieceW(DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet], p);
   for (const p of s.pieces) if (p.unit && group.has(p.unit) && res.woundsLeft[p.id] !== undefined) p.damage = Wof(p) - res.woundsLeft[p.id];
   const slain = new Set(res.slain);
   // Muerte digna / Frenesí mortal: cada miniatura que cae sin haber combatido sigue con un 4+

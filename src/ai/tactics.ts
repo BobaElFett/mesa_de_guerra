@@ -17,6 +17,7 @@ import { allowance, checkMove, crossesEnemy, flies, FLY_PENALTY, isEngaged, move
 import { heavyStill, shootingOptions } from "../rules/shooting";
 import { chargeOptions, fightOptions } from "../rules/melee";
 import { formation, formationModels, partnerOf, underCommand } from "../rules/leaders";
+import { acumenBlocked } from "../rules/detachments";
 import { OBJECTIVE_RADIUS, OBJECTIVE_RANGE, objectiveStatus } from "../rules/missions";
 import { canCarry, PICK_RANGE, RELIC_R } from "../rules/relic";
 import { grenadeTargets, hasStrat, stratBlocked } from "../rules/stratagems";
@@ -728,6 +729,14 @@ function commandStep(bus: CommandBus, W: Weights): boolean {
     const g = s.units.find((u) => u.faction === mine(s) && !stratBlocked(s, "enjambreSinFin", u.id)
       && u.startingModels - s.pieces.filter((p) => p.unit === u.id).length >= 4);
     if (g) { bus.dispatch({ type: "stratagem", id: "enjambreSinFin", unit: g.id }); lastAction = `Enjambre sin fin: vuelven miniaturas a ${nameOf(s, g.id)}`; return true; }
+  }
+  // Perspicacia estratégica: el capitán toma para su unidad otra doctrina que la del ejército
+  const cap = s.units.find((u) => u.faction === mine(s) && !acumenBlocked(s, u.id) && !s.unitDoctrines?.[u.id]);
+  if (cap) {
+    const d = formation(s, cap.id).some((id) => isEngaged(s, id)) ? "tactica" : s.doctrine !== "asalto" ? "asalto" : "devastador";
+    bus.dispatch({ type: "unitDoctrine", unit: cap.id, doctrine: d });
+    lastAction = `Perspicacia estratégica: ${d} para ${nameOf(s, cap.id)}`;
+    if (bus.state.unitDoctrines?.[cap.id]) return true;
   }
   // Valor demente (una vez por partida): la unidad desmoralizada que más vale
   const shocked = s.units.filter((u) => u.faction === mine(s) && u.shocked && alive(s, u.id) && !stratBlocked(s, "valor", u.id))

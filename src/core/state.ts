@@ -55,6 +55,8 @@ export interface Piece {
   doomed?: boolean;
   /** Armas propias (equipo opcional, #63); si no, las de su hoja de datos. */
   weapons?: string[];
+  /** Heridas de más por equipo (Escudo de reliquia, 11.ª). */
+  bonusW?: number;
 }
 
 /** Una unidad del reglamento: varias miniaturas con la misma hoja de datos. */
@@ -84,6 +86,8 @@ export interface Unit {
   spent?: string[];
   /** Cúpula de fuerza (11.ª): invulnerable 4+ hasta el comienzo del turno indicado (ronda·2 + jugador). */
   domeUntil?: number;
+  /** Bendiciones del Omnissiah (11.ª): hasta este turno (índice) ignora los modificadores negativos. */
+  blessedUntil?: number;
   /** Mejora del destacamento que lleva (11.ª). */
   enhancement?: "estandarte" | "laureles" | "adepto" | "artesanal" | "astucia" | "adaptado" | "enlace" | "biologia";
 }
