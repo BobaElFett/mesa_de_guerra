@@ -1,7 +1,7 @@
 import { Faction } from "../core/state";
 import { nextRandom } from "../core/rng";
 import { ArmyEntry, ArmyList, listPoints, POINTS_LIMIT, unitLimit, validateList } from "./armies";
-import { DATASHEETS, Datasheet, DatasheetId } from "./datasheets";
+import { DATASHEETS, Datasheet, DatasheetId, optionErrors } from "./datasheets";
 import { canReserve, deepStrikes } from "./reserves";
 import { ENHANCEMENT_IDS, ENHANCEMENTS } from "./detachments";
 import { canRide } from "./transports";
@@ -33,7 +33,7 @@ export function randomList(faction: Faction, seed: number, limit = POINTS_LIMIT)
       for (const o of ds.options ?? []) {
         const k = `${o.who}|${[o.replace].flat().join(",")}`;
         if (o.minModels && e.models < o.minModels) continue;
-        if (rnd() < 0.4 && (o.who === "uno" || !taken.has(k))) { (e.options ??= []).push(o.id); taken.add(k); }
+        if (rnd() < 0.4 && (o.who === "uno" || !taken.has(k)) && !optionErrors(ds, [...(e.options ?? []), o.id], e.models).length) { (e.options ??= []).push(o.id); taken.add(k); }
       }
       if (listPoints({ units }) + cost(e) > limit) { delete e.options; if (listPoints({ units }) + cost(e) > limit) return null; }
       units.push(e);

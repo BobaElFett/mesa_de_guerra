@@ -80,7 +80,7 @@ export interface Unit {
   entry?: number;
   /** Último turno (ronda·2 + jugador) en que disparó: no puede estar oculta ese turno ni el siguiente (11.ª). */
   shotAt?: number;
-  /** Habilidades de una vez por partida ya gastadas (Hora gloriosa…). */
+  /** Habilidades de una vez por partida ya gastadas (Hora gloriosa…) y armas de un solo uso usadas. */
   spent?: string[];
   /** Cúpula de fuerza (11.ª): invulnerable 4+ hasta el comienzo del turno indicado (ronda·2 + jugador). */
   domeUntil?: number;

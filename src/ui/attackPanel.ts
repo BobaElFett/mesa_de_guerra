@@ -1,6 +1,6 @@
 import type { CommandBus } from "../core/commands";
 import { GameState, PLAYERS } from "../core/state";
-import { DATASHEETS, pieceWeaponIds, Weapon, WEAPONS } from "../rules/datasheets";
+import { DATASHEETS, pieceWeaponIds, profileBase, Weapon, WEAPONS } from "../rules/datasheets";
 import { chargeOptions, fightOptions, fightSteps } from "../rules/melee";
 import { chance2d6, previewAttacks, StepPreview } from "../rules/preview";
 import { shootingOptions, shootSteps } from "../rules/shooting";
@@ -44,7 +44,12 @@ export class AttackPanel {
       const t = e.target as HTMLElement;
       const b = t.closest("button") as HTMLButtonElement | null;
       if (t instanceof HTMLInputElement && t.dataset.w) {
-        if (t.checked) this.off.delete(t.dataset.w); else this.off.add(t.dataset.w);
+        if (t.checked) {
+          this.off.delete(t.dataset.w);
+          // Armas con varios perfiles: se dispara con uno; marcar uno desmarca los demás
+          const [u, id] = t.dataset.w.split("|");
+          for (const o of this.rangedIds(this.bus.state, u)) if (o !== id && profileBase(o) === profileBase(id)) this.off.add(`${u}|${o}`);
+        } else this.off.add(t.dataset.w);
         this.render(true);
         return;
       }
@@ -70,8 +75,13 @@ export class AttackPanel {
   get targetUnit() { return this.isOpen ? this.target : null; }
 
   open(kind: Kind, actor: string[], target: string) {
-    if (this.kind !== kind || this.target !== target || this.actor.join() !== actor.join()) this.off.clear();
+    const fresh = this.kind !== kind || this.target !== target || this.actor.join() !== actor.join();
     this.kind = kind; this.actor = actor; this.target = target;
+    if (fresh) {
+      this.off.clear();
+      // De cada arma con varios perfiles, de entrada solo el primero
+      if (kind === "disparo") for (const u of actor) for (const id of this.rangedIds(this.bus.state, u)) if (WEAPONS[id].profileOf) this.off.add(`${u}|${id}`);
+    }
     $("attack-panel").hidden = false;
     this.render(true);
   }

@@ -5,7 +5,7 @@ import { primaryAction } from "../rules/primaries";
 import { previewAttacks, chance2d6, expectText } from "../rules/preview";
 import { outcome } from "../rules/missions";
 import { adjustingArrival, arrivalBlocked, ENEMY_ZONE_ROUND, groupDeepStrikes, reserveUnits, LAST_ARRIVAL_ROUND } from "../rules/reserves";
-import { pieceWeaponIds, unitCost, abilityLabel } from "../rules/datasheets";
+import { pieceWeaponIds, unitCost, abilityLabel, withProfiles } from "../rules/datasheets";
 import { isPsyker, powerOf, psychicBlocked } from "../rules/psychic";
 import { CHOICE_NAME, hasStrat, STRAT_IDS, StratId, STRATAGEMS, stratBlocked, stratCost } from "../rules/stratagems";
 import { formation, underCommand } from "../rules/leaders";
@@ -98,12 +98,12 @@ function sheetDetails(s: GameState, uid: string): string {
   const leaderName = unit.faction === "legion" ? "sargento" : "alfa";
   // Las armas que llevan de verdad (con equipo opcional, #63): cuántas miniaturas llevan cada una
   const carriers = new Map<string, { n: number; leader: boolean }>();
-  for (const p of models.length ? models : [{ leader: false }]) for (const id of pieceWeaponIds(ds, p)) {
+  for (const p of models.length ? models : [{ leader: false }]) for (const id of withProfiles(pieceWeaponIds(ds, p))) {
     const e = carriers.get(id) ?? { n: 0, leader: false };
     e.n++; if ((p as { leader?: boolean }).leader) e.leader = true;
     carriers.set(id, e);
   }
-  const ids = models.length ? [...carriers.keys()] : [...new Set([...ds.weapons, ...(ds.leaderWeapons ?? [])])];
+  const ids = models.length ? [...carriers.keys()] : withProfiles([...ds.weapons, ...(ds.leaderWeapons ?? [])]);
   let html = `<table class="wtable"><tr><th>Arma</th><th>Alc.</th><th>A</th><th>HP</th><th>F</th><th>FP</th><th>D</th></tr>`;
   for (const id of ids) {
     const w = WEAPONS[id];

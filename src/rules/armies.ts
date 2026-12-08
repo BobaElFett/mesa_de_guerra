@@ -230,12 +230,12 @@ export function applyOptions(s: GameState, unitId: string, ids: string[] = []) {
   const ps = s.pieces.filter((p) => p.unit === unitId);
   const used = new Set<string>();
   // Cambia por `to` la primera de `from` que lleve y quita las demás; con `from` vacía, la añade
-  const swap = (p: Piece, from: string | string[], to: string) => {
-    const cur = pieceWeaponIds(ds, p), list = [from].flat();
-    if (!list.length) { p.weapons = [...cur, to]; return; }
+  const swap = (p: Piece, from: string | string[], to: string | string[]) => {
+    const cur = pieceWeaponIds(ds, p), list = [from].flat(), add = [to].flat();
+    if (!list.length) { p.weapons = [...cur, ...add]; return; }
     const at = cur.findIndex((w) => list.includes(w));
     if (at < 0) return;
-    p.weapons = cur.flatMap((w, k) => (k === at ? [to] : list.includes(w) ? [] : [w]));
+    p.weapons = cur.flatMap((w, k) => (k === at ? add : list.includes(w) ? [] : [w]));
   };
   const carries = (p: Piece, from: string | string[]) => { const list = [from].flat(); return !list.length || pieceWeaponIds(ds, p).some((w) => list.includes(w)); };
   for (const id of ids) {

@@ -212,7 +212,14 @@ export class ArmyDialog {
       let ids = (u.options ?? []).filter((x) => x !== id);
       if ((t as unknown as HTMLInputElement).checked && o) {
         // Las que cambian la misma arma de las mismas miniaturas se excluyen: se quita la otra
-        ids = ids.filter((x) => { const q = ds.options?.find((y) => y.id === x); return !(q && o.who !== "uno" && q.who === o.who && q.replace === o.replace); });
+        ids = ids.filter((x) => { const q = ds.options?.find((y) => y.id === x); return !(q && o.who !== "uno" && q.who === o.who && q.replace === o.replace)
+          && !o.excludes?.includes(x) && !q?.excludes?.includes(id); });
+        // Cupo «una cada N»: si se pasa, se quita la más antigua del mismo cupo
+        if (o.quota) while (ids.filter((x) => ds.options?.find((y) => y.id === x)?.quota?.key === o.quota!.key).length >= Math.floor(u.models / o.quota.per)) {
+          const k = ids.findIndex((x) => ds.options?.find((y) => y.id === x)?.quota?.key === o.quota!.key);
+          if (k < 0) break;
+          ids.splice(k, 1);
+        }
         ids.push(id);
       }
       if (ids.length) u.options = ids; else delete u.options;

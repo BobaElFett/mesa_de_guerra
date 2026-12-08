@@ -3,7 +3,7 @@ import { rollDice } from "../core/rng";
 import { performing } from "./operations";
 import { nearAura } from "./auras";
 import { conditionHitMod, reach } from "./conditions";
-import { pieceWeaponIds } from "./datasheets";
+import { pieceWeaponIds, profileBase, withProfiles } from "./datasheets";
 import { recordDamage } from "./stats";
 import { note } from "./history";
 import { hasStrat } from "./stratagems";
@@ -75,7 +75,7 @@ export interface AttackLogEntry {
 }
 
 const rangedWeaponsOf = (p: Piece, ds: (typeof DATASHEETS)[keyof typeof DATASHEETS]): Weapon[] =>
-  pieceWeaponIds(ds, p).map((id) => WEAPONS[id]).filter((w) => w.range !== "CC");
+  withProfiles(pieceWeaponIds(ds, p)).map((id) => WEAPONS[id]).filter((w) => w.range !== "CC");
 
 function enemyUnitsOf(s: GameState, unitId: string) {
   const u = s.units.find((x) => x.id === unitId)!;
@@ -158,19 +158,22 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
   }
   // Plataforma de tiro (11.ª): las armas que prestan los de dentro, en el casco del transporte
   const deck = new Map<string, number>();
-  if (ds.transport?.firingDeck) for (const wid of firingDeckWeapons(s, unitId)) {
+  if (ds.transport?.firingDeck) for (const wid of firingDeckWeapons(s, unitId).flatMap((id) => withProfiles([id]))) {
     if (!carriers.has(wid)) carriers.set(wid, []);
     carriers.get(wid)!.push(models[0].id);
     deck.set(wid, (deck.get(wid) ?? 0) + 1);
   }
   const fired = new Set(s.turnLog.shot?.[unitId] ?? []);
+  // Armas con varios perfiles (11.ª): disparar con un perfil gasta el arma
+  const firedArms = new Set([...fired].map(profileBase));
   const enemies = enemyUnitsOf(s, unitId);
 
   const weapons: WeaponOption[] = [...carriers].map(([wid, ids]) => {
     const weapon = WEAPONS[wid];
-    const opt: WeaponOption = { weapon, carriers: ids, fired: fired.has(wid), targets: [], ...(deck.get(wid) ? { deck: deck.get(wid) } : {}) };
+    const opt: WeaponOption = { weapon, carriers: ids, fired: firedArms.has(profileBase(wid)), targets: [], ...(deck.get(wid) ? { deck: deck.get(wid) } : {}) };
     const pistol = hasAbility(weapon, "pistola");
-    if (opt.fired) opt.blocked = "Ya ha disparado esta fase.";
+    if (opt.fired) opt.blocked = fired.has(wid) ? "Ya ha disparado esta fase." : "Ya ha disparado esta arma con otro perfil.";
+    else if (hasAbility(weapon, "unUso") && (unit.spent ?? []).includes(wid)) opt.blocked = "Un solo uso: ya la ha usado en la batalla.";
     else if (!canShootAfter(move, hasAbility(weapon, "asalto") || nearAura(s, unitId, "embate") || doctrine(s, unitId, "devastador"))
       && !(move?.kind === "retirarse" && (ds.abilities.includes("depredadores") || doctrine(s, unitId, "tactica"))))
       opt.blocked = move?.kind === "retirarse" ? "Se ha retirado este turno." : "Ha avanzado: solo dispara con armas de Asalto.";
@@ -218,7 +221,9 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
       // monstruo o vehículo trabado puede disparar con −1 (salvo corto alcance a quien lo traba)
       const targetEngaged = engagedWithAny(s, e.id);
       if (selfEngaged ? !(pistol && engagedWithMe) : targetEngaged && targetBig) t.penalty = true;
+      const hunt = weapon.abilities.find((a) => a.kind === "cazador") as { vs: string[] } | undefined;
       if (opt.blocked) t.blocked = opt.blocked;
+      else if (hunt && !hunt.vs.includes(eds.type)) t.blocked = `Cazador: solo ataca a ${hunt.vs.join(" o ")}.`;
       else if (eds.abilities.includes("solitario") && formation(s, e.id).length === 1 && t.distance > LONE_RANGE + 1e-6)
         t.blocked = `Operativo solitario: solo se le puede disparar a ${LONE_RANGE}" o menos.`;
       else if (selfEngaged && !bigUnit && !engagedWithMe) t.blocked = "Trabada: solo puede disparar a quien la traba.";
@@ -255,6 +260,7 @@ export function applyShoot(s: GameState, unitId: string, weaponId: string, targe
   for (const id of formation(s, unitId)) { const u = s.units.find((x) => x.id === id); if (u) u.shotAt = turnIndex(s); }
   s.turnLog.shot = s.turnLog.shot ?? {};
   s.turnLog.shot[unitId] = [...(s.turnLog.shot[unitId] ?? []), weaponId];
+  if (hasAbility(w.weapon, "unUso")) { const u = s.units.find((x) => x.id === unitId); if (u) u.spent = [...(u.spent ?? []), weaponId]; }
   return entry;
 }
 
@@ -276,11 +282,13 @@ export function shootSteps(s: GameState, unitId: string, targetId: string, weapo
   };
   // Corto alcance: la infantería usa unas u otras; si puede, las armas normales
   const close = weaponIds.some((id) => { const u = usable(id); return u && !hasAbility(u.w.weapon, "pistola"); }) ? false : true;
+  const arms = new Set<string>();              // de cada arma, un solo perfil (el primero de la lista)
   for (const id of weaponIds) {
     const ok = usable(id);
-    if (!ok) continue;
+    if (!ok || arms.has(profileBase(id))) continue;
     const { w, t } = ok;
     if (!big && hasAbility(w.weapon, "pistola") !== close) continue;
+    arms.add(profileBase(id));
     out.push({ kind: "disparo", unit: unitId, attackers: t.attackers.map((id) => unitModels(s, unitId).find((p) => p.id === id)).filter((p): p is Piece => !!p), weapon: w.weapon, target: targetId,
       extra: { distance: t.distance, stationary, cover: t.cover, indirect: t.indirect, failBelow: t.failBelow, penalty: t.penalty } });
   }
@@ -492,7 +500,6 @@ export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId
   s.rng = dice.state;
   if (input.rerollOneHit) s.turnLog.adapted = [...(s.turnLog.adapted ?? []), unitId];   // Perfectamente adaptado: una vez por turno
 
-  const before = targetModels.reduce((a, m) => a + m.woundsLeft, 0);
   const group = new Set(formation(s, targetId));
   const Wof = (p: Piece) => DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet].profile.W;
   for (const p of s.pieces) if (p.unit && group.has(p.unit) && res.woundsLeft[p.id] !== undefined) p.damage = Wof(p) - res.woundsLeft[p.id];
@@ -507,8 +514,15 @@ export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId
       if (d >= 4) { slain.delete(id); p.doomed = true; }
     }
   }
-  const after = targetModels.reduce((a, m) => a + (slain.has(m.id) ? 0 : (res.woundsLeft[m.id] ?? m.woundsLeft)), 0);
-  recordDamage(s, unitId, targetId, before - after, slain.size);
+  // Daño y bajas de cada unidad de la formación (la escolta y cada personaje, aparte)
+  const unitOf = new Map(s.pieces.filter((p) => p.unit).map((p) => [p.id, p.unit!]));
+  for (const id of group) {
+    const mine = targetModels.filter((m) => unitOf.get(m.id) === id);
+    const was = mine.reduce((a, m) => a + m.woundsLeft, 0);
+    const now = mine.reduce((a, m) => a + (slain.has(m.id) ? 0 : (res.woundsLeft[m.id] ?? m.woundsLeft)), 0);
+    const n = mine.filter((m) => slain.has(m.id)).length;
+    if (was - now || n) recordDamage(s, unitId, id, was - now, n);
+  }
   const fallen = s.pieces.filter((p) => slain.has(p.id));
   s.pieces = s.pieces.filter((p) => !slain.has(p.id));
   // Bajas por unidad de la formación (la escolta y cada personaje cuentan aparte)

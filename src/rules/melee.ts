@@ -303,7 +303,8 @@ function fightGroups(s: GameState, unitId: string, targetId: string): Map<string
   // 11.ª: golpea cada miniatura trabada (a 2") con el objetivo
   const front = mine.filter((p) => foes.some((q) => gap(disc(p), disc(q)) <= ENGAGEMENT + 1e-6));
   const groups = new Map<string, Piece[]>();
-  for (const p of front) for (const wid of meleeWeaponIds(ds, p)) {
+  const tds = DATASHEETS[s.units.find((u) => u.id === targetId)!.datasheet];
+  for (const p of front) for (const wid of meleeWeaponIds(ds, p, tds)) {
     if (!groups.has(wid)) groups.set(wid, []);
     groups.get(wid)!.push(p);
   }

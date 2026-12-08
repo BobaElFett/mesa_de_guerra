@@ -174,7 +174,7 @@ test("Plataforma de tiro 2: el transporte dispara además con 2 armas de los de 
   const foe = s.units.find((u) => u.datasheet === "garras")!.id;
   s.pieces.filter((p) => p.unit === foe).forEach((p, i) => { p.x = t.x - 4 + (i % 10) * 1.0; p.z = t.z - 9 - Math.floor(i / 10); });
   const o = shootingOptions(s, tr);
-  const borrowed = o.weapons.filter((w) => w.deck);
+  const borrowed = o.weapons.filter((w) => w.deck && !w.weapon.profileOf);   // cada arma una vez, no cada perfil
   assert.equal(borrowed.reduce((n, w) => n + w.deck!, 0), 2);
   const w = borrowed[0];
   const target = w.targets.find((x) => x.unit === foe)!;

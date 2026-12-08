@@ -94,10 +94,10 @@ test("Devastadora: la herida crítica no permite salvar", () => {
 
 test("Torrente impacta sin tirar; Ráfaga suma ataques a media distancia", () => {
   const t = resolveAttack({ weapon: WEAPONS.lanzallamasPesado, attackers: 1, target: { profile: P("asalto"), models: models(5, 2) } },
-    new ScriptedDice([/* herir F5 vs R5 4+ */ 1, 1, 1, 1]));
-  assert.equal(t.attacks, 4);           // 3 + 1 por Explosiva (5 miniaturas)
+    new ScriptedDice([/* herir F5 vs R5 4+ */ 1, 1, 1, 1, 1]));
+  assert.equal(t.attacks, 5);           // 3 + 2 por Explosiva 2 (5 miniaturas)
   assert.equal(t.hitRolls.length, 0);
-  assert.equal(t.hits, 4);
+  assert.equal(t.hits, 5);
   const near = resolveAttack({ weapon: WEAPONS.rifleBolter, attackers: 1, distance: 12, target: { profile: P("garras"), models: models(20, 1) } },
     new SeededDice(1));
   const far = resolveAttack({ weapon: WEAPONS.rifleBolter, attackers: 1, distance: 13, target: { profile: P("garras"), models: models(20, 1) } },
@@ -165,7 +165,7 @@ test("puntos de las unidades (11.ª): por tamaño y la 3.ª unidad igual", () =>
   assert.equal(unitPoints(DATASHEETS.exterminadores, 5, 3), 230);
   assert.equal(unitPoints(DATASHEETS.asalto, 5, 3), 85);       // sin precio de 3.ª: el mismo
   for (const ds of Object.values(DATASHEETS)) {
-    for (const id of [...ds.weapons, ...(ds.leaderWeapons ?? []), ...(ds.options ?? []).map((o) => o.with)]) assert.ok(WEAPONS[id], `${ds.id}: arma ${id}`);
+    for (const id of [...ds.weapons, ...(ds.leaderWeapons ?? []), ...(ds.options ?? []).flatMap((o) => [o.with].flat())]) assert.ok(WEAPONS[id], `${ds.id}: arma ${id}`);
     for (const o of ds.options ?? []) for (const r of [o.replace].flat()) assert.ok(WEAPONS[r], `${ds.id}: ${o.id} cambia ${r}`);
   }
 });

@@ -26,7 +26,14 @@ export type UnitType = "infanteria" | "montada" | "vehiculo" | "monstruo" | "bes
 export type WeaponAbility =
   | { kind: "asalto" } | { kind: "pesada" } | { kind: "pistola" }
   | { kind: "rafaga"; x: number } | { kind: "sostenida"; x: number }
-  | { kind: "letal" } | { kind: "devastadora" } | { kind: "explosiva" } | { kind: "torrente" }
+  /** Letal; con `notVs`, no contra esos tipos de unidad (p. ej. «Letal: no monstruos ni vehículos»). */
+  | { kind: "letal"; notVs?: UnitType[] } | { kind: "devastadora" }
+  /** Explosiva X (11.ª, 24.05): X dados de ataque más por cada 5 miniaturas del objetivo (X = 1 si no se dice). */
+  | { kind: "explosiva"; x?: number } | { kind: "torrente" }
+  /** Un solo uso (11.ª, 24.26): solo se puede elegir para atacar una vez por batalla. */
+  | { kind: "unUso" }
+  /** Cazador (11.ª): solo puede atacar a unidades de esos tipos. */
+  | { kind: "cazador"; vs: UnitType[] }
   /** Precisión (#103): ignora la cobertura, +1 para herir a personajes y puede apuntar a uno protegido por su escuadra. */
   | { kind: "precision" }
   /** Indirecto (#113): puede disparar sin línea de visión, con −1 para impactar y el objetivo en cobertura. */
@@ -62,6 +69,11 @@ export interface Weapon {
   ap: number;
   damage: Dice;
   abilities: WeaponAbility[];
+  /**
+   * Perfil alternativo (11.ª, 04.01.03): esta arma es otro perfil del arma `profileOf`. Quien lleva
+   * el arma puede atacar con uno u otro perfil, pero solo con uno cada vez que la elige.
+   */
+  profileOf?: string;
 }
 
 export interface Profile {
@@ -94,12 +106,17 @@ export interface WargearOption {
   who: "lider" | "uno" | "todos";
   /** Arma que se cambia; con una lista se cambian todas por `with`; vacía, se añade `with`. */
   replace: string | string[];
-  with: string;
+  /** El arma (o las armas) que se lleva en su lugar. */
+  with: string | string[];
   /** Coste: por la unidad o, con `perModel`, por cada miniatura. */
   points: number;
   perModel?: boolean;
   /** Solo con la unidad a este tamaño o más. */
   minModels?: number;
+  /** Opciones que no se pueden llevar a la vez que esta. */
+  excludes?: string[];
+  /** Cupo «una por cada N miniaturas»: las opciones con la misma clave suman como mucho eso. */
+  quota?: { key: string; per: number };
 }
 
 export interface Datasheet {
@@ -156,7 +173,9 @@ export const WEAPON_ABILITY_TEXT: Record<WeaponAbility["kind"], { name: string; 
   sostenida: { name: "Sostenida X", text: "Cada 6 para impactar genera X impactos más." },
   letal: { name: "Letal", text: "Cada 6 para impactar hiere sin tirar para herir." },
   devastadora: { name: "Devastadora", text: "Cada 6 para herir no permite salvación." },
-  explosiva: { name: "Explosiva", text: "+1 ataque por cada 5 miniaturas de la unidad objetivo." },
+  explosiva: { name: "Explosiva X", text: "+X ataques por cada 5 miniaturas de la unidad objetivo (X = 1 si no se indica). No dispara a unidades trabadas." },
+  unUso: { name: "Un solo uso", text: "Solo se puede usar para atacar una vez por batalla." },
+  cazador: { name: "Cazador", text: "Solo puede atacar a unidades de los tipos indicados." },
   torrente: { name: "Torrente", text: "Impacta siempre, sin tirar para impactar." },
   veneno: { name: "Veneno", text: "Hiere a 4+ como mucho, aunque la Resistencia del objetivo sea mayor." },
   indirecto: { name: "Indirecto", text: "Puede disparar a un enemigo que no ve (si no se ha avanzado): el objetivo cuenta en cobertura, no se repiten las tiradas y fallan los 1–5 sin modificar (1–3 si la unidad no se ha movido y otra unidad tuya ve al objetivo)." },
@@ -184,24 +203,34 @@ const PS = { kind: "psiquica" } as const;
 const RF = (x: number) => ({ kind: "rafaga" as const, x });
 const SH = (x: number) => ({ kind: "sostenida" as const, x });
 const ME = (x: number) => ({ kind: "fusion" as const, x });
+const BL = (x: number) => ({ kind: "explosiva" as const, x });
+const OS = { kind: "unUso" } as const;
+/** Otro perfil del arma `base` (11.ª, armas con varios perfiles). */
+const alt = (base: string, x: Weapon): Weapon => ({ ...x, profileOf: base });
 
 export const WEAPONS: Record<string, Weapon> = Object.fromEntries([
   // --- Legión Astral: a distancia ----------------------------------------------------
   w("pistolaBolter", "Pistola bólter", 12, 1, 3, 5, -1, 1, [PI]),
   w("pistolaPesada", "Pistola bólter pesada", 18, 1, 3, 5, -1, 1, [PI]),
   w("pistolaPesadaMaestra", "Pistola bólter pesada", 18, 1, 2, 5, -1, 1, [PI]),
-  w("pistolaPlasma", "Pistola de plasma", 12, 1, 3, 7, -2, 1, [PI]),
-  w("pistolaPlasmaMaestra", "Pistola de plasma", 12, 1, 2, 7, -2, 1, [PI]),
+  w("pistolaPlasma", "Pistola de plasma — estándar", 12, 1, 3, 7, -2, 1, [PI]),
+  alt("pistolaPlasma", w("pistolaPlasmaSobre", "Pistola de plasma — sobrecarga", 12, 1, 3, 8, -3, 2, [PI, PG])),
+  w("pistolaPlasmaMaestra", "Pistola de plasma — estándar", 12, 1, 2, 7, -2, 1, [PI]),
+  alt("pistolaPlasmaMaestra", w("pistolaPlasmaMaestraSobre", "Pistola de plasma — sobrecarga", 12, 1, 2, 8, -3, 2, [PI, PG])),
+  w("pistolaVolkiteMaestra", "Pistola volkite", 12, 1, 2, 5, 0, 2, [PI, DV]),
   w("pistolaVolkite", "Pistola volkite", 12, 1, 3, 5, 0, 2, [PI, DV]),
   w("pistolaLlamas", "Pistola lanzallamas", 9, 3, null, 4, 0, 1, [PI, TO]),
   w("pistolaAbsolvedora", "Pistola absolvedora", 18, 1, 3, 5, -2, 2, [PI]),
   w("pistolaGrav", "Pistola gravitatoria", 12, 2, 2, 2, -1, 3, [PI, { kind: "anti", vs: "vehiculo", x: 2 }]),
-  w("rifleBolter", "Rifle bólter", 24, 2, 3, 5, -1, 1, [RF(1), AS]),
+  w("rifleBolter", "Rifle bólter — saturación", 24, 2, 3, 5, -1, 1, [AS, RF(1)]),
+  alt("rifleBolter", w("rifleBolterFijo", "Rifle bólter — fuego concentrado", 24, 1, 3, 6, -1, 2, [RF(1), PE])),
   w("bolterMaestro", "Bólter de maestro", 24, 2, 2, 5, -1, 2, [RF(1), AS]),
   w("bolterForja", "Bólter de forja", 24, 3, 2, 5, -1, 2, [SH(1)]),
   w("bolterTormenta", "Bólter de asalto", 24, 2, 3, 5, -1, 1, [RF(2)]),
   w("rifleGemelo", "Rifle bólter gemelo", 24, 2, 2, 5, -1, 1, [GE, AS, RF(2)]),
-  w("lanzagranadas", "Lanzagranadas", 24, 4, 3, 4, -1, 1, [EX]),
+  w("lanzagranadas", "Lanzagranadas — fragmentación", 24, 4, 3, 4, -1, 1, [BL(1)]),
+  alt("lanzagranadas", w("lanzagranadasPerf", "Lanzagranadas — perforante", 24, 1, 3, 10, -2, 3, [RF(1)])),
+  w("carabinaInstigadora", "Carabina bólter instigadora", 24, 2, 2, 5, -2, 2, [{ kind: "letal", notVs: ["monstruo", "vehiculo"] }, RF(2), PR]),
   w("rifleFrancotirador", "Rifle de precisión", 36, 1, 3, 6, -2, 3, [PE, PR]),
   w("fusilLaser", "Fusil láser", 36, 1, 3, 10, -3, "D3+3", [PE]),
   w("lanzaderaCastellana", "Lanzadera de minas", 24, 2, 3, 5, -1, 1, [PE]),
@@ -211,12 +240,19 @@ export const WEAPONS: Record<string, Weapon> = Object.fromEntries([
   w("canonAsalto", "Cañón de asalto", 24, 6, 3, 6, -2, 1, [SH(1)]),
   w("canonLaserGemelo", "Cañón láser gemelo", 48, 1, 3, 12, -3, "D3+3", [GE]),
   w("multiFusion", "Multifusión", 18, 2, 3, 10, -3, "D3+2", [ME(3)]),
-  w("canonPlasmaPesado", "Cañón de plasma pesado", 36, 3, 3, 9, -2, 2, [EX, PE]),
-  w("lanzallamasPesado", "Lanzallamas pesado", 12, 3, null, 5, -1, 1, [EX, TO]),
+  w("canonPlasmaPesado", "Cañón de plasma pesado — estándar", 36, 3, 3, 9, -2, 2, [BL(1), PE]),
+  alt("canonPlasmaPesado", w("canonPlasmaPesadoSobre", "Cañón de plasma pesado — sobrecarga", 36, 3, 3, 10, -3, 3, [PG, BL(1), PE])),
+  w("lanzallamasPesado", "Lanzallamas pesado", 12, 3, null, 5, -1, 1, [BL(2), TO]),
+  w("lanzamisiles", "Lanzamisiles — fragmentación", 48, 4, 3, 4, -1, 1, [BL(1)]),
+  alt("lanzamisiles", w("lanzamisilesPerf", "Lanzamisiles — perforante", 48, 1, 3, 10, -2, "D3+3")),
+  w("ciclon", "Lanzamisiles ciclón — fragmentación", 36, 8, 3, 4, -1, 1, [BL(2)]),
+  alt("ciclon", w("cicionPerf", "Lanzamisiles ciclón — perforante", 36, 2, 3, 10, -2, "D3+3")),
+  w("misilCazador", "Misil cazador-asesino", 48, 1, 2, 14, -3, "D3+3", [OS]),
   w("canonesLaserTanque", "Cañones láser (×2)", 48, 2, 3, 12, -3, "D3+3"),
   w("bolteresPesadosTanque", "Bólteres pesados (×2)", 36, 6, 3, 5, -1, 2, [SH(1), RF(4)]),
   w("autocanonTanque", "Autocañón de tanque", 48, 4, 3, 9, -1, 3, [RF(2)]),
-  w("golpeMental", "Golpe mental", 24, "D6", 3, 6, -1, 2, [PS]),
+  w("golpeMental", "Golpe mental — disparo psíquico", 24, "D6", 3, 6, -1, 2, [PS]),
+  alt("golpeMental", w("golpeMentalFijo", "Golpe mental — disparo concentrado", 24, "D3+3", 3, 6, -2, 2, [PS, DV, PG])),
   // --- Legión Astral: cuerpo a cuerpo ------------------------------------------------
   w("punos", "Puños y cuchillo", "CC", 3, 3, 5, 0, 1),
   w("punosCeramita", "Puños de ceramita", "CC", 3, 3, 5, 0, 1),
@@ -235,6 +271,9 @@ export const WEAPONS: Record<string, Weapon> = Object.fromEntries([
   w("servoarmadura", "Servoarmadura", "CC", 4, 3, 5, 0, 1),
   w("armaPsiquica", "Arma psíquica", "CC", 4, 3, 6, -2, 2, [PS]),
   w("punoAndador", "Puño de andador", "CC", 5, 3, 12, -2, 3),
+  w("piesAplastantes", "Pies aplastantes", "CC", 5, 3, 6, 0, 1),
+  w("punoSierra", "Puño sierra — estándar", "CC", 2, 4, 8, -2, 2),
+  alt("punoSierra", w("punoSierraCaza", "Puño sierra — cazador", "CC", 3, 3, 12, -2, 3, [{ kind: "cazador", vs: ["monstruo", "vehiculo"] }])),
   w("orugas", "Orugas", "CC", 3, 4, 6, 0, 1),
   // --- Enjambre: a distancia -----------------------------------------------------------
   w("escupidor", "Escupidor", 18, 1, 4, 5, 0, 1, [AS]),
@@ -251,6 +290,11 @@ export const WEAPONS: Record<string, Weapon> = Object.fromEntries([
   w("canonEspinasTirano", "Cañón de espinas", 36, "D6+1", 2, 7, -1, 2, [EX]),
   w("bioplasma", "Bioplasma", 12, "D3", 4, 7, -2, 1, [AS, EX]),
   w("bancosPuas", "Bancos de púas", 6, 5, 4, 5, 0, 1, [AS]),
+  w("lanzaesquirlas", "Lanzaesquirlas", 18, "D3", 4, 5, 0, 1, [EX, PE]),
+  w("rifleAguja", "Rifle de agujas", 24, 1, 4, 4, -1, 1, [PE]),
+  w("telarana", "Telaraña estranguladora", 18, "D6", null, 2, 0, 1, [AS, DV, TO]),
+  w("escupemuerteCarnifice", "Escupemuertes con gusanos", 24, 6, 4, 7, -2, 1),
+  w("devoradoresCarnifice", "Devoradores con sanguijuelas", 18, 12, 4, 6, 0, 1),
   w("gritoBioplasma", "Grito bioplásmico", 18, "D6+3", 4, 8, -2, 1, [AS, EX]),
   w("lenguaGarfio", "Lengua garfio", 12, 1, 3, 6, -2, "D6+1", [PR]),
   w("lanzaMinas", "Lanzaesporas", 48, "D3", 4, 6, -1, 2, [EX, DV, PE, IN]),
@@ -264,6 +308,7 @@ export const WEAPONS: Record<string, Weapon> = Object.fromEntries([
   w("guadanasAlfa", "Guadañas", "CC", 6, 2, 6, -2, 2),
   w("cuchillasDobles", "Garras de acechador", "CC", 3, 3, 5, -2, 2, [GE]),
   w("guadanas", "Guadañas monstruosas", "CC", 6, 4, 9, -2, 3),
+  w("mordiscosCarnifice", "Garras y dientes", "CC", 4, 4, 6, 0, 1),
   w("guadanasExtra", "Guadañas de más", "CC", 2, 4, 9, -2, 3, [XA]),
   w("pinzasAplastantes", "Pinzas aplastantes", "CC", 4, 4, 12, -3, "D6+1"),
   w("espadaOsea", "Espada ósea y látigo", "CC", 6, 2, 9, -2, 3, [GE]),
@@ -284,6 +329,18 @@ export const WEAPONS: Record<string, Weapon> = Object.fromEntries([
   w("estallidoBio", "Estallido", "CC", 1, 2, 1, 0, 1),
 ].map((x) => [x.id, x]));
 
+/** Perfiles alternativos de cada arma (id del perfil principal → ids de los demás). */
+export const ALT_PROFILES: Record<string, string[]> = {};
+for (const x of Object.values(WEAPONS)) if (x.profileOf) (ALT_PROFILES[x.profileOf] ??= []).push(x.id);
+
+/** El arma de la que `id` es un perfil (ella misma si no es un perfil alternativo). */
+export function profileBase(id: string): string { return WEAPONS[id]?.profileOf ?? id; }
+
+/** Las armas con todos sus perfiles: cada id seguido de sus perfiles alternativos. */
+export function withProfiles(ids: string[]): string[] {
+  return [...new Set(ids.flatMap((id) => [id, ...(ALT_PROFILES[id] ?? [])]))];
+}
+
 export const DATASHEETS: Record<DatasheetId, Datasheet> = {
   // ===================================== LEGIÓN ASTRAL =====================================
   capitan: {
@@ -292,7 +349,8 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     sizes: [{ models: 1, points: 90 }], weapons: ["pistolaPesadaMaestra", "bolterMaestro", "armaEnergiaMaestra"],
     abilities: ["horaGloriosa"], model: "capitan", leads: ["asalto", "fuegoPesado", "guardiaHonor"],
     options: [
-      { id: "plasma", name: "Pistola de plasma (en vez de la pistola pesada y el bólter)", who: "lider", replace: ["pistolaPesadaMaestra", "bolterMaestro"], with: "pistolaPlasmaMaestra", points: 0 },
+      { id: "plasma", name: "Pistola de plasma (en vez de la pistola pesada y el bólter)", who: "lider", replace: ["pistolaPesadaMaestra", "bolterMaestro"], with: "pistolaPlasmaMaestra", points: 0, excludes: ["volkite"] },
+      { id: "volkite", name: "Pistola volkite (en vez de la pistola pesada y el bólter)", who: "lider", replace: ["pistolaPesadaMaestra", "bolterMaestro"], with: "pistolaVolkiteMaestra", points: 0, excludes: ["plasma"] },
       { id: "puno", name: "Puño de energía (en vez del arma de energía)", who: "lider", replace: "armaEnergiaMaestra", with: "punoEnergiaMaestro", points: 0 },
     ],
   },
@@ -303,6 +361,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     abilities: ["destructor"], model: "tanque",
     options: [
       { id: "bolter", name: "Bólter de asalto montado", who: "lider", replace: [], with: "bolterTormenta", points: 0 },
+      { id: "misil", name: "Misil cazador-asesino (un solo uso)", who: "lider", replace: [], with: "misilCazador", points: 0 },
       { id: "pesados", name: "Dos bólteres pesados (en vez de los cañones láser)", who: "lider", replace: "canonesLaserTanque", with: "bolteresPesadosTanque", points: 0 },
     ],
   },
@@ -357,6 +416,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     abilities: ["infiltrador", "sigilo", "camaleon", "opticas"], model: "francotirador",
     options: [
       { id: "laser", name: "Todos: fusil láser (en vez del rifle de precisión)", who: "todos", replace: "rifleFrancotirador", with: "fusilLaser", points: 0 },
+      { id: "sgtCarabina", name: "Sargento: carabina instigadora (en vez del rifle)", who: "lider", replace: ["rifleFrancotirador", "fusilLaser"], with: "carabinaInstigadora", points: 0 },
     ],
   },
   asalto: {
@@ -371,6 +431,9 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
       { id: "sgtPuno", name: "Sargento: puño de energía (en vez de los puños)", who: "lider", replace: "punos", with: "punoEnergia", points: 0 },
       { id: "sgtMartillo", name: "Sargento: martillo de trueno (en vez de los puños)", who: "lider", replace: "punos", with: "martilloTrueno", points: 0 },
       { id: "sgtPlasma", name: "Sargento: pistola de plasma (en vez del rifle)", who: "lider", replace: "rifleBolter", with: "pistolaPlasma", points: 0 },
+      { id: "sgtLlamas", name: "Sargento: pistola lanzallamas (en vez del rifle)", who: "lider", replace: "rifleBolter", with: "pistolaLlamas", points: 0 },
+      { id: "sgtRifleSierra", name: "Sargento: espada sierra (en vez del rifle)", who: "lider", replace: "rifleBolter", with: "espadaSierra5", points: 0 },
+      { id: "sgtRifleEnergia", name: "Sargento: arma de energía (en vez del rifle)", who: "lider", replace: "rifleBolter", with: "armaEnergia", points: 0 },
       { id: "granadas", name: "Un legionario: lanzagranadas (cada 5)", who: "uno", replace: [], with: "lanzagranadas", points: 0 },
       { id: "granadas2", name: "Otro legionario: lanzagranadas (con 10)", who: "uno", replace: [], with: "lanzagranadas", points: 0, minModels: 10 },
     ],
@@ -391,6 +454,9 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     profile: { M: 12, T: 9, Sv: 3, W: 10, Ld: 6, OC: 2 },
     sizes: [{ models: 1, points: 70, points3: 80 }], weapons: ["bolterTormenta", "orugas"],
     abilities: [], model: "transporte", transport: { capacity: 12, firingDeck: 2 },
+    options: [
+      { id: "misil", name: "Misil cazador-asesino (un solo uso)", who: "lider", replace: [], with: "misilCazador", points: 0 },
+    ],
   },
   andador: {
     id: "andador", keywords: ["humo", "andador"], name: "Dreadnought", faction: "legion", big: true, type: "vehiculo", deadlyDemise: 1,
@@ -401,7 +467,8 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
       { id: "laser", name: "Cañón láser gemelo (en vez del cañón de asalto)", who: "lider", replace: "canonAsalto", with: "canonLaserGemelo", points: 0 },
       { id: "fusion", name: "Multifusión (en vez del cañón de asalto)", who: "lider", replace: "canonAsalto", with: "multiFusion", points: 0 },
       { id: "plasma", name: "Cañón de plasma pesado (en vez del cañón de asalto)", who: "lider", replace: "canonAsalto", with: "canonPlasmaPesado", points: 0 },
-      { id: "llamas", name: "Lanzallamas pesado (en vez del bólter de asalto)", who: "lider", replace: "bolterTormenta", with: "lanzallamasPesado", points: 0 },
+      { id: "llamas", name: "Lanzallamas pesado (en vez del bólter de asalto)", who: "lider", replace: "bolterTormenta", with: "lanzallamasPesado", points: 0, excludes: ["misiles"] },
+      { id: "misiles", name: "Lanzamisiles y pies aplastantes (en vez del puño y el bólter)", who: "lider", replace: ["punoAndador", "bolterTormenta"], with: ["lanzamisiles", "piesAplastantes"], points: 0, excludes: ["llamas"] },
     ],
   },
   exterminadores: {
@@ -410,8 +477,14 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     sizes: [{ models: 5, points: 190, points3: 230 }, { models: 10, points: 380, points3: 420 }], weapons: ["bolterTormenta", "punoEnergia"],
     abilities: ["despliegueProfundo", "furiaPrimera"], model: "exterminador",
     options: [
-      { id: "asalto", name: "Uno: cañón de asalto (en vez del bólter)", who: "uno", replace: "bolterTormenta", with: "canonAsalto", points: 0 },
-      { id: "llamas", name: "Uno: lanzallamas pesado (en vez del bólter)", who: "uno", replace: "bolterTormenta", with: "lanzallamasPesado", points: 0 },
+      { id: "asalto", name: "Uno: cañón de asalto (en vez del bólter; uno cada 5)", who: "uno", replace: "bolterTormenta", with: "canonAsalto", points: 0, quota: { key: "pesada", per: 5 } },
+      { id: "llamas", name: "Uno: lanzallamas pesado (en vez del bólter; uno cada 5)", who: "uno", replace: "bolterTormenta", with: "lanzallamasPesado", points: 0, quota: { key: "pesada", per: 5 } },
+      { id: "ciclon", name: "Uno: lanzamisiles ciclón, además del bólter (uno cada 5)", who: "uno", replace: [], with: "ciclon", points: 10, quota: { key: "pesada", per: 5 } },
+      { id: "asalto2", name: "Otro: cañón de asalto (con 10)", who: "uno", replace: "bolterTormenta", with: "canonAsalto", points: 0, quota: { key: "pesada", per: 5 }, minModels: 10 },
+      { id: "ciclon2", name: "Otro: lanzamisiles ciclón (con 10)", who: "uno", replace: [], with: "ciclon", points: 10, quota: { key: "pesada", per: 5 }, minModels: 10 },
+      { id: "sgtSierra", name: "Sargento: puño sierra (en vez del puño de energía)", who: "lider", replace: "punoEnergia", with: "punoSierra", points: 0 },
+      { id: "sgtEnergia", name: "Sargento: arma de energía (en vez del puño de energía)", who: "lider", replace: "punoEnergia", with: "armaEnergia5", points: 0 },
+      { id: "sierras", name: "Todos: puños sierra (en vez de los puños de energía)", who: "todos", replace: "punoEnergia", with: "punoSierra", points: 0 },
     ],
   },
   psiquico: {
@@ -447,14 +520,19 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
   carnifice: {
     id: "carnifice", name: "Carnifexes", faction: "swarm", big: true, type: "monstruo", deadlyDemise: 1,
     profile: { M: 8, T: 9, Sv: 2, W: 8, Ld: 8, OC: 3 },
-    sizes: [{ models: 1, points: 90 }, { models: 2, points: 180 }], weapons: ["guadanas", "guadanasExtra"],
+    sizes: [{ models: 1, points: 90 }, { models: 2, points: 180 }], weapons: ["guadanas", "guadanasExtra", "mordiscosCarnifice"],
     abilities: [], model: "carnifice",
     options: [
       { id: "venenoso", name: "Todos: cañón de veneno pesado (en vez de las guadañas de más)", who: "todos", replace: "guadanasExtra", with: "canonVenenoPesado", points: 0 },
       { id: "espinas", name: "Todos: cañón de espinas (en vez de las guadañas de más)", who: "todos", replace: "guadanasExtra", with: "canonEspinas", points: 0 },
       { id: "pinzas", name: "Todos: pinzas aplastantes (en vez de las guadañas de más)", who: "todos", replace: "guadanasExtra", with: "pinzasAplastantes", points: 0 },
-      { id: "bioplasma", name: "Todos: bioplasma", who: "todos", replace: [], with: "bioplasma", points: 0 },
-      { id: "puas", name: "Todos: bancos de púas", who: "todos", replace: [], with: "bancosPuas", points: 0 },
+      { id: "escupe", name: "Todos: escupemuertes con gusanos (en vez de las guadañas de más)", who: "todos", replace: "guadanasExtra", with: "escupemuerteCarnifice", points: 0 },
+      { id: "devora", name: "Todos: devoradores con sanguijuelas (en vez de las guadañas de más)", who: "todos", replace: "guadanasExtra", with: "devoradoresCarnifice", points: 0 },
+      { id: "escupe2", name: "Todos: escupemuertes con gusanos (en vez de las guadañas)", who: "todos", replace: "guadanas", with: "escupemuerteCarnifice", points: 0 },
+      { id: "devora2", name: "Todos: devoradores con sanguijuelas (en vez de las guadañas)", who: "todos", replace: "guadanas", with: "devoradoresCarnifice", points: 0 },
+      { id: "pinzas2", name: "Todos: pinzas aplastantes (en vez de las guadañas)", who: "todos", replace: "guadanas", with: "pinzasAplastantes", points: 0 },
+      { id: "bioplasma", name: "Todos: bioplasma", who: "todos", replace: [], with: "bioplasma", points: 0, excludes: ["puas"] },
+      { id: "puas", name: "Todos: bancos de púas", who: "todos", replace: [], with: "bancosPuas", points: 0, excludes: ["bioplasma"] },
     ],
   },
   tirano: {
@@ -463,8 +541,10 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     sizes: [{ models: 1, points: 195 }], weapons: ["espadaOsea", "guadanasTirano"],
     abilities: ["sinaptico", "embate", "voluntadColmena"], model: "tirano",
     options: [
-      { id: "veneno", name: "Cañón de veneno pesado (en vez de las guadañas)", who: "lider", replace: "guadanasTirano", with: "canonVenenoTirano", points: 0 },
-      { id: "espinas", name: "Cañón de espinas (en vez de las guadañas)", who: "lider", replace: "guadanasTirano", with: "canonEspinasTirano", points: 0 },
+      { id: "veneno", name: "Cañón de veneno pesado (en vez de las guadañas)", who: "lider", replace: "guadanasTirano", with: "canonVenenoTirano", points: 0, excludes: ["espadaVeneno"] },
+      { id: "espinas", name: "Cañón de espinas (en vez de las guadañas)", who: "lider", replace: "guadanasTirano", with: "canonEspinasTirano", points: 0, excludes: ["espadaEspinas"] },
+      { id: "espadaVeneno", name: "Cañón de veneno pesado (en vez de la espada y el látigo)", who: "lider", replace: "espadaOsea", with: "canonVenenoTirano", points: 0, excludes: ["veneno", "espadaEspinas"] },
+      { id: "espadaEspinas", name: "Cañón de espinas (en vez de la espada y el látigo)", who: "lider", replace: "espadaOsea", with: "canonEspinasTirano", points: 0, excludes: ["espinas", "espadaVeneno"] },
     ],
   },
   garras: {
@@ -481,6 +561,9 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     options: [
       { id: "devorador", name: "Todos: devorador (en vez del escupidor)", who: "todos", replace: "escupidor", with: "devoradorCorto", points: 0 },
       { id: "puas", name: "Todos: lanzapúas de puño (en vez del escupidor)", who: "todos", replace: "escupidor", with: "puasGemelas", points: 0 },
+      { id: "esquirlas", name: "Uno: lanzaesquirlas (uno cada 10)", who: "uno", replace: ["escupidor", "devoradorCorto", "puasGemelas"], with: "lanzaesquirlas", points: 0, quota: { key: "especial", per: 10 } },
+      { id: "aguja", name: "Uno: rifle de agujas (uno cada 10)", who: "uno", replace: ["escupidor", "devoradorCorto", "puasGemelas"], with: "rifleAguja", points: 0, quota: { key: "especial", per: 10 } },
+      { id: "telarana", name: "Uno: telaraña estranguladora (uno cada 10)", who: "uno", replace: ["escupidor", "devoradorCorto", "puasGemelas"], with: "telarana", points: 0, quota: { key: "especial", per: 10 } },
     ],
   },
   aguijones: {
@@ -565,12 +648,19 @@ export function pieceWeaponIds(ds: Datasheet, p: { leader?: boolean; weapons?: s
 
 /**
  * Armas con que golpea en combate una miniatura (11.ª): la mejor de sus armas de combate normales
- * más todas las de Ataques extra.
+ * (de cada arma, el mejor perfil) más todas las de Ataques extra. Con `target`, se elige contra
+ * ese objetivo y no se cuentan las armas que no pueden atacarlo (Cazador).
  */
-export function meleeWeaponIds(ds: Datasheet, p: { leader?: boolean; weapons?: string[] }): string[] {
-  const cc = pieceWeaponIds(ds, p).filter((id) => WEAPONS[id]?.range === "CC");
+export function meleeWeaponIds(ds: Datasheet, p: { leader?: boolean; weapons?: string[] }, target?: Datasheet): string[] {
+  const ok = (w: Weapon) => {
+    const hunt = w.abilities.find((a) => a.kind === "cazador") as { vs: UnitType[] } | undefined;
+    return !hunt || (!!target && hunt.vs.includes(target.type));
+  };
+  const cc = withProfiles(pieceWeaponIds(ds, p)).filter((id) => WEAPONS[id]?.range === "CC" && ok(WEAPONS[id]));
   const extra = cc.filter((id) => hasAbility(WEAPONS[id], "ataquesExtra"));
-  const score = (w: Weapon) => avgDice(w.attacks) * (7 - (w.skill ?? 4)) * w.strength * avgDice(w.damage) * (1 - w.ap * 0.25);
+  const T = target?.profile.T;
+  const wound = (st: number) => T === undefined ? st / 4 : (st >= 2 * T ? 5 : st > T ? 4 : st === T ? 3 : st * 2 <= T ? 1 : 2) / 6;
+  const score = (w: Weapon) => avgDice(w.attacks) * (7 - (w.skill ?? 4)) * wound(w.strength) * avgDice(w.damage) * (1 - w.ap * 0.25);
   const best = cc.filter((id) => !extra.includes(id)).sort((a, b) => score(WEAPONS[b]) - score(WEAPONS[a]))[0];
   return [...(best ? [best] : []), ...extra];
 }
@@ -595,6 +685,16 @@ export function optionErrors(ds: Datasheet, ids: string[] = [], models?: number)
   if (chosen.some((o) => !o)) out.push(`${ds.name}: equipo desconocido`);
   for (const o of chosen) if (o?.minModels && models !== undefined && models < o.minModels)
     out.push(`${ds.name}: «${o.name}» necesita ${o.minModels} miniaturas`);
+  for (const o of chosen) for (const x of o?.excludes ?? []) if (ids.includes(x) && o!.id < x)
+    out.push(`${ds.name}: «${o!.name}» y «${ds.options!.find((y) => y.id === x)?.name ?? x}» no van juntas`);
+  if (models !== undefined) {
+    const used = new Map<string, number>();
+    for (const o of chosen) if (o?.quota) used.set(o.quota.key, (used.get(o.quota.key) ?? 0) + 1);
+    for (const [k, n] of used) {
+      const per = chosen.find((o) => o?.quota?.key === k)!.quota!.per;
+      if (n > Math.floor(models / per)) out.push(`${ds.name}: como mucho ${Math.floor(models / per)} de esas armas (una cada ${per})`);
+    }
+  }
   const seen = new Set<string>();
   for (const o of chosen) if (o && o.who !== "uno") {     // «uno» se lleva cada vez una miniatura distinta
     const k = `${o.who}|${[o.replace].flat().join(",")}`;
@@ -620,6 +720,9 @@ export function abilityLabel(a: WeaponAbility): string {
   if (a.kind === "sostenida") return `Sostenida ${a.x}`;
   if (a.kind === "fusion") return `Fusión ${a.x}`;
   if (a.kind === "anti") return `Anti-${UNIT_TYPE_NAME[a.vs]} ${a.x}+`;
+  if (a.kind === "explosiva") return `Explosiva ${a.x ?? 1}`;
+  if (a.kind === "letal" && a.notVs?.length) return `Letal (no ${a.notVs.map((t) => UNIT_TYPE_NAME[t]).join(" ni ")})`;
+  if (a.kind === "cazador") return `Cazador: ${a.vs.map((t) => UNIT_TYPE_NAME[t]).join(" o ")}`;
   return WEAPON_ABILITY_TEXT[a.kind].name;
 }
 

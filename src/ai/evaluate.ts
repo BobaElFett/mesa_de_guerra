@@ -58,7 +58,8 @@ export function expectedAttack(s: GameState, weapon: Weapon, attackers: number, 
   const range = typeof weapon.range === "number" ? weapon.range : 0;
   let perModel = avgDice(weapon.attacks);
   if (hasAbility(weapon, "rafaga") && ctx.distance !== undefined && range > 0 && ctx.distance <= range / 2) perModel += abilityX(weapon, "rafaga");
-  if (hasAbility(weapon, "explosiva")) perModel += Math.floor(models.length / 5);
+  const blast = weapon.abilities.find((a) => a.kind === "explosiva") as { x?: number } | undefined;
+  if (blast) perModel += Math.floor(models.length / 5) * (blast.x ?? 1);
   const attacks = perModel * attackers;
 
   let hits: number, crits: number;
@@ -73,7 +74,8 @@ export function expectedAttack(s: GameState, weapon: Weapon, attackers: number, 
     crits = attacks * (1 / 6) * (ctx.rerollHitOnes ? 7 / 6 : 1);
     if (hasAbility(weapon, "sostenida")) hits += crits * abilityX(weapon, "sostenida");
   }
-  const lethal = hasAbility(weapon, "letal") ? crits : 0;
+  const let_ = weapon.abilities.find((a) => a.kind === "letal") as { notVs?: string[] } | undefined;
+  const lethal = let_ && !let_.notVs?.includes(ds.type) ? crits : 0;
   const critOn = critWoundOn(weapon, ds.type);
   const need = Math.min(Math.min(woundTarget(weapon.strength, P.T), hasAbility(weapon, "veneno") ? 4 : 6) - clamp1(ctx.woundMod ?? 0), critOn);
   let pw = pD6(need);
@@ -166,8 +168,10 @@ export function meleeExpected(s: GameState, unitId: string, targetId: string, fr
   const ds = DATASHEETS[u.datasheet];
   const models = s.pieces.filter((p) => p.unit === unitId);
   const byWeapon = new Map<string, number>();
+  const tu = s.units.find((x) => x.id === targetId);
+  const tds = tu ? DATASHEETS[tu.datasheet] : undefined;
   for (const p of models) {
-    for (const wid of meleeWeaponIds(ds, p)) byWeapon.set(wid, (byWeapon.get(wid) ?? 0) + 1);
+    for (const wid of meleeWeaponIds(ds, p, tds)) byWeapon.set(wid, (byWeapon.get(wid) ?? 0) + 1);
   }
   let damage = 0, kills = 0;
   const reroll = underCommand(s, unitId);

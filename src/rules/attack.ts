@@ -161,7 +161,8 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
   const range = typeof weapon.range === "number" ? weapon.range : 0;
   let perModelBonus = input.extraAttacks ?? 0;
   if (hasAbility(weapon, "rafaga") && input.distance !== undefined && range > 0 && input.distance <= range / 2) perModelBonus += abilityX(weapon, "rafaga");
-  if (hasAbility(weapon, "explosiva")) perModelBonus += Math.floor(alive / 5);
+  const blast = weapon.abilities.find((a) => a.kind === "explosiva") as { x?: number } | undefined;
+  if (blast) perModelBonus += Math.floor(alive / 5) * (blast.x ?? 1);
   const half = input.distance !== undefined && range > 0 && input.distance <= range / 2;
   for (let i = 0; i < input.attackers; i++) res.attacks += rollDiceExpr(weapon.attacks, dice) + perModelBonus;
 
@@ -192,7 +193,8 @@ export function resolveAttack(input: AttackInput, dice: DiceSource): AttackResul
   res.hits = hits + sustained;
 
   // --- Herir -----------------------------------------------------------------------
-  const lethal = hasAbility(weapon, "letal") ? crits : 0;
+  const let_ = weapon.abilities.find((a) => a.kind === "letal") as { notVs?: UnitType[] } | undefined;
+  const lethal = let_ && !(target.type && let_.notVs?.includes(target.type)) ? crits : 0;
   res.autoWounds = lethal;
   const toWound = Math.min(woundTarget(weapon.strength, target.profile.T), hasAbility(weapon, "veneno") ? 4 : 6);
   const wmod = clamp1(input.woundMod);
