@@ -1,7 +1,8 @@
 import { disembark, embark } from "../rules/transports";
 import { chooseRole, deployUnit, startAlternateDeploy } from "../rules/deployment";
 import { APP_VERSION } from "./version";
-import { desperateEscape, floatingDeath } from "../rules/eleventh";
+import { desperateEscape, floatingDeath, shadowInTheWarp } from "../rules/eleventh";
+import { inMinefield, reactAfterShot, setBurrow, snapshotReactive } from "../rules/swarm48";
 import { discardSecondary, SecondaryId, setupSecondaries } from "../rules/secondaries";
 import { applyArrival } from "../rules/reserves";
 import { syncRelic } from "../rules/relic";
@@ -70,6 +71,10 @@ export type Command =
   /** Estratagema: gasta PM y da su efecto a una unidad del jugador activo. */
   | { type: "stratagem"; id: StratId; unit: string; target?: string; choice?: string }
   | { type: "setDoctrine"; doctrine: DoctrineId | null }
+  /** Sombra en la disformidad (11.ª): el Enjambre la desata en una fase de mando. */
+  | { type: "shadow" }
+  /** Muerte desde abajo (11.ª, Raveners): al acabar el turno del rival, a la reserva. */
+  | { type: "burrow"; unit: string; on: boolean }
   /** Perspicacia estratégica (11.ª): doctrina propia de la unidad del capitán. */
   | { type: "unitDoctrine"; unit: string; doctrine: DoctrineId | null }
   | { type: "setAdaptation"; adaptation: AdaptationId }
@@ -239,6 +244,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       if (!s.units.some((u) => u.id === cmd.unit)) break;
       if (s.turnLog.moves[cmd.unit]?.arrived) break;                       // recién llegada: no mueve más
       if (s.rulesMode && cmd.kind === "retirarse") note(s, "mover", `${unitName(s, cmd.unit)} se retira del combate`);
+      if (s.rulesMode && cmd.kind === "avanzar" && inMinefield(s, cmd.unit)) break;   // Biocampo de minas (11.ª)
       const move: { kind: MoveKind; advance?: number; fly?: boolean } = { kind: cmd.kind };
       if (cmd.fly && flies(s, cmd.unit)) {                                  // 11.ª: surca los cielos (−2")
         move.fly = true;
@@ -272,12 +278,16 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     }
     case "shoot": {
       if (targetWindow(s, cmd, cmd.unit, cmd.target)) break;
+      const snap = snapshotReactive(s);
       applyShoot(s, cmd.unit, cmd.weapon, cmd.target);
+      reactAfterShot(s, snap);           // Líder bestial agresivo, Asalto abrasador (11.ª)
       break;
     }
     case "shootAll": {
       if (targetWindow(s, cmd, cmd.unit, cmd.target)) break;
+      const snap = snapshotReactive(s);
       applyShootAll(s, cmd.unit, cmd.target, cmd.weapons);
+      reactAfterShot(s, snap);
       break;
     }
     case "charge": {
@@ -325,6 +335,8 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     }
     case "setDoctrine": setDoctrine(s, cmd.doctrine); break;
     case "unitDoctrine": setAcumen(s, cmd.unit, cmd.doctrine); break;
+    case "shadow": shadowInTheWarp(s); break;
+    case "burrow": setBurrow(s, cmd.unit, cmd.on); break;
     case "setAdaptation": setAdaptation(s, cmd.adaptation); break;
     case "psychic": {
       applyPsychic(s, cmd.unit, cmd.target);

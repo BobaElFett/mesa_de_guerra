@@ -2,6 +2,17 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.68 · fase 48, fidelidad a la 11.ª: habilidades del Enjambre (#199–#203)
+Tercera fase de la revisión contra las hojas de la 11.ª: las habilidades del Enjambre que faltaban o hacían otra cosa.
+- **Sombra en la disformidad (#199):** como en la 11.ª, se desata cuando el Enjambre quiere, una vez por partida, en la fase de mando de cualquiera de los dos (botón junto a las elecciones del mando). Antes se desataba sola en su mando de la ronda 2; la IA sigue haciéndolo así.
+- **Oleadas tras el disparo rival (#200):** *Líder bestial agresivo* (Tyranid Prime: si el disparo de una unidad enemiga mata alguna miniatura de su unidad, oleada de D6") y *Asalto abrasador* (Carnifexes: si pierden heridas, oleada de D6+2"), con el motor de movimiento de oleada de la fase 33, que ahora además recoloca sin solapes a las miniaturas que no pueden acabar trabadas con otra unidad. Se hacen solas.
+- **Horrores acechantes (#201, Termagants):** al acabar el movimiento del rival, si una unidad enemiga que ha movido está a 8" o menos, se apartan de ella hasta D6" (sola, una vez por fase).
+- **Muerte desde abajo (#202, Raveners):** un botón en su panel la marca para volver a la reserva estratégica al acabar el turno rival, si no está trabada; desde allí vuelve a llegar como siempre. La IA lo hace con los Raveners heridos lejos del enemigo y de los objetivos.
+- **Más (#203):** *Rastro de feromonas* (con el Lictor en la mesa, Llegada rápida cuesta 0 PM una vez por ronda), *Biocampo de minas* (nadie empieza ni acaba un avance a 6" de unas Spore Mines: el botón Avanzar se apaga y el avance no puede acabar ahí) y *Dañado 1–5* del Haruspex (−1 para impactar).
+- Ya coincidían: Sinapsis, Voluntad de la colmena, Embate, Guerrero alfa, Depredadores adaptables, Salto feroz, Neurocitos (los Neurogaunts no se dan sinapsis entre ellos), Golpea primero, Infiltrador, Sigilo, Operativo solitario, Tentáculos devoradores, Grito de muerte, Espectáculo horrendo y Muerte flotante.
+- Queda: *Enjambre alado* (Gargoyles: mover 6" tras disparar) y *Sembrar minas* (Biovores: crear una unidad nueva de Spore Mines), que piden colocar miniaturas fuera de su fase.
+- Pruebas nuevas en `tests/swarm48.test.ts`; la de resistencia cuenta las heridas del Escudo de reliquia.
+
 ## 0.67 · fase 47, fidelidad a la 11.ª: habilidades de la Legión (#194–#198)
 Segunda fase de la revisión contra las hojas de la 11.ª: las habilidades de la Legión que faltaban o hacían otra cosa.
 - **Escudo de reliquia (#194):** nueva opción del Captain, en vez del bólter maestro: +1 herida (6). El panel, las barras de vida, el reparto de heridas, la moral y la IA cuentan las heridas de cada miniatura con su equipo.

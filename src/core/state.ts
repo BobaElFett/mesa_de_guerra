@@ -86,6 +86,8 @@ export interface Unit {
   spent?: string[];
   /** Cúpula de fuerza (11.ª): invulnerable 4+ hasta el comienzo del turno indicado (ronda·2 + jugador). */
   domeUntil?: number;
+  /** Muerte desde abajo (11.ª, Raveners): vuelve a la reserva al acabar el turno del rival. */
+  burrow?: boolean;
   /** Bendiciones del Omnissiah (11.ª): hasta este turno (índice) ignora los modificadores negativos. */
   blessedUntil?: number;
   /** Mejora del destacamento que lleva (11.ª). */
@@ -201,6 +203,8 @@ export interface GameState {
   opMarkers?: OpMarker[];
   /** El Enjambre ya ha desatado la Sombra en la disformidad. */
   shadowUsed?: boolean;
+  /** Rastro de feromonas (11.ª): ronda en que se usó. */
+  pheromoneRound?: number;
   /** Objetivos secundarios (#97). */
   secondaries?: import("../rules/secondaries").SecondaryState;
   /** Miniaturas de las unidades en reserva, fuera de la mesa (#56). */

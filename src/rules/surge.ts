@@ -10,8 +10,7 @@ import { isEngaged, unitModels } from "./movement";
 // en esta fase. Cada miniatura acaba trabada con ese enemigo si puede (si no, lo más cerca posible)
 // y la unidad no puede acabar trabada con ninguna otra unidad enemiga. Después no mueve más en la fase.
 //
-// Aún ninguna hoja ni estratagema de Mesa de Guerra da un movimiento de oleada: quedan para las
-// reglas de destacamento. Esto es el motor, con sus pruebas.
+// Lo usan Líder bestial agresivo (Tyranid Prime) y Asalto abrasador (Carnifexes), fase 48.
 
 const CONTACT = 0.05;
 
@@ -59,16 +58,21 @@ export function surgeMove(s: GameState, unitId: string, max: number): string | n
     const travel = Math.min(max, Math.max(0, d - CONTACT));
     return { id: p.id, x: p.x + (dx / len) * travel, z: p.z + (dz / len) * travel };
   });
-  const fixed = resolveOverlaps(s.pieces, moves, { blocked: (x, z, r) => onForbiddenTerrain(s.terrain, x, z, r + 0.05) !== null });
-  // Nadie acaba trabado con otra unidad enemiga: esas miniaturas se quedan donde estaban
+  // Nadie acaba trabado con otra unidad enemiga: esas miniaturas se quedan donde estaban, y las demás
+  // se vuelven a colocar contando con ellas (para que nadie se solape)
   const others = s.pieces.filter((e) => e.faction !== models[0]?.p.faction && e.unit && e.unit !== target);
+  let want = moves;
+  let fixed = resolveOverlaps(s.pieces, want, { blocked: (x, z, r) => onForbiddenTerrain(s.terrain, x, z, r + 0.05) !== null });
+  for (let guard = 0; guard < 10 && others.length; guard++) {
+    const bad = new Set(fixed.filter((m) => { const p = s.pieces.find((q) => q.id === m.id)!; return engaged([{ ...p, x: m.x, z: m.z }], others); }).map((m) => m.id));
+    if (!bad.size) break;
+    want = want.filter((m) => !bad.has(m.id));
+    fixed = resolveOverlaps(s.pieces, want, { blocked: (x, z, r) => onForbiddenTerrain(s.terrain, x, z, r + 0.05) !== null });
+  }
   const at = new Map(fixed.map((m) => [m.id, m]));
   for (const p of s.pieces) {
     const m = at.get(p.id);
-    if (!m) continue;
-    const moved = { ...p, x: m.x, z: m.z };
-    if (others.length && engaged([moved], others)) continue;
-    p.x = m.x; p.z = m.z;
+    if (m) { p.x = m.x; p.z = m.z; }
   }
   s.surged = [...(s.surged ?? []), key(s, unitId)];
   note(s, "mover", `${unitName(s, unitId)} se lanza en oleada (hasta ${max}") contra ${unitName(s, target)}`);

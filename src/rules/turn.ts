@@ -7,7 +7,8 @@ import { determineControl, scoreObjectives, updateSecured } from "./missions";
 import { primaryEndBattle, primaryEndCommand, primaryEndTurn, primaryStartBattle, primaryStartTurn } from "./primaries";
 import { surveilSweep } from "./operations";
 import { engagedUnits, releaseDoomed } from "./melee";
-import { forceDomes, selectDoctrine, shadowInTheWarp } from "./eleventh";
+import { forceDomes, selectDoctrine } from "./eleventh";
+import { deathFromBelow, skulkingHorrors } from "./swarm48";
 import { adaptiveBiology, bestAdaptation } from "./detachments";
 import { openReaction } from "./reactions";
 import { drawSecondaries, scoreSecondaries } from "./secondaries";
@@ -38,7 +39,7 @@ function enterCommand(s: GameState) {
   if (s.rulesMode) note(s, "turno", `Ronda ${s.turn}: turno ${s.active === 0 ? "de la Legión Astral" : "del Enjambre"} (PM ${s.cp[s.active]})`);
   if (s.rulesMode) healLedSquads(s);
   if (s.rulesMode) runMoraleTests(s);
-  if (s.rulesMode) { selectDoctrine(s); shadowInTheWarp(s); adaptiveBiology(s); if (s.active === 1) s.unitAdaptations = {}; }
+  if (s.rulesMode) { selectDoctrine(s); adaptiveBiology(s); if (s.active === 1) s.unitAdaptations = {}; }
   scoreObjectives(s, "inicio");
   drawSecondaries(s);
 }
@@ -62,6 +63,8 @@ export function advancePhase(s: GameState) {
     const moved = s.phase === "movimiento" ? Object.keys(s.turnLog.moves) : s.phase === "carga" ? Object.keys(s.turnLog.charges ?? {}) : s.phase === "combate" ? s.turnLog.fought ?? [] : [];
     surveilSweep(s, s.active, moved);
   }
+  // Horrores acechantes (11.ª): los Termagants se apartan de quien acaba de mover cerca
+  if (s.phase === "movimiento") skulkingHorrors(s);
   // 11.ª: al acabar cada fase (y cada turno), lo primero es decidir quién controla cada objetivo
   determineControl(s);
   // Ventanas de reacción del rival (11.ª): al acabar el movimiento y la carga, la partida espera
@@ -83,6 +86,7 @@ export function advancePhase(s: GameState) {
   primaryEndTurn(s);
   scoreSecondaries(s);
   if (s.active === secondPlayer(s) && s.turn === LAST_ARRIVAL_ROUND) loseLateReserves(s);
+  deathFromBelow(s);                                   // Muerte desde abajo (11.ª, Raveners)
   if (s.active === secondPlayer(s) && s.turn >= MAX_ROUNDS) { primaryEndBattle(s); s.gameOver = true; return; }
   endTurn(s);
 }

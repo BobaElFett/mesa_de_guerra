@@ -183,7 +183,15 @@ function hiveWill(s: GameState, unitId: string): boolean {
 
 /** Lo que cuesta ahora la estratagema en esta unidad. */
 export function stratCost(s: GameState, id: StratId, unitId: string): number {
+  if (pheromoneTrail(s, id, unitId)) return 0;
   return Math.max(0, STRATAGEMS[id].cost - (hiveWill(s, unitId) ? 1 : 0) + (veilingSmoke(s, id, unitId) ? 1 : 0));
+}
+
+/** Rastro de feromonas (11.ª, Lictor): una vez por ronda, con un Lictor propio en la mesa, Llegada rápida cuesta 0 PM. */
+function pheromoneTrail(s: GameState, id: StratId, unitId: string): boolean {
+  if (id !== "llegadaRapida" || s.pheromoneRound === s.turn) return false;
+  const u = s.units.find((x) => x.id === unitId);
+  return !!u && s.units.some((t) => t.faction === u.faction && DATASHEETS[t.datasheet].abilities.includes("rastroFeromonas") && unitModels(s, t.id).length > 0);
 }
 
 /** Humo velado (11.ª, Rhino): Cortina de humo ya usada esta fase por su bando, pero la puede recibir por 1 PM más. */
@@ -325,8 +333,10 @@ export function applyStratagem(s: GameState, id: StratId, unitId: string, target
   if (id === "intervencion" && (!target || !heroicTargets(s, unitId).includes(target))) return false;
   const me = ownerOf(s, unitId);
   const cost = stratCost(s, id, unitId);
-  const will = cost < STRATAGEMS[id].cost;
+  const pher = pheromoneTrail(s, id, unitId);
+  const will = !pher && cost < STRATAGEMS[id].cost;
   if (will) s.hiveWillRound = s.turn;
+  if (pher) s.pheromoneRound = s.turn;
   s.cp = [...s.cp] as [number, number];
   s.cp[me] -= cost;
   s.turnLog.strats = [...(s.turnLog.strats ?? []), { id, unit: unitId, phase: s.phase }];
@@ -334,7 +344,7 @@ export function applyStratagem(s: GameState, id: StratId, unitId: string, target
     const o = s.oncePerBattle ?? [[], []];
     s.oncePerBattle = [o[0], o[1]].map((x, i) => (i === me ? [...x, id] : x)) as [string[], string[]];
   }
-  note(s, "estratagema", `Estratagema ${STRATAGEMS[id].name} (${cost} PM${will ? ", Voluntad de la colmena" : ""}) en ${unitName(s, unitId)}${target ? ` contra ${unitName(s, target)}` : ""}${choice ? `: ${CHOICE_NAME[choice] ?? choice}` : ""}`, me);
+  note(s, "estratagema", `Estratagema ${STRATAGEMS[id].name} (${cost} PM${will ? ", Voluntad de la colmena" : pher ? ", Rastro de feromonas" : ""}) en ${unitName(s, unitId)}${target ? ` contra ${unitName(s, target)}` : ""}${choice ? `: ${CHOICE_NAME[choice] ?? choice}` : ""}`, me);
   if (id === "valor") for (const f of formation(s, unitId)) s.units.find((x) => x.id === f)!.shocked = false;
   if (id === "granadas") throwGrenades(s, unitId, target!);
   if (id === "enjambreSinFin") for (const g of withSecond(s, unitId, (x) => multitude(s, x) && unitModels(s, x).length < s.units.find((q) => q.id === x)!.startingModels)) endlessWave(s, g);

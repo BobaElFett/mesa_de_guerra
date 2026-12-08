@@ -18,7 +18,9 @@ import { heavyStill, shootingOptions } from "../rules/shooting";
 import { chargeOptions, fightOptions } from "../rules/melee";
 import { formation, formationModels, partnerOf, underCommand } from "../rules/leaders";
 import { acumenBlocked } from "../rules/detachments";
-import { OBJECTIVE_RADIUS, OBJECTIVE_RANGE, objectiveStatus } from "../rules/missions";
+import { SHADOW_ROUND, shadowBlocked } from "../rules/eleventh";
+import { burrowBlocked } from "../rules/swarm48";
+import { OBJECTIVE_RADIUS, OBJECTIVE_RANGE, objectiveInRange, objectiveStatus } from "../rules/missions";
 import { canCarry, PICK_RANGE, RELIC_R } from "../rules/relic";
 import { grenadeTargets, hasStrat, stratBlocked } from "../rules/stratagems";
 import { isPsyker, powerOf, psychicBlocked, psychicTargets } from "../rules/psychic";
@@ -729,6 +731,20 @@ function commandStep(bus: CommandBus, W: Weights): boolean {
     const g = s.units.find((u) => u.faction === mine(s) && !stratBlocked(s, "enjambreSinFin", u.id)
       && u.startingModels - s.pieces.filter((p) => p.unit === u.id).length >= 4);
     if (g) { bus.dispatch({ type: "stratagem", id: "enjambreSinFin", unit: g.id }); lastAction = `Enjambre sin fin: vuelven miniaturas a ${nameOf(s, g.id)}`; return true; }
+  }
+  // Sombra en la disformidad: el Enjambre la desata en su mando de la ronda 2 (o después)
+  if (mine(s) === "swarm" && s.turn >= SHADOW_ROUND && !shadowBlocked(s)) {
+    bus.dispatch({ type: "shadow" });
+    lastAction = "Sombra en la disformidad: la Legión chequea moral";
+    if (bus.state.shadowUsed) return true;
+  }
+  // Muerte desde abajo: los Raveners heridos, sin enemigos a 12" ni objetivo cerca, vuelven a la reserva (rondas 1–4)
+  for (const u of s.units.filter((x) => x.faction === mine(s) && !x.burrow && !burrowBlocked(s, x.id) && s.turn <= 4)) {
+    const ms = unitModels(s, u.id);
+    const foes = s.pieces.filter((p) => p.faction !== u.faction && p.unit);
+    const close = foes.some((f) => ms.some((p) => Math.hypot(p.x - f.x, p.z - f.z) <= 12));
+    const hurt = ms.length < u.startingModels || ms.some((p) => p.damage);
+    if (hurt && !close && !objectiveInRange(s, u.id)) { bus.dispatch({ type: "burrow", unit: u.id, on: true }); lastAction = `Muerte desde abajo: ${nameOf(s, u.id)} volverá a la reserva`; return true; }
   }
   // Perspicacia estratégica: el capitán toma para su unidad otra doctrina que la del ejército
   const cap = s.units.find((u) => u.faction === mine(s) && !acumenBlocked(s, u.id) && !s.unitDoctrines?.[u.id]);

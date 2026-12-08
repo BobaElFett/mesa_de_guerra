@@ -95,7 +95,9 @@ export type UnitAbility =
   | "furiaPrimera" | "cupula" | "aceleron" | "embate" | "voluntadColmena" | "neurocitos" | "solitario" | "tentaculos"
   | "gritoMortal" | "espectaculo" | "minaFlotante" | "depredadores" | "alfa" | "camaleon"
   // Fidelidad a la 11.ª (fase 47)
-  | "acumen" | "solitarioVehiculo" | "capucha" | "velo" | "pilar" | "humoVelado";
+  | "acumen" | "solitarioVehiculo" | "capucha" | "velo" | "pilar" | "humoVelado"
+  // Fidelidad a la 11.ª (fase 48)
+  | "liderBestia" | "asaltoAbrasador" | "horroresAcechantes" | "muerteDesdeAbajo" | "rastroFeromonas" | "campoMinas";
 
 /**
  * Equipo opcional (#63): cambia un arma por otra en el líder, en una miniatura normal o en todas.
@@ -514,19 +516,19 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "acechadores", name: "Raveners", faction: "swarm", type: "infanteria",
     profile: { M: 10, T: 5, Sv: 4, W: 3, Ld: 8, OC: 1 },
     sizes: [{ models: 5, points: 125, points3: 135 }], weapons: ["cuchillasDobles"],
-    abilities: ["tuneles"], model: "acechador",
+    abilities: ["tuneles", "muerteDesdeAbajo"], model: "acechador",
   },
   mente: {
     id: "mente", name: "Tyranid Prime", faction: "swarm", character: true, type: "infanteria",
     profile: { M: 10, T: 5, Sv: 3, W: 6, Ld: 7, OC: 1 },
     sizes: [{ models: 1, points: 75 }], weapons: ["garraDesgarradora", "guadanasAlfa", "latigo"],
-    abilities: ["sinaptico", "alfa"], model: "mente", leads: ["garras", "escupidores", "nodo"],
+    abilities: ["sinaptico", "alfa", "liderBestia"], model: "mente", leads: ["garras", "escupidores", "nodo"],
   },
   carnifice: {
     id: "carnifice", name: "Carnifexes", faction: "swarm", big: true, type: "monstruo", deadlyDemise: 1,
     profile: { M: 8, T: 9, Sv: 2, W: 8, Ld: 8, OC: 3 },
     sizes: [{ models: 1, points: 90 }, { models: 2, points: 180 }], weapons: ["guadanas", "guadanasExtra", "mordiscosCarnifice"],
-    abilities: [], model: "carnifice",
+    abilities: ["asaltoAbrasador"], model: "carnifice",
     options: [
       { id: "venenoso", name: "Todos: cañón de veneno pesado (en vez de las guadañas de más)", who: "todos", replace: "guadanasExtra", with: "canonVenenoPesado", points: 0 },
       { id: "espinas", name: "Todos: cañón de espinas (en vez de las guadañas de más)", who: "todos", replace: "guadanasExtra", with: "canonEspinas", points: 0 },
@@ -562,7 +564,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "escupidores", name: "Termagants", faction: "swarm", type: "infanteria", battleline: true,
     profile: { M: 6, T: 3, Sv: 5, W: 1, Ld: 8, OC: 2 },
     sizes: [{ models: 10, points: 55 }, { models: 20, points: 110 }], weapons: ["escupidor", "mordiscos"],
-    abilities: [], model: "escupidor",
+    abilities: ["horroresAcechantes"], model: "escupidor",
     options: [
       { id: "devorador", name: "Todos: devorador (en vez del escupidor)", who: "todos", replace: "escupidor", with: "devoradorCorto", points: 0 },
       { id: "puas", name: "Todos: lanzapúas de puño (en vez del escupidor)", who: "todos", replace: "escupidor", with: "puasGemelas", points: 0 },
@@ -581,7 +583,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "lictor", name: "Lictor", faction: "swarm", type: "infanteria",
     profile: { M: 8, T: 6, Sv: 4, W: 6, Ld: 7, OC: 1 },
     sizes: [{ models: 1, points: 60 }], weapons: ["garrasLictor"],
-    abilities: ["contraataque", "infiltrador", "sigilo", "solitario", "tentaculos"], model: "lictor",
+    abilities: ["contraataque", "infiltrador", "sigilo", "solitario", "tentaculos", "rastroFeromonas"], model: "lictor",
   },
   guardiana: {
     id: "guardiana", name: "Screamer-Killer", faction: "swarm", big: true, type: "monstruo", deadlyDemise: 1,
@@ -590,7 +592,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     abilities: ["gritoMortal"], model: "guardiana",
   },
   devorador: {
-    id: "devorador", name: "Haruspex", faction: "swarm", big: true, type: "monstruo", deadlyDemise: "D3",
+    id: "devorador", name: "Haruspex", faction: "swarm", big: true, type: "monstruo", deadlyDemise: "D3", damaged: 5,
     profile: { M: 8, T: 11, Sv: 3, W: 14, Ld: 8, OC: 4 },
     sizes: [{ models: 1, points: 125, points3: 135 }], weapons: ["lenguaGarfio", "fauces", "palasExcavadoras"],
     abilities: ["espectaculo"], model: "devorador",
@@ -605,7 +607,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "reventadores", name: "Spore Mines", faction: "swarm", type: "bestia",
     profile: { M: 4, T: 1, Sv: 7, W: 1, Ld: 8, OC: 0 },
     sizes: [{ models: 3, points: 55 }, { models: 6, points: 110 }], weapons: [],
-    abilities: ["minaFlotante", "vuelo", "despliegueProfundo"], model: "reventador",
+    abilities: ["minaFlotante", "campoMinas", "vuelo", "despliegueProfundo"], model: "reventador",
   },
   gargolas: {
     id: "gargolas", name: "Gargoyles", faction: "swarm", type: "infanteria", battleline: true,
@@ -777,5 +779,11 @@ export const UNIT_ABILITY_TEXT: Record<UnitAbility, { name: string; text: string
   velo: { name: "Velo del tiempo", text: "Cuando su unidad avanza, si no está desmoralizada, tira 1D6 (tirada psíquica): con un 1 queda desmoralizada; pase lo que pase, la tirada de avance pasa a ser un 6." },
   pilar: { name: "Pilar táctico", text: "Puede empezar una acción aunque esté trabada o desmoralizada, y empezar una acción no le impide disparar." },
   humoVelado: { name: "Humo velado", text: "Una vez por fase: puede recibir Cortina de humo aunque ya se haya usado en esta fase, por 1 PM más (y sin impedir que otra unidad la reciba)." },
+  liderBestia: { name: "Líder bestial agresivo", text: "En la fase de disparo del rival, cuando una unidad enemiga acaba de disparar, si ha matado alguna miniatura de su unidad, esta hace un movimiento de oleada de hasta D6\"." },
+  asaltoAbrasador: { name: "Asalto abrasador", text: "En la fase de disparo del rival, cuando una unidad enemiga acaba de disparar, si alguna de sus miniaturas ha perdido heridas, esta hace un movimiento de oleada de hasta D6+2\"." },
+  horroresAcechantes: { name: "Horrores acechantes", text: "En el movimiento del rival, si una unidad enemiga acaba un movimiento a 8\" o menos y esta no está trabada, hace un movimiento normal de hasta D6\" (aquí, alejándose de ella; una vez por fase)." },
+  muerteDesdeAbajo: { name: "Muerte desde abajo", text: "Al acabar el turno del rival, si no está trabada, puedes retirarla a la reserva estratégica (botón en su panel; se hace al acabar ese turno)." },
+  rastroFeromonas: { name: "Rastro de feromonas", text: "Una vez por ronda, mientras esté en la mesa, Llegada rápida cuesta 0 PM." },
+  campoMinas: { name: "Biocampo de minas", text: "Las unidades enemigas no pueden empezar ni acabar un avance a 6\" o menos de ella." },
   alfa: { name: "Guerrero alfa", text: "Mientras lidera una escuadra, las armas de esa escuadra tienen Sostenida 1." },
 };

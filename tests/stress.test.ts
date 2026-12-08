@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CommandBus } from "../src/core/commands";
 import { GameState } from "../src/core/state";
-import { DATASHEETS } from "../src/rules/datasheets";
+import { DATASHEETS, pieceW } from "../src/rules/datasheets";
 import { MissionId } from "../src/rules/missions";
 import { randomList } from "../src/rules/randomList";
 import { randomMap } from "../src/rules/maps";
@@ -24,7 +24,7 @@ export function deepInvariants(s: GameState, where: string) {
   assert.ok(s.turn >= 1 && s.turn <= 6, `${where}: ronda ${s.turn}`);
   for (const p of s.pieces) {
     const u = s.units.find((x) => x.id === p.unit)!;
-    assert.ok((p.damage ?? 0) < DATASHEETS[u.datasheet].profile.W, `${where}: ${p.id} sigue en la mesa con todas sus heridas perdidas`);
+    assert.ok((p.damage ?? 0) < pieceW(DATASHEETS[u.datasheet], p), `${where}: ${p.id} sigue en la mesa con todas sus heridas perdidas`);
   }
   const onTable = new Set(s.pieces.map((p) => p.id));
   for (const r of s.reserves ?? []) assert.ok(!onTable.has(r.id), `${where}: ${r.id} en reserva y en la mesa`);

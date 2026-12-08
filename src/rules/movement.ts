@@ -4,7 +4,7 @@ import { formation } from "./leaders";
 import { BASE_RADIUS, GameState, Piece, TERRAIN } from "../core/state";
 import type { PieceMove } from "../core/commands";
 import { DATASHEETS } from "./datasheets";
-import { ENGAGEMENT, engaged } from "./geometry";
+import { disc, ENGAGEMENT, engaged, gap } from "./geometry";
 import { resolveOverlaps } from "../core/placement";
 
 // Fase de movimiento del reglamento: mover hasta M, avanzar (M + D6) o retirarse.
@@ -24,6 +24,8 @@ export interface UnitMove {
 
 /** Registro del turno en curso: qué hizo cada unidad y desde dónde empezó a mover cada miniatura. */
 export interface TurnLog {
+  /** Horrores acechantes (11.ª): unidades que ya se han apartado en esta fase. */
+  skulked?: string[];
   moves: Record<string, UnitMove>;
   /** Transportes (11.ª): unidades que han embarcado, cómo ha desembarcado cada una y las que ya no cargan este turno. */
   embarked?: string[];
@@ -187,6 +189,8 @@ export function checkMove(s: GameState, unitId: string, moves: PieceMove[], move
   move = move ?? { kind: "normal" };                // la sugerencia comprueba sin haberlo declarado
   const max = allowance(s, unitId, move);
   const enemies = enemyModels(s, unitId).map((e) => ({ x: e.x, z: e.z, r: BASE_RADIUS[e.model] + ENGAGEMENT }));
+  // Biocampo de minas (11.ª): no se acaba un avance a 6" o menos de unas minas enemigas
+  if (move.kind === "avanzar") for (const m of minefieldPieces(s, unitId)) enemies.push({ x: m.x, z: m.z, r: BASE_RADIUS[m.model] + MINEFIELD_RANGE });
   const byId = new Map(s.pieces.map((p) => [p.id, p]));
   let clamped = false;
   const wanted: PieceMove[] = [];
@@ -248,3 +252,23 @@ export function canChargeAfter(move: UnitMove | undefined, rapid: boolean): bool
 }
 
 const fmt = (v: number) => `${(Math.round(v * 10) / 10).toString().replace(".", ",")}"`;
+
+// --- Biocampo de minas (11.ª, Spore Mines) -----------------------------------------------------------
+
+/** Distancia del Biocampo de minas. */
+export const MINEFIELD_RANGE = 6;
+
+/** Minas enemigas con Biocampo de minas cerca de las que esta unidad no puede avanzar. */
+export function minefieldPieces(s: GameState, unitId: string): Piece[] {
+  const f = s.units.find((u) => u.id === unitId)?.faction;
+  return s.pieces.filter((p) => {
+    if (!p.unit || p.faction === f) return false;
+    return DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet].abilities.includes("campoMinas");
+  });
+}
+
+/** ¿Empieza la unidad a 6" o menos de un Biocampo de minas enemigo? (no puede avanzar) */
+export function inMinefield(s: GameState, unitId: string): boolean {
+  const mines = minefieldPieces(s, unitId);
+  return mines.length > 0 && unitModels(s, unitId).some((p) => mines.some((m) => gap(disc(p), disc(m)) <= MINEFIELD_RANGE + 1e-6));
+}

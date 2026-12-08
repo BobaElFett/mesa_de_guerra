@@ -10,6 +10,8 @@ import { isPsyker, powerOf, psychicBlocked } from "../rules/psychic";
 import { CHOICE_NAME, hasStrat, STRAT_IDS, StratId, STRATAGEMS, stratBlocked, stratCost } from "../rules/stratagems";
 import { formation, underCommand } from "../rules/leaders";
 import { DOCTRINES, turnIndex } from "../rules/eleventh";
+import { burrowBlocked, inMinefield } from "../rules/swarm48";
+import { shadowBlocked } from "../rules/eleventh";
 import { acumenBlocked, ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
 import { CommandBus } from "../core/commands";
 import { Faction, FACTIONS, GameState, PLAYERS, RollRecord, TERRAIN } from "../core/state";
@@ -155,6 +157,8 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
     const inside = passengers(s, uid).map((p) => DATASHEETS[s.units.find((x) => x.id === p)!.datasheet].name);
     html += `<div><span class="badge" title="Transporte (11.ª): caben ${ds.transport.capacity} de infantería de la Legión (sin armadura pesada, retrorreactores ni de abordaje)">Lleva ${load(s, uid)}/${ds.transport.capacity}</span>${inside.length ? ` <span class="dim">Dentro: ${inside.join(", ")}</span>` : ` <span class="dim">Vacío</span>`}</div>`;
   }
+  // Muerte desde abajo (11.ª, Raveners): se marca para volver a la reserva al acabar el turno del rival
+  if (!burrowBlocked(s, uid) && !s.gameOver) html += `<div><button data-burrow="${uid}|${unit.burrow ? "" : "1"}"${unit.burrow ? ' class="on"' : ""} title="${UNIT_ABILITY_TEXT.muerteDesdeAbajo.text}">${unit.burrow ? "Volverá a la reserva al acabar el turno rival (anular)" : "Muerte desde abajo: volver a la reserva"}</button></div>`;
   if (s.phase === "movimiento" && inFormation) html += `<div class="dim">Mueve con su escuadra.</div>`;
   else if (s.phase === "movimiento" && unit.faction === PLAYERS[s.active] && !s.gameOver) {
     const mv = s.turnLog.moves[uid];
@@ -171,8 +175,10 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
       const b = (k: MoveKind, text: string, on: boolean, fly = false) =>
         `<button data-move="${k}" data-unit="${uid}"${fly ? ' data-fly="1"' : ""}${on ? "" : " disabled"}${mv?.kind === k && !!mv.fly === fly ? ' class="on"' : ""}${fly ? ' title="Surca los cielos: 2&quot; menos, pero pasa por encima de miniaturas y escenografía"' : ""}>${text}</button>`;
       const M = allowance(s, uid, undefined);
-      html += `<div class="move-btns">${b("normal", `Mover ${M}"`, !engagedNow)}${b("avanzar", "Avanzar +D6", !engagedNow)}${b("retirarse", "Retirarse", engagedNow)}</div>`;
-      if (flies(s, uid)) html += `<div class="move-btns">${b("normal", `Volar ${Math.max(0, M - FLY_PENALTY)}"`, !engagedNow, true)}${b("avanzar", "Avanzar volando", !engagedNow, true)}${b("retirarse", "Retirarse volando", engagedNow, true)}</div>`;
+      const mined = inMinefield(s, uid);   // Biocampo de minas (11.ª): no puede avanzar
+      html += `<div class="move-btns">${b("normal", `Mover ${M}"`, !engagedNow)}${b("avanzar", "Avanzar +D6", !engagedNow && !mined)}${b("retirarse", "Retirarse", engagedNow)}</div>`;
+      if (flies(s, uid)) html += `<div class="move-btns">${b("normal", `Volar ${Math.max(0, M - FLY_PENALTY)}"`, !engagedNow, true)}${b("avanzar", "Avanzar volando", !engagedNow && !mined, true)}${b("retirarse", "Retirarse volando", engagedNow, true)}</div>`;
+      if (mined) html += `<div class="dim">Biocampo de minas: a 6" o menos de unas Spore Mines no puede avanzar (ni acabar un avance).</div>`;
     }
     const dis = s.turnLog.disembarked?.[uid];
     if (dis) html += `<div class="dim">Ha desembarcado (${DISEMBARK_NAME[dis]})${dis === "tactico" ? ": ahora hace su movimiento normal o de avance" : ": este turno ya no mueve ni carga"}.</div>`;
@@ -332,6 +338,8 @@ export class Hud {
       if (fi && !fi.disabled) { const [u, t] = fi.dataset.fight!.split("|"); this.onFight(u, t); }
       const am = (e.target as HTMLElement).closest("button[data-aim]") as HTMLButtonElement | null;
       if (am && !am.disabled) this.onAim(am.dataset.aim!);
+      const bw = (e.target as HTMLElement).closest("button[data-burrow]") as HTMLButtonElement | null;
+      if (bw) { const [u, on] = bw.dataset.burrow!.split("|"); bus.dispatch({ type: "burrow", unit: u, on: on === "1" }); }
       const st = (e.target as HTMLElement).closest("button[data-strat]") as HTMLButtonElement | null;
       if (st && !st.disabled) { const [id, u, choice] = st.dataset.strat!.split("|"); bus.dispatch({ type: "stratagem", id: id as StratId, unit: u, ...(choice ? { choice } : {}) }); }
       const ac = (e.target as HTMLElement).closest("button[data-action]") as HTMLButtonElement | null;
@@ -345,6 +353,7 @@ export class Hud {
       if (b && !b.disabled) this.onArrive(b.dataset.arrive!);
       const d = (e.target as HTMLElement).closest("button[data-doctrine]") as HTMLButtonElement | null;
       if (d && !d.disabled) bus.dispatch({ type: "setDoctrine", doctrine: (d.dataset.doctrine || null) as DoctrineId | null });
+      if ((e.target as HTMLElement).closest("button[data-shadow]")) bus.dispatch({ type: "shadow" });
       const ac = (e.target as HTMLElement).closest("button[data-acumen]") as HTMLButtonElement | null;
       if (ac) { const [u, dd] = ac.dataset.acumen!.split("|"); bus.dispatch({ type: "unitDoctrine", unit: u, doctrine: (dd || null) as DoctrineId | null }); }
       const ig = (e.target as HTMLElement).closest("button[data-ingress]") as HTMLButtonElement | null;
@@ -526,6 +535,8 @@ export class Hud {
           + ` <button data-acumen="${u.id}|"${!cur ? ' class="on"' : ""}>Ninguna</button> `;
       }
     }
+    if (s.phase === "mando" && can("swarm") && !shadowBlocked(s))
+      html += `<button data-shadow="1" title="Una vez por partida, en cualquier fase de mando: cada unidad enemiga chequea moral (−1 a 6&quot; de una sináptica)">Sombra en la disformidad</button> `;
     if (adaptationOpen(s) && can("swarm")) {
       html += `<span title="Flota de invasión: se elige al empezar la ronda 1 y vale toda la partida">Hiperadaptación:</span> `
         + ADAPTATION_IDS.map((a) => `<button data-adapt="${a}"${s.adaptation === a ? ' class="on"' : ""} title="${ADAPTATIONS[a].text}">${ADAPTATIONS[a].name}</button>`).join(" ") + " ";

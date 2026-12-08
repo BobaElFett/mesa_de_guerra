@@ -152,14 +152,22 @@ export { DOCTRINES, DOCTRINE_ORDER, selectDoctrine, doctrine } from "./detachmen
 export type { DoctrineId } from "./detachments";
 
 /**
- * Sombra en la disformidad (Enjambre, una vez por partida): al empezar su mando de la ronda 2, si
- * le queda una unidad sináptica, cada unidad de la Legión chequea moral (−1 a 6" de una sináptica).
+ * Sombra en la disformidad (Enjambre, 11.ª, una vez por partida): en la fase de mando de cualquiera de los
+ * dos, si le queda en la mesa una unidad con la habilidad (las sinápticas), cada unidad enemiga chequea
+ * moral (−1 a 6" de una sináptica). La IA la usa al empezar su mando de la ronda 2.
  */
 export const SHADOW_ROUND = 2;
+/** ¿Por qué no se puede desatar ahora? (null = se puede) */
+export function shadowBlocked(s: GameState): string | null {
+  if (!s.rulesMode || s.gameOver) return "Solo en modo reglas.";
+  if (s.shadowUsed) return "Ya se ha usado en esta partida.";
+  if (s.phase !== "mando") return "Solo en una fase de mando.";
+  if (!s.units.some((u) => u.faction === "swarm" && unitModels(s, u.id).length && DATASHEETS[u.datasheet].abilities.includes("sinaptico"))) return "No queda ninguna unidad sináptica en la mesa.";
+  return null;
+}
 export function shadowInTheWarp(s: GameState) {
-  if (s.shadowUsed || PLAYERS[s.active] !== "swarm" || s.turn < SHADOW_ROUND) return;
+  if (shadowBlocked(s)) return;
   const syn = s.units.filter((u) => u.faction === "swarm" && unitModels(s, u.id).length && DATASHEETS[u.datasheet].abilities.includes("sinaptico"));
-  if (!syn.length) return;
   s.shadowUsed = true;
   note(s, "moral", "El Enjambre desata la Sombra en la disformidad: toda la Legión chequea moral", s.active);
   // Una tirada por formación (la escuadra con sus personajes chequea junta)
