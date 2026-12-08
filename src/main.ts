@@ -83,6 +83,7 @@ import { TablesDialog } from "./ui/tablesDialog";
 import { modal } from "./ui/modal";
 import { ObjectivesView } from "./view/objectivesView";
 import { OpMarkersView } from "./view/opMarkersView";
+import { homerBlocked } from "./rules/abilities49";
 import { MissionPanel } from "./ui/missionPanel";
 import { EndDialog } from "./ui/endDialog";
 import { MISSIONS } from "./rules/missions";
@@ -255,13 +256,15 @@ scene.add(moveRings.group);
 function updateMoveRings() {
   const s = bus.state;
   const circles: { x: number; z: number; r: number }[] = [];
-  if (s.rulesMode && s.phase === "movimiento" && !s.gameOver) {
+  if (s.rulesMode && (s.phase === "movimiento" || (s.phase === "disparo" && s.turnLog.wingedNow)) && !s.gameOver) {
     const units = new Set(s.pieces.filter((p) => controls.selected.has(p.id) && p.unit).map((p) => p.unit!));
     if (units.size === 1) {
       const u = [...units][0];
       const unit = s.units.find((x) => x.id === u);
       if (unit && unit.faction === (s.active === 0 ? "legion" : "swarm")) {
-        const max = allowance(s, u, s.turnLog.moves[u]);
+        const winged = s.phase === "disparo";
+        if (winged && s.turnLog.wingedNow !== u) { moveRings.update([]); return; }
+        const max = allowance(s, u, winged ? undefined : s.turnLog.moves[u]);
         for (const p of s.pieces.filter((q) => q.unit === u)) {
           const [x, z] = originOf(s, p);
           circles.push({ x, z, r: max });
@@ -573,6 +576,7 @@ hud.onIngress = (what) => {
   const pi = bus.state.pendingIngress;
   if (!pi) return;
   if (what === "cancel") { stopArrival(); bus.dispatch({ type: "cancelIngress" }); return; }
+  if (what === "homer") { bus.dispatch({ type: "useHomer" }); stopArrival(); hud.onArrive(pi.unit); return; }
   if (arriving !== pi.unit) hud.onArrive(pi.unit);
 };
 let ingressSeen = "";
@@ -614,7 +618,23 @@ hud.onEmbark = (unit, transport) => {
   bus.dispatch({ type: "embark", unit, transport });
   controls.selected.clear(); controls.onSelectionChange();
 };
+// Baliza de teletransporte (11.ª): en el despliegue, un clic en la mesa la coloca
+let homing: string | null = null;
+hud.onHomer = (unit) => {
+  if (homing === unit) { homing = null; document.body.classList.remove("placing"); return; }
+  homing = unit;
+  document.body.classList.add("placing");
+  toast("Haz clic en la mesa donde va la baliza (fuera de la zona de despliegue rival). Esc cancela.");
+};
 controls.interceptBoard = (x, z) => {
+  if (homing) {
+    const unit = homing, why = homerBlocked(bus.state, unit, x, z);
+    if (why) { toast(why); return true; }
+    homing = null;
+    document.body.classList.remove("placing");
+    bus.dispatch({ type: "setHomer", unit, x, z });
+    return true;
+  }
   if (disembarking) {
     const unit = disembarking, { mode } = disembarkMode(bus.state, unit);
     if (!mode || !disembarkPlacement(bus.state, unit, x, z, mode)) {
@@ -1054,7 +1074,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Enter") hud.advance();
   if (e.code === "KeyM") tape.toggle();
   if (e.code === "KeyC") cycleRange(e.shiftKey ? -1 : 1);
-  if (e.code === "Escape") { if (disembarking) stopDisembark(); else if (arriving) stopArrival(); else tape.escape(); }
+  if (e.code === "Escape") { if (homing) { homing = null; document.body.classList.remove("placing"); } else if (disembarking) stopDisembark(); else if (arriving) stopArrival(); else tape.escape(); }
   if (e.code === "KeyB") cam.focus(TRAY.x, TRAY.z, 24);
   if (e.code === "KeyT") setTerrainEdit(pieces.terrainLocked);
   if (e.code === "Delete" || e.code === "Backspace") {

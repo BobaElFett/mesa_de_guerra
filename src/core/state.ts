@@ -86,6 +86,8 @@ export interface Unit {
   spent?: string[];
   /** Cúpula de fuerza (11.ª): invulnerable 4+ hasta el comienzo del turno indicado (ronda·2 + jugador). */
   domeUntil?: number;
+  /** Munición y ópticas especiales (11.ª, Eliminators): marcar al objetivo en vez de ignorar la cobertura. */
+  opticsMark?: boolean;
   /** Muerte desde abajo (11.ª, Raveners): vuelve a la reserva al acabar el turno del rival. */
   burrow?: boolean;
   /** Bendiciones del Omnissiah (11.ª): hasta este turno (índice) ignora los modificadores negativos. */
@@ -157,7 +159,17 @@ export interface GameState {
    */
   deploy?: { next: 0 | 1 | null; done: string[] };
   /** Llegada rápida (11.ª, 15.07): unidad que tiene que llegar ya, al acabar el movimiento del rival. */
-  pendingIngress?: { unit: string };
+  pendingIngress?: {
+    unit: string;
+    /** Sembrar minas (11.ª): minas nuevas de estos Biovores (no es una llegada rápida). */
+    kind?: "semillas"; from?: string;
+    /** Llegada rápida junto a la baliza de teletransporte (+1 PM). */
+    homer?: boolean;
+    /** PM pagados (se devuelven al renunciar). */
+    cost?: number;
+  };
+  /** Balizas de teletransporte (11.ª, Terminator Squad). */
+  homers?: { unit: string; x: number; z: number; player: 0 | 1 }[];
   /** 11.ª, paso 5: quien ganó la tirada y aún tiene que elegir si ataca o defiende (sin valor: ya está). */
   roleChoice?: 0 | 1;
   /** Quién juega el primer turno de cada ronda (11.ª: tirada tras desplegar; sin valor, la Legión). */

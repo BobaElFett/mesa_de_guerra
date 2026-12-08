@@ -2,6 +2,16 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.69 · fase 49, fidelidad a la 11.ª: habilidades que colocan miniaturas (#204–#207)
+Cuarta fase de la revisión contra las hojas de la 11.ª: las habilidades que faltaban porque piden colocar algo fuera de su momento.
+- **Enjambre alado (#204, Gargoyles):** en tu fase de disparo, después de disparar y si no están trabadas, el botón de su panel les deja hacer un movimiento normal de hasta 6" (se arrastran como en el movimiento, con sus anillos); ese turno ya no cargan. La IA lo usa para acercarse a un objetivo que no controla.
+- **Sembrar minas (#205, Biovores):** una vez por turno, en tu fase de disparo y en vez de disparar, crean una unidad nueva de Spore Mines (una mina por Biovore) que se coloca con un clic, entera a 48" o menos de ellos y a más de 8" de los enemigos, como una llegada; «Renunciar» la deshace. La unidad nueva vale 0 puntos. La IA siembra cuando sus Biovores no tienen a quién disparar.
+- **Baliza de teletransporte (#206, Terminator Squad):** en el despliegue, un botón y un clic ponen su baliza (fuera de la zona rival; se ve como una ficha). Con Llegada rápida, «Junto a la baliza (+1 PM)» les hace llegar a 3" o menos de ella; la baliza se gasta. Si una miniatura enemiga acaba a 1" o menos, la baliza se destruye.
+- **Munición y ópticas especiales (#207, Eliminator Squad):** en su panel se elige entre ignorar la cobertura (como antes) o marcar: sus disparos ven a las unidades enemigas a 24" o menos con 6" más de alcance de detección.
+- **Arreglo:** al renunciar a una Llegada rápida se devuelve lo que se pagó (antes, siempre 1 PM, aunque el Rastro de feromonas la hubiera hecho gratis).
+- Con esto, todas las habilidades de hoja del Enjambre son las de la 11.ª. De la Legión queda el Estratega transhumano, que pide un señor de la guerra.
+- Pruebas nuevas en `tests/abilities49.test.ts`.
+
 ## 0.68 · fase 48, fidelidad a la 11.ª: habilidades del Enjambre (#199–#203)
 Tercera fase de la revisión contra las hojas de la 11.ª: las habilidades del Enjambre que faltaban o hacían otra cosa.
 - **Sombra en la disformidad (#199):** como en la 11.ª, se desata cuando el Enjambre quiere, una vez por partida, en la fase de mando de cualquiera de los dos (botón junto a las elecciones del mando). Antes se desataba sola en su mando de la ronda 2; la IA sigue haciéndolo así.

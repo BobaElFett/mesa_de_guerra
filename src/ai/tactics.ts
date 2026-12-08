@@ -20,6 +20,7 @@ import { formation, formationModels, partnerOf, underCommand } from "../rules/le
 import { acumenBlocked } from "../rules/detachments";
 import { SHADOW_ROUND, shadowBlocked } from "../rules/eleventh";
 import { burrowBlocked } from "../rules/swarm48";
+import { seedBlocked, wingedBlocked } from "../rules/abilities49";
 import { OBJECTIVE_RADIUS, OBJECTIVE_RANGE, objectiveInRange, objectiveStatus } from "../rules/missions";
 import { canCarry, PICK_RANGE, RELIC_R } from "../rules/relic";
 import { grenadeTargets, hasStrat, stratBlocked } from "../rules/stratagems";
@@ -609,6 +610,27 @@ function shootStep(bus: CommandBus, W: Weights): boolean {
     if (did !== null) { lastAction = `Acción: ${did}`; return true; }
   }
   const picks = bestShots(s, f, W);
+  // Sembrar minas (11.ª): los Biovores sin nada a lo que disparar siembran (la colocación la hace aiIngress)
+  for (const u of s.units.filter((x) => x.faction === f && !seedBlocked(s, x.id))) {
+    if (picks.some((p) => p.unit === u.id)) continue;
+    bus.dispatch({ type: "seedMines", unit: u.id });
+    if (bus.state.pendingIngress) { aiIngress(bus); lastActor = u.id; lastAction = `${nameOf(s, u.id)} siembra minas`; return true; }
+  }
+  // Enjambre alado (11.ª): las Gargoyles que ya han disparado se acercan 6" al objetivo más cercano que no controlan
+  if (!picks.length) for (const u of s.units.filter((x) => x.faction === f && !wingedBlocked(s, x.id))) {
+    const ms = unitModels(s, u.id);
+    const cx = ms.reduce((a, p) => a + p.x, 0) / ms.length, cz = ms.reduce((a, p) => a + p.z, 0) / ms.length;
+    const me = PLAYERS.indexOf(f) as 0 | 1;
+    const goal = (s.objectives ?? []).filter((o) => objectiveStatus(s, o).holder !== me)
+      .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
+    if (!goal || Math.hypot(goal.x - cx, goal.z - cz) < 3) continue;
+    bus.dispatch({ type: "winged", unit: u.id });
+    const len = Math.hypot(goal.x - cx, goal.z - cz), k = Math.min(5.8, len - 2) / len;
+    const r = checkMove(bus.state, u.id, ms.map((p) => ({ id: p.id, x: p.x + (goal.x - cx) * k, z: p.z + (goal.z - cz) * k })), { kind: "normal" });
+    if (r.moves.length) bus.dispatch({ type: "moveMany", moves: r.moves });
+    lastActor = u.id; lastAction = `${nameOf(s, u.id)}: Enjambre alado hacia un objetivo`;
+    return true;
+  }
   if (!picks.length) return false;
   const pick = picks[0];
   // Tormenta de devastación (Gladius): la unidad que más dispara, contra un objetivo en cobertura

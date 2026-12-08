@@ -8,6 +8,7 @@ import { recordDamage } from "./stats";
 import { note } from "./history";
 import { hasStrat } from "./stratagems";
 import { recordCasualties } from "./missions";
+import { markBonus } from "./abilities49";
 import { attachedGroup, attachedName, formation, formationModels, isGuarded, ledBy, underCommand } from "./leaders";
 import { inSynapse } from "./morale";
 import { battleShockTest, deadlyDemise, doctrine, hazardRolls, turnIndex } from "./eleventh";
@@ -119,7 +120,7 @@ export function seen(s: GameState, a: Piece, b: Piece, targetId: string): Sight 
   const tt = DATASHEETS[s.units.find((x) => x.id === targetId)!.datasheet].type;
   const sg = sight(disc(a), disc(b), s.terrain, infantryLike(tt));
   if (sg === "oculta") return sg;
-  if (hiddenPiece(s, targetId, b) && gap(disc(a), disc(b)) > detectionRange(s, targetId, b) + 1e-6) return "oculta";
+  if (hiddenPiece(s, targetId, b) && gap(disc(a), disc(b)) > detectionRange(s, targetId, b) + markBonus(s, a, targetId) + 1e-6) return "oculta";
   return sg;
 }
 
@@ -223,7 +224,8 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
         if (ok) t.attackers.push(id);
       }
       t.cover = t.attackers.length > 0 && (!anyClear || eds.abilities.includes("sigilo") || (s.turnLog.smoke ?? []).includes(e.id))
-        && !hasAbility(weapon, "ignoraCobertura") && !ds.abilities.includes("opticas");
+        && !hasAbility(weapon, "ignoraCobertura") && !ds.abilities.includes("opticas")
+        && !(ds.abilities.includes("opticasEspeciales") && !unit.opticsMark);   // Munición y ópticas especiales: ignorar la cobertura
       // Disparo indirecto (11.ª): sin visión, el objetivo cuenta en cobertura y fallan los 1–5 sin
       // modificar (1–3 si la unidad no se ha movido y otra unidad propia lo ve)
       if (indirect && t.attackers.length && !anySeen) {

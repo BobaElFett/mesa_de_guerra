@@ -11,6 +11,7 @@ import { CHOICE_NAME, hasStrat, STRAT_IDS, StratId, STRATAGEMS, stratBlocked, st
 import { formation, underCommand } from "../rules/leaders";
 import { DOCTRINES, turnIndex } from "../rules/eleventh";
 import { burrowBlocked, inMinefield } from "../rules/swarm48";
+import { homerOf, seedBlocked, wingedBlocked } from "../rules/abilities49";
 import { shadowBlocked } from "../rules/eleventh";
 import { acumenBlocked, ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
 import { CommandBus } from "../core/commands";
@@ -241,6 +242,20 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
     const first = pendingChargers(s);
     if (first.length && !first.includes(uid)) html += `<div class="dim">Pendientes de combatir primero: ${first.map((u) => DATASHEETS[s.units.find((x) => x.id === u)!.datasheet].name).join(", ")}.</div>`;
   }
+  // Fase 49: Enjambre alado, Sembrar minas y Munición y ópticas especiales
+  if (s.phase === "disparo" && unit.faction === PLAYERS[s.active] && !s.gameOver && s.rulesMode) {
+    if (ds.abilities.includes("enjambreAlado")) {
+      const why = wingedBlocked(s, uid);
+      html += s.turnLog.wingedNow === uid ? `<div class="dim">Enjambre alado: arrastra la unidad hasta 6" (ya no carga este turno).</div>`
+        : `<div><button data-winged="${uid}"${why ? ` disabled title="${why}"` : ` title="${UNIT_ABILITY_TEXT.enjambreAlado.text}"`}>Enjambre alado: mover 6"</button></div>`;
+    }
+    if (ds.abilities.includes("sembrarMinas")) {
+      const why = seedBlocked(s, uid);
+      html += `<div><button data-seed="${uid}"${why ? ` disabled title="${why}"` : ` title="${UNIT_ABILITY_TEXT.sembrarMinas.text}"`}>Sembrar minas (en vez de disparar)</button></div>`;
+    }
+  }
+  if (ds.abilities.includes("opticasEspeciales") && s.rulesMode && !s.gameOver)
+    html += `<div title="${UNIT_ABILITY_TEXT.opticasEspeciales.text}">Ópticas: <button data-optics="${uid}|"${unit.opticsMark ? "" : ' class="on"'}>Ignorar cobertura</button> <button data-optics="${uid}|1"${unit.opticsMark ? ' class="on"' : ""}>Marcar (+6" detección)</button></div>`;
   if (s.phase === "disparo" && isPsyker(s, uid) && unit.faction === PLAYERS[s.active] && !s.gameOver) {
     const why = psychicBlocked(s, uid);
     html += `<div class="strats"><span class="badge${why ? "" : " lead"}" title="${"Poder psíquico"}">${powerOf(s, uid).name}: ${why ?? "haz clic en el enemigo"}</span></div>`;
@@ -338,6 +353,12 @@ export class Hud {
       if (fi && !fi.disabled) { const [u, t] = fi.dataset.fight!.split("|"); this.onFight(u, t); }
       const am = (e.target as HTMLElement).closest("button[data-aim]") as HTMLButtonElement | null;
       if (am && !am.disabled) this.onAim(am.dataset.aim!);
+      const wg = (e.target as HTMLElement).closest("button[data-winged]") as HTMLButtonElement | null;
+      if (wg && !wg.disabled) bus.dispatch({ type: "winged", unit: wg.dataset.winged! });
+      const sd = (e.target as HTMLElement).closest("button[data-seed]") as HTMLButtonElement | null;
+      if (sd && !sd.disabled) bus.dispatch({ type: "seedMines", unit: sd.dataset.seed! });
+      const op = (e.target as HTMLElement).closest("button[data-optics]") as HTMLButtonElement | null;
+      if (op) { const [u, m] = op.dataset.optics!.split("|"); bus.dispatch({ type: "optics", unit: u, mark: m === "1" }); }
       const bw = (e.target as HTMLElement).closest("button[data-burrow]") as HTMLButtonElement | null;
       if (bw) { const [u, on] = bw.dataset.burrow!.split("|"); bus.dispatch({ type: "burrow", unit: u, on: on === "1" }); }
       const st = (e.target as HTMLElement).closest("button[data-strat]") as HTMLButtonElement | null;
@@ -354,10 +375,12 @@ export class Hud {
       const d = (e.target as HTMLElement).closest("button[data-doctrine]") as HTMLButtonElement | null;
       if (d && !d.disabled) bus.dispatch({ type: "setDoctrine", doctrine: (d.dataset.doctrine || null) as DoctrineId | null });
       if ((e.target as HTMLElement).closest("button[data-shadow]")) bus.dispatch({ type: "shadow" });
+      const hm = (e.target as HTMLElement).closest("button[data-homer]") as HTMLButtonElement | null;
+      if (hm) this.onHomer(hm.dataset.homer!);
       const ac = (e.target as HTMLElement).closest("button[data-acumen]") as HTMLButtonElement | null;
       if (ac) { const [u, dd] = ac.dataset.acumen!.split("|"); bus.dispatch({ type: "unitDoctrine", unit: u, doctrine: (dd || null) as DoctrineId | null }); }
       const ig = (e.target as HTMLElement).closest("button[data-ingress]") as HTMLButtonElement | null;
-      if (ig) this.onIngress(ig.dataset.ingress as "place" | "cancel");
+      if (ig) this.onIngress(ig.dataset.ingress as "place" | "cancel" | "homer");
       const ro = (e.target as HTMLElement).closest("button[data-role]") as HTMLButtonElement | null;
       if (ro && !ro.disabled) bus.dispatch({ type: "chooseRole", attack: ro.dataset.role === "attack" });
       const dp = (e.target as HTMLElement).closest("button[data-deploy]") as HTMLButtonElement | null;
@@ -488,10 +511,18 @@ export class Hud {
     const u = s.units.find((x) => x.id === pi.unit);
     if (!u) return "";
     const name = DATASHEETS[u.datasheet].name;
+    if (pi.kind === "semillas") {
+      if (!this.controls(u.faction)) return `<div class="deploy-bar">Sembrar minas: el rival coloca sus Spore Mines…</div>`;
+      return `<div class="deploy-bar">Sembrar minas: haz clic en la mesa donde caen las <b>${name}</b> (a 48" o menos de los Biovores, a más de 8" de los enemigos). <button data-ingress="place">Colocar</button> <button data-ingress="cancel" title="No se siembran">Renunciar</button></div>`;
+    }
     if (!this.controls(u.faction)) return `<div class="deploy-bar">Llegada rápida: el rival coloca ${name}…</div>`;
-    return `<div class="deploy-bar">Llegada rápida: haz clic en la mesa donde llega <b>${name}</b>. <button data-ingress="place">Colocar</button> <button data-ingress="cancel" title="No llega ahora y se devuelve el PM">Renunciar</button></div>`;
+    const me = PLAYERS.indexOf(u.faction);
+    const homer = !pi.homer && homerOf(s, u.id) && s.cp[me] >= 1 ? ` <button data-ingress="homer" title="1 PM más: llega a 3&quot; de su baliza">Junto a la baliza (+1 PM)</button>` : "";
+    return `<div class="deploy-bar">Llegada rápida: haz clic en la mesa donde llega <b>${name}</b>${pi.homer ? " (a 3\" de su baliza)" : ""}. <button data-ingress="place">Colocar</button>${homer} <button data-ingress="cancel" title="No llega ahora y se devuelve lo pagado">Renunciar</button></div>`;
   }
-  onIngress: (what: "place" | "cancel") => void = () => {};
+  onIngress: (what: "place" | "cancel" | "homer") => void = () => {};
+  /** Baliza de teletransporte: elegir en la mesa dónde va. */
+  onHomer: (unit: string) => void = () => {};
 
   /** Despliegue alterno (11.ª): a quién le toca, cuántas quedan y, si te toca, confirmar o dejar el resto. */
   private deployBar(s: GameState): string {
@@ -535,6 +566,9 @@ export class Hud {
           + ` <button data-acumen="${u.id}|"${!cur ? ' class="on"' : ""}>Ninguna</button> `;
       }
     }
+    // Baliza de teletransporte: se coloca en el despliegue
+    if (s.phase === "despliegue") for (const u of s.units.filter((x) => (DATASHEETS[x.datasheet].abilities as string[]).includes("baliza") && can(x.faction)))
+      html += `<button data-homer="${u.id}" title="${UNIT_ABILITY_TEXT.baliza.text}">${homerOf(s, u.id) ? "Mover" : "Colocar"} la baliza de ${DATASHEETS[u.datasheet].name}</button> `;
     if (s.phase === "mando" && can("swarm") && !shadowBlocked(s))
       html += `<button data-shadow="1" title="Una vez por partida, en cualquier fase de mando: cada unidad enemiga chequea moral (−1 a 6&quot; de una sináptica)">Sombra en la disformidad</button> `;
     if (adaptationOpen(s) && can("swarm")) {

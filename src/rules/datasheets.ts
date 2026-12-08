@@ -97,7 +97,9 @@ export type UnitAbility =
   // Fidelidad a la 11.ª (fase 47)
   | "acumen" | "solitarioVehiculo" | "capucha" | "velo" | "pilar" | "humoVelado"
   // Fidelidad a la 11.ª (fase 48)
-  | "liderBestia" | "asaltoAbrasador" | "horroresAcechantes" | "muerteDesdeAbajo" | "rastroFeromonas" | "campoMinas";
+  | "liderBestia" | "asaltoAbrasador" | "horroresAcechantes" | "muerteDesdeAbajo" | "rastroFeromonas" | "campoMinas"
+  // Fidelidad a la 11.ª (fase 49)
+  | "enjambreAlado" | "sembrarMinas" | "baliza" | "opticasEspeciales";
 
 /**
  * Equipo opcional (#63): cambia un arma por otra en el líder, en una miniatura normal o en todas.
@@ -420,7 +422,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "francotiradores", keywords: ["explosivos", "humo"], name: "Eliminator Squad", faction: "legion", type: "infanteria",
     profile: { M: 8, T: 4, Sv: 3, W: 2, Ld: 6, OC: 1 },
     sizes: [{ models: 3, points: 85 }], weapons: ["pistolaBolter", "rifleFrancotirador", "punosCeramita"],
-    abilities: ["infiltrador", "sigilo", "camaleon", "opticas"], model: "francotirador",
+    abilities: ["infiltrador", "sigilo", "camaleon", "opticasEspeciales"], model: "francotirador",
     options: [
       { id: "laser", name: "Todos: fusil láser (en vez del rifle de precisión)", who: "todos", replace: "rifleFrancotirador", with: "fusilLaser", points: 0 },
       { id: "sgtCarabina", name: "Sargento: carabina instigadora (en vez del rifle)", who: "lider", replace: ["rifleFrancotirador", "fusilLaser"], with: "carabinaInstigadora", points: 0 },
@@ -482,7 +484,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "exterminadores", name: "Terminator Squad", faction: "legion", type: "infanteria",
     profile: { M: 5, T: 6, Sv: 2, Inv: 4, W: 3, Ld: 6, OC: 1 },
     sizes: [{ models: 5, points: 190, points3: 230 }, { models: 10, points: 380, points3: 420 }], weapons: ["bolterTormenta", "punoEnergia"],
-    abilities: ["despliegueProfundo", "furiaPrimera"], model: "exterminador",
+    abilities: ["despliegueProfundo", "furiaPrimera", "baliza"], model: "exterminador",
     options: [
       { id: "asalto", name: "Uno: cañón de asalto (en vez del bólter; uno cada 5)", who: "uno", replace: "bolterTormenta", with: "canonAsalto", points: 0, quota: { key: "pesada", per: 5 } },
       { id: "llamas", name: "Uno: lanzallamas pesado (en vez del bólter; uno cada 5)", who: "uno", replace: "bolterTormenta", with: "lanzallamasPesado", points: 0, quota: { key: "pesada", per: 5 } },
@@ -601,7 +603,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "biomorteros", name: "Biovores", faction: "swarm", type: "infanteria", deadlyDemise: 1,
     profile: { M: 5, T: 6, Sv: 3, W: 5, Ld: 8, OC: 1 },
     sizes: [{ models: 1, points: 60 }, { models: 2, points: 100 }, { models: 3, points: 140 }], weapons: ["lanzaMinas", "patasPunzantes"],
-    abilities: [], model: "biomortero",
+    abilities: ["sembrarMinas"], model: "biomortero",
   },
   reventadores: {
     id: "reventadores", name: "Spore Mines", faction: "swarm", type: "bestia",
@@ -613,7 +615,7 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
     id: "gargolas", name: "Gargoyles", faction: "swarm", type: "infanteria", battleline: true,
     profile: { M: 12, T: 3, Sv: 6, W: 1, Ld: 8, OC: 2 },
     sizes: [{ models: 10, points: 75 }, { models: 20, points: 150 }], weapons: ["escupidor", "venenoCegador"],
-    abilities: ["vuelo", "despliegueProfundo"], model: "gargola",
+    abilities: ["vuelo", "despliegueProfundo", "enjambreAlado"], model: "gargola",
   },
   nodo: {
     id: "nodo", name: "Tyranid Warriors", faction: "swarm", type: "infanteria",
@@ -785,5 +787,9 @@ export const UNIT_ABILITY_TEXT: Record<UnitAbility, { name: string; text: string
   muerteDesdeAbajo: { name: "Muerte desde abajo", text: "Al acabar el turno del rival, si no está trabada, puedes retirarla a la reserva estratégica (botón en su panel; se hace al acabar ese turno)." },
   rastroFeromonas: { name: "Rastro de feromonas", text: "Una vez por ronda, mientras esté en la mesa, Llegada rápida cuesta 0 PM." },
   campoMinas: { name: "Biocampo de minas", text: "Las unidades enemigas no pueden empezar ni acabar un avance a 6\" o menos de ella." },
+  enjambreAlado: { name: "Enjambre alado", text: "En tu fase de disparo, después de disparar y si no está trabada, puede hacer un movimiento normal de hasta 6\" (botón en su panel; luego se arrastra). Si lo hace, ya no carga ese turno." },
+  sembrarMinas: { name: "Sembrar minas", text: "Una vez por turno, en tu fase de disparo, en vez de disparar: una unidad nueva de Spore Mines (una mina por Biovore) que se coloca entera a 48\" o menos de ella y a más de 8\" de los enemigos." },
+  baliza: { name: "Baliza de teletransporte", text: "Al empezar la batalla puedes poner su baliza en la mesa (fuera de la zona rival). Con Llegada rápida y 1 PM más, llega a 3\" de la baliza (y a más de 8\" de los enemigos); la baliza se quita. Si un enemigo acaba un movimiento a 1\" o menos, la baliza se destruye." },
+  opticasEspeciales: { name: "Munición y ópticas especiales", text: "Al disparar elige: sus ataques ignoran la cobertura, o marca al enemigo (a 24\" o menos) y lo ve a 6\" más de su alcance de detección. Botón en su panel." },
   alfa: { name: "Guerrero alfa", text: "Mientras lidera una escuadra, las armas de esa escuadra tienen Sostenida 1." },
 };

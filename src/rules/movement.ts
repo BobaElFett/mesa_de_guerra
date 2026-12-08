@@ -24,6 +24,11 @@ export interface UnitMove {
 
 /** Registro del turno en curso: qué hizo cada unidad y desde dónde empezó a mover cada miniatura. */
 export interface TurnLog {
+  /** Enjambre alado (11.ª): unidades que ya lo han usado este turno, y la que se recoloca ahora. */
+  winged?: string[];
+  wingedNow?: string;
+  /** Sembrar minas (11.ª): ya se ha hecho este turno. */
+  seeded?: boolean;
   /** Horrores acechantes (11.ª): unidades que ya se han apartado en esta fase. */
   skulked?: string[];
   moves: Record<string, UnitMove>;
@@ -84,6 +89,7 @@ export function isEngaged(s: GameState, unitId: string): boolean {
 
 /** Pulgadas que puede mover cada miniatura de la unidad con ese tipo de movimiento. */
 export function allowance(s: GameState, unitId: string, move: UnitMove | undefined): number {
+  if (s.rulesMode && s.phase === "disparo" && s.turnLog.wingedNow === unitId) return 6;   // Enjambre alado (11.ª)
   const u = s.units.find((x) => x.id === unitId);
   if (!u) return 0;
   const M = Math.min(...formation(s, unitId).map((id) => DATASHEETS[s.units.find((x) => x.id === id)!.datasheet].profile.M));

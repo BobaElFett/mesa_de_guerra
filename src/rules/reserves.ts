@@ -9,6 +9,7 @@ import { formation } from "./leaders";
 import { note, unitName } from "./history";
 import type { ArmyList } from "./armies";
 
+import { ingressAnchorError } from "./abilities49";
 // Reservas estratégicas (11.ª): cualquier unidad puede empezar fuera de la mesa (como mucho la
 // mitad de los puntos; un personaje va con la escuadra a la que se une). Desde la ronda 2, en la
 // fase de movimiento de su bando, llega con un movimiento de entrada: entera a 6" o menos de
@@ -122,6 +123,8 @@ export function arrivalSpotError(s: GameState, unitId: string, x: number, z: num
   const d = { x, z, r };
   if (s.pieces.some((e) => e.faction !== u.faction && gap(d, disc(e)) <= ARRIVE_GAP)) return `A más de ${ARRIVE_GAP}" de los enemigos.`;
   if (onForbiddenTerrain(s.terrain, x, z, r)) return "No encima de la escenografía.";
+  const anchor = ingressAnchorError(s, unitId, x, z, r);   // minas sembradas, baliza de teletransporte (11.ª)
+  if (anchor) return anchor;
   if (Math.abs(x) > BOARD.w / 2 - r + 1e-6 || Math.abs(z) > BOARD.d / 2 - r + 1e-6) return "Dentro de la mesa.";
   if (deep) return null;
   if (!nearEdge(x, z, r)) return `Entera a ${EDGE_BAND}" o menos de un borde de la mesa.`;
@@ -190,14 +193,16 @@ export function applyArrival(s: GameState, unitId: string, x: number, z: number)
   s.reserves = (s.reserves ?? []).filter((p) => !inGroup(p));
   s.pieces = [...s.pieces, ...arriving];
   const rapid = s.pendingIngress?.unit === group[0];
+  const seeded = rapid && s.pendingIngress?.kind === "semillas", homer = rapid && !!s.pendingIngress?.homer;
   for (const id of group) {
     s.units.find((q) => q.id === id)!.reserve = false;
     if (!rapid) s.turnLog.moves[id] = { kind: "normal", arrived: true };
   }
   for (const p of arriving) s.turnLog.origins[p.id] = [p.x, p.z];
   const u = s.units.find((q) => q.id === group[0])!;
-  const how = !deep ? "entra por el borde de la mesa" : DATASHEETS[u.datasheet].abilities.includes("tuneles") ? "sale de un túnel" : "se teletransporta desde la órbita";
-  note(s, "mover", `${unitName(s, group[0])} ${how}${rapid ? " (llegada rápida)" : ""}`);
+  const how = seeded ? "brotan de las esporas" : homer ? "se teletransporta junto a su baliza" : !deep ? "entra por el borde de la mesa" : DATASHEETS[u.datasheet].abilities.includes("tuneles") ? "sale de un túnel" : "se teletransporta desde la órbita";
+  note(s, "mover", `${unitName(s, group[0])} ${how}${rapid && !seeded ? " (llegada rápida)" : ""}`);
+  if (homer) s.homers = (s.homers ?? []).filter((h) => h.unit !== group[0]);
   if (rapid) delete s.pendingIngress;
   return true;
 }

@@ -3,6 +3,7 @@ import { chooseRole, deployUnit, startAlternateDeploy } from "../rules/deploymen
 import { APP_VERSION } from "./version";
 import { desperateEscape, floatingDeath, shadowInTheWarp } from "../rules/eleventh";
 import { inMinefield, reactAfterShot, setBurrow, snapshotReactive } from "../rules/swarm48";
+import { cancelSeed, homerSweep, seedMines, setHomer, setOptics, startWinged, useHomer } from "../rules/abilities49";
 import { discardSecondary, SecondaryId, setupSecondaries } from "../rules/secondaries";
 import { applyArrival } from "../rules/reserves";
 import { syncRelic } from "../rules/relic";
@@ -71,6 +72,16 @@ export type Command =
   /** Estratagema: gasta PM y da su efecto a una unidad del jugador activo. */
   | { type: "stratagem"; id: StratId; unit: string; target?: string; choice?: string }
   | { type: "setDoctrine"; doctrine: DoctrineId | null }
+  /** Enjambre alado (11.ª, Gargoyles): tras disparar, recolocarse hasta 6". */
+  | { type: "winged"; unit: string }
+  /** Sembrar minas (11.ª, Biovores): unas Spore Mines nuevas en vez de disparar. */
+  | { type: "seedMines"; unit: string }
+  /** Baliza de teletransporte (11.ª, Terminators): colocarla en el despliegue. */
+  | { type: "setHomer"; unit: string; x: number; z: number }
+  /** Llegada rápida pendiente junto a la baliza (+1 PM). */
+  | { type: "useHomer" }
+  /** Munición y ópticas especiales (11.ª, Eliminators): marcar en vez de ignorar la cobertura. */
+  | { type: "optics"; unit: string; mark: boolean }
   /** Sombra en la disformidad (11.ª): el Enjambre la desata en una fase de mando. */
   | { type: "shadow" }
   /** Muerte desde abajo (11.ª, Raveners): al acabar el turno del rival, a la reserva. */
@@ -127,7 +138,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
   if (state.reaction && cmd.type === "nextPhase") cmd = { type: "react" };
   if (state.reaction && cmd.type !== "react" && cmd.type !== "roll" && cmd.type !== "reroll") return state;
   // Llegada rápida pendiente: solo colocarla (o renunciar)
-  if (state.pendingIngress && !(cmd.type === "arrive" && cmd.unit === state.pendingIngress.unit) && cmd.type !== "cancelIngress" && cmd.type !== "roll") return state;
+  if (state.pendingIngress && !(cmd.type === "arrive" && cmd.unit === state.pendingIngress.unit) && cmd.type !== "cancelIngress" && cmd.type !== "useHomer" && cmd.type !== "roll") return state;
   // 11.ª: la fase de combate no acaba hasta que hayan combatido todas las unidades que pueden, de los
   // dos bandos (antes, el activo podía cerrarla sin que el rival devolviera los golpes)
   if (cmd.type === "nextPhase" && unfought(state).length) return state;
@@ -188,7 +199,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     }
     case "setArmies": {
       deployArmies(s, cmd.legion, cmd.swarm, cmd.mission);
-      delete s.doctrine; delete s.doctrineUses; delete s.doctrineTurn; delete s.unitDoctrines; delete s.adaptation; delete s.unitAdaptations;
+      delete s.homers; delete s.pheromoneRound; delete s.doctrine; delete s.doctrineUses; delete s.doctrineTurn; delete s.unitDoctrines; delete s.adaptation; delete s.unitAdaptations;
       if (s.mission === "disposicion") setupDispositions(s, cmd.dispositions);
       if (cmd.conditions) s.conditions = cmd.conditions; else delete s.conditions;
       if (cmd.campaign) s.campaignBattle = cmd.campaign; else delete s.campaignBattle;
@@ -295,7 +306,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       break;
     }
     case "arrive": {
-      const rapid = !!s.pendingIngress;
+      const rapid = !!s.pendingIngress && s.pendingIngress.kind !== "semillas";   // las minas sembradas no esperan a un paso de fase
       if (applyArrival(s, cmd.unit, cmd.x, cmd.z) && rapid && !s.pendingIngress) advancePhase(s);   // sigue el paso de fase que esperaba
       break;
     }
@@ -303,9 +314,15 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       const u = s.pendingIngress && s.units.find((x) => x.id === s.pendingIngress!.unit);
       if (!u) break;
       const me = PLAYERS.indexOf(u.faction) as 0 | 1;
-      s.cp[me] += STRATAGEMS.llegadaRapida.cost;
+      if (s.pendingIngress!.kind === "semillas") {   // las minas no se siembran (los Biovores ya no disparan)
+        note(s, "turno", `Las minas sembradas no se colocan`, me);
+        cancelSeed(s);
+        break;
+      }
+      const paid = s.pendingIngress!.cost ?? STRATAGEMS.llegadaRapida.cost;
+      s.cp[me] += paid;
       delete s.pendingIngress;
-      note(s, "turno", `${unitName(s, u.id)} no llega: se devuelve el PM de la llegada rápida`, me);
+      note(s, "turno", `${unitName(s, u.id)} no llega: se devuelve${paid === 1 ? " el PM" : ` lo pagado (${paid} PM)`} de la llegada rápida`, me);
       advancePhase(s);
       break;
     }
@@ -336,6 +353,11 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     case "setDoctrine": setDoctrine(s, cmd.doctrine); break;
     case "unitDoctrine": setAcumen(s, cmd.unit, cmd.doctrine); break;
     case "shadow": shadowInTheWarp(s); break;
+    case "winged": startWinged(s, cmd.unit); break;
+    case "seedMines": seedMines(s, cmd.unit); break;
+    case "setHomer": setHomer(s, cmd.unit, cmd.x, cmd.z); break;
+    case "useHomer": useHomer(s); break;
+    case "optics": setOptics(s, cmd.unit, cmd.mark); break;
     case "burrow": setBurrow(s, cmd.unit, cmd.on); break;
     case "setAdaptation": setAdaptation(s, cmd.adaptation); break;
     case "psychic": {
@@ -349,7 +371,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     }
   }
   syncRelic(s);
-  if (s.rulesMode && s.phase !== "despliegue" && !s.gameOver) floatingDeath(s);   // Muerte flotante (11.ª)
+  if (s.rulesMode && s.phase !== "despliegue" && !s.gameOver) { floatingDeath(s); homerSweep(s); }   // Muerte flotante, baliza (11.ª)
   return s;
 }
 

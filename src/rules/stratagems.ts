@@ -359,7 +359,7 @@ export function applyStratagem(s: GameState, id: StratId, unitId: string, target
   if (id === "muerteDigna" || id === "frenesiMortal") {
     for (const g of formation(s, unitId)) s.turnLog.undying = { ...(s.turnLog.undying ?? {}), [g]: id };
   }
-  if (id === "llegadaRapida") s.pendingIngress = { unit: unitId };
+  if (id === "llegadaRapida") s.pendingIngress = { unit: unitId, cost };
   if (id === "tacticas" && target) responsiveMove(s, unitId, target);
   if (id === "estrategiaAdaptativa" && choice) {
     s.unitDoctrines = { ...(s.unitDoctrines ?? {}), [unitId]: choice as "devastador" | "tactica" | "asalto" };

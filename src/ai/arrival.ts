@@ -1,3 +1,4 @@
+import { ingressAnchorError } from "../rules/abilities49";
 import { reach } from "../rules/conditions";
 import type { CommandBus } from "../core/commands";
 import { BOARD, GameState, PLAYERS } from "../core/state";
@@ -48,6 +49,7 @@ export function bestArrival(s: GameState, unitId: string, smart: boolean): { x: 
     for (let z = -BOARD.d / 2 + (deep ? 3 : 1.5); z <= BOARD.d / 2 - 1.5; z += 2.5) {
       if (enemies.some((e) => Math.hypot(e.x - x, e.z - z) < ARRIVE_GAP + 2.5)) continue;
       if (!deep && !nearEdge(x, z, 0.5)) continue;                       // reserva estratégica: por un borde
+      if (ingressAnchorError(s, unitId, x, z, 0.5)) continue;           // minas sembradas, baliza (11.ª)
       cands.push({ x, z, sc: scorePoint(s, unitId, x, z, smart) });
     }
   }

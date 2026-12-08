@@ -17,6 +17,8 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
   const unitOf = (id: string) => bus.state.pieces.find((p) => p.id === id)?.unit ?? null;
   const minisOf = (ids: string[]) => ids.filter((id) => view.pieceOf(id));
   const inMovement = () => bus.state.rulesMode && bus.state.phase === "movimiento";
+  // Enjambre alado (11.ª): en el disparo, la unidad que se recoloca se mueve como en el movimiento
+  const wingedIds = (ids: string[]) => { const u = ids.map(unitOf).find(Boolean); return !!u && bus.state.rulesMode && bus.state.phase === "disparo" && bus.state.turnLog.wingedNow === u ? u : null; };
   const deploying = () => bus.state.rulesMode && bus.state.phase === "despliegue" && !bus.state.gameOver;
 
   const gate: RulesGate = {
@@ -53,6 +55,10 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
         if (PLAYERS[s.active] !== runtime.localSide) return "Es el turno de tu rival.";
       }
       if (!runtime.online && settings.aiSide && !runtime.aiPaused && PLAYERS[s.active] === settings.aiSide) return "Es el turno de la IA (Pausar IA para moverla a mano).";
+      if (s.phase === "disparo" && wingedIds(minis)) {
+        const us = new Set(minis.map((id) => unitOf(id)));
+        return us.size > 1 ? "Mueve las unidades de una en una." : null;
+      }
       if (s.phase !== "movimiento") return `En la fase de ${PHASE_INFO[s.phase].name.toLowerCase()} no se mueve a mano. Para colocar libremente, cambia a Mesa libre.`;
       const units = new Set(minis.map((id) => { const u = unitOf(id); return u ? formation(s, u)[0] : null; }));
       if (units.size > 1) return "Mueve las unidades de una en una.";
@@ -73,8 +79,9 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
         const [lo, hi] = pieceBand(bus.state, p);
         return [x, Math.min(hi, Math.max(lo, z))];
       }
-      if (!inMovement()) return [x, z];
       const p = view.pieceOf(id), u = p?.unit;
+      if (u && wingedIds([id])) return clampToAllowance(originOf(bus.state, p!), x, z, allowance(bus.state, u, undefined));
+      if (!inMovement()) return [x, z];
       if (!p || !u) return [x, z];
       if (adjustingArrival(bus.state, u)) return [x, z];          // recién llegada: se coloca libre
       return clampToAllowance(originOf(bus.state, p), x, z, allowance(bus.state, u, bus.state.turnLog.moves[u]));
@@ -82,8 +89,8 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
 
     label(ids) {
       if (deploying()) return minisOf(ids).length ? `<span class="dim">Zona de despliegue</span>` : null;
-      if (!inMovement()) return null;
       const minis = minisOf(ids);
+      if (!inMovement() && !wingedIds(minis)) return null;
       const u = minis.length ? unitOf(minis[0]) : null;
       if (!u) return null;
       if (adjustingArrival(bus.state, u)) return `<span class="dim">Colocando la llegada</span>`;
@@ -93,7 +100,7 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
         const [ox, oz] = originOf(bus.state, p);
         used = Math.max(used, Math.hypot(g.position.x - ox, g.position.z - oz));
       }
-      const max = allowance(bus.state, u, bus.state.turnLog.moves[u]);
+      const max = allowance(bus.state, u, wingedIds(minis) ? undefined : bus.state.turnLog.moves[u]);
       return `${fmt(used)} <span class="dim">de ${fmt(max)}</span>`;
     },
 
@@ -104,8 +111,14 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
         if (r.message) notify(r.message);
         return [...r.moves, ...rest] as PieceMove[];
       }
-      if (!inMovement()) return moves;
       const minis = moves.filter((m) => view.pieceOf(m.id));
+      const wu = wingedIds(minis.map((m) => m.id));
+      if (wu) {
+        const r = checkMove(bus.state, wu, minis, { kind: "normal" });
+        if (r.message) notify(r.message);
+        return [...r.moves, ...moves.filter((m) => !view.pieceOf(m.id))] as PieceMove[];
+      }
+      if (!inMovement()) return moves;
       const rest = moves.filter((m) => !view.pieceOf(m.id));
       const u = minis.length ? unitOf(minis[0].id) : null;
       if (!u) return moves;

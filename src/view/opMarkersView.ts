@@ -51,6 +51,29 @@ export class OpMarkersView {
       }
       g.position.set(m.x, 0, m.z);
     }
+    // Balizas de teletransporte (11.ª): la misma ficha, con su símbolo
+    for (const h of s.homers ?? []) {
+      const id = `baliza-${h.unit}`;
+      seen.add(id);
+      let g = this.items.get(id);
+      if (!g) {
+        const color = FACTIONS[PLAYERS[h.player]].color;
+        g = new THREE.Group();
+        const token = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.3, 12),
+          new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5, roughness: 0.4 }));
+        token.position.y = 0.15; token.castShadow = true;
+        g.add(token);
+        const key = `baliza|${h.player}`;
+        if (!this.mats.has(key)) this.mats.set(key, label("⌾", color));
+        const sp = new THREE.Sprite(this.mats.get(key)!);
+        sp.scale.set(0.9, 0.9, 1); sp.position.y = 0.9; sp.renderOrder = 20;
+        g.add(sp);
+        g.userData.label = "Baliza de teletransporte";
+        this.items.set(id, g);
+        this.group.add(g);
+      }
+      g.position.set(h.x, 0, h.z);
+    }
     for (const [id, g] of this.items) if (!seen.has(id)) { this.group.remove(g); this.items.delete(id); }
   }
 }
