@@ -153,7 +153,7 @@ export const ENHANCEMENTS: Record<EnhancementId, Enhancement> = {
   artesanal: { id: "artesanal", name: "Armadura artesanal", faction: "legion", points: 15, whoText: "personaje de la Legión", who: anyChar,
     text: "Salvación 2+ y No hay dolor 5+." },
   astucia: { id: "astucia", name: "Astucia alienígena", faction: "swarm", points: 30, whoText: "personaje del Enjambre", who: anyChar,
-    text: "Hasta 3 unidades del Enjambre pueden empezar en reserva estratégica aunque se pase del límite de puntos." },
+    text: "Tras el despliegue, puedes redesplegar hasta 3 unidades del Enjambre: recolocarlas en tu zona o pasarlas a la reserva estratégica aunque se pase del límite." },
   adaptado: { id: "adaptado", name: "Perfectamente adaptado", faction: "swarm", points: 15, whoText: "personaje del Enjambre", who: anyChar,
     text: "Una vez por turno repite una tirada: la primera para impactar fallada de sus ataques (o, si no falla ninguna, para herir), una salvación fallada suya, una carga fallada o un avance de 1 o 2." },
   enlace: { id: "enlace", name: "Enlace sináptico", faction: "swarm", points: 20, whoText: "personaje del Enjambre", who: anyChar,

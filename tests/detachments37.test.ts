@@ -148,11 +148,9 @@ test("Biología adaptativa: No hay dolor 5+, y 4+ tras empezar un turno herido",
   assert.equal(inp().target.models[0].fnp, 4);
 });
 
-test("Astucia alienígena: hasta 3 unidades en reserva aunque se pase del límite", () => {
-  const many: ArmyList = { units: [{ datasheet: "tirano", models: 1 }, { datasheet: "garras", models: 20, reserve: true }, { datasheet: "garras", models: 20, reserve: true }, { datasheet: "escupidores", models: 10, reserve: true }] };
+test("Astucia alienígena (11.ª): no cambia el límite de reservas de la lista (el redespliegue está en cunning51)", () => {
+  const many: ArmyList = { units: [{ datasheet: "tirano", models: 1, enhancement: "astucia" }, { datasheet: "garras", models: 20, reserve: true }, { datasheet: "garras", models: 20, reserve: true }, { datasheet: "escupidores", models: 10, reserve: true }] };
   assert.ok(reserveErrors(many).length > 0);
-  many.units[0].enhancement = "astucia";
-  assert.deepEqual(reserveErrors(many), []);
 });
 
 test("Poder de los ángeles: +1 para herir en combate si ha cargado", () => {

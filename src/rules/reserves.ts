@@ -49,8 +49,6 @@ export function reserveErrors(list: ArmyList): string[] {
     total += pts;
     if (entryInReserve(list, i)) { res += pts; if (u.leads === undefined) inRes.push(pts); }
   });
-  // Astucia alienígena: hasta 3 unidades no cuentan para el límite (las más caras)
-  if (list.units.some((u) => u.enhancement === "astucia")) res -= inRes.sort((a, b) => b - a).slice(0, 3).reduce((n, p) => n + p, 0);
   if (res > total / 2) errs.push("Como mucho la mitad de los puntos del ejército puede empezar en reserva.");
   return errs;
 }

@@ -2,6 +2,12 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.71 · fase 51, fidelidad a la 11.ª: Astucia alienígena y Gladius (#211–#212)
+- **Astucia alienígena (#211):** como en la 11.ª, tras el despliegue alterno, el bando que la lleva puede redesplegar hasta 3 unidades: arrastrarlas dentro de su zona o, con «A la reserva» en su panel, pasarlas a la reserva estratégica aunque se pase del límite. La barra del despliegue dice cuántas quedan; «Empezar partida» lo acaba. Ya no cambia el límite de reservas al hacer la lista. La IA no la usa.
+- **Gladius (#212):** revisado contra la 11.ª. La regla (Disciplina del Códice), las doctrinas, las cuatro mejoras y las seis estratagemas ya coincidían. Lo único distinto: *Tácticas de respuesta* vale también para unidades montadas (Outrider Squad).
+- Con esto, los dos destacamentos son los de la 11.ª.
+- Pruebas nuevas en `tests/cunning51.test.ts`.
+
 ## 0.70 · fase 50, fidelidad a la 11.ª: Flota de invasión y reacciones opcionales (#208–#210)
 Revisión del destacamento del Enjambre contra la 11.ª (Wahapedia). La regla (Hiperadaptaciones), Regeneración rápida, Oleada adrenal, Frenesí mortal, Imperativo depredador, Enjambre sin fin, Enlace sináptico y Biología adaptativa ya coincidían; cambia esto:
 - **Perfectamente adaptado (#208):** una vez por turno, el portador repite una tirada: la primera para impactar fallada de sus ataques (si no falla ninguna, la primera para herir), una salvación fallada suya, una carga fallada (de su unidad) o un avance de 1 o 2. Antes solo repetía un impacto, y gastaba el uso aunque no repitiera nada.

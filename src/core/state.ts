@@ -170,6 +170,8 @@ export interface GameState {
     /** PM pagados (se devuelven al renunciar). */
     cost?: number;
   };
+  /** Astucia alienígena (11.ª): redespliegue tras el despliegue (hasta 3 unidades). */
+  redeploy?: { player: 0 | 1; units: string[]; closed?: boolean };
   /** Balizas de teletransporte (11.ª, Terminator Squad). */
   homers?: { unit: string; x: number; z: number; player: 0 | 1 }[];
   /** 11.ª, paso 5: quien ganó la tirada y aún tiene que elegir si ataca o defiende (sin valor: ya está). */

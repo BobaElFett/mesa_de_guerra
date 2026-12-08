@@ -232,7 +232,7 @@ export function stratBlocked(s: GameState, id: StratId, unitId: string): string 
       if ((id === "muerteDigna" || id === "frenesiMortal") && (s.turnLog.fought ?? []).includes(unitId)) return "Ya ha combatido.";
     }
     if (id === "tacticas") {
-      if (DATASHEETS[u.datasheet].type !== "infanteria") return "Solo infantería.";
+      if (!["infanteria", "montada"].includes(DATASHEETS[u.datasheet].type)) return "Solo infantería o montada.";
       if (isEngaged(s, unitId)) return "Trabada en combate.";
     } }
   else if (s.phase !== st.phase) return `Solo en la fase de ${st.phase}.`;

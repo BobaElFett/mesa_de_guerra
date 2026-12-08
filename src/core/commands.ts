@@ -1,5 +1,5 @@
 import { disembark, embark } from "../rules/transports";
-import { chooseRole, deployUnit, startAlternateDeploy } from "../rules/deployment";
+import { chooseRole, deployUnit, startAlternateDeploy, noteRedeploy, redeployToReserve } from "../rules/deployment";
 import { APP_VERSION } from "./version";
 import { desperateEscape, floatingDeath, shadowInTheWarp } from "../rules/eleventh";
 import { inMinefield, reactAfterShot, setBurrow, setRestrain, snapshotReactive } from "../rules/swarm48";
@@ -72,6 +72,8 @@ export type Command =
   /** Estratagema: gasta PM y da su efecto a una unidad del jugador activo. */
   | { type: "stratagem"; id: StratId; unit: string; target?: string; choice?: string }
   | { type: "setDoctrine"; doctrine: DoctrineId | null }
+  /** Astucia alienígena (11.ª): redesplegar la unidad a la reserva estratégica. */
+  | { type: "redeployReserve"; unit: string }
   /** Reacciones opcionales del Enjambre: que la unidad no haga sola sus oleadas o Horrores acechantes. */
   | { type: "restrain"; unit: string; on: boolean }
   /** Enjambre alado (11.ª, Gargoyles): tras disparar, recolocarse hasta 6". */
@@ -168,6 +170,9 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
         p.z = clamp(m.z, -BOARD.d / 2, BOARD.d / 2);
         if (m.rot !== undefined) p.rot = m.rot;
       }
+      // Astucia alienígena: cada unidad que se recoloca tras el despliegue cuenta
+      if (s.rulesMode && s.phase === "despliegue" && s.redeploy && !s.redeploy.closed)
+        for (const u of new Set(cmd.moves.map((m) => s.pieces.find((q) => q.id === m.id)?.unit).filter(Boolean) as string[])) noteRedeploy(s, u);
       // 11.ª: una unidad que mueve no completa la acción que estaba haciendo
       if (s.rulesMode && s.turnLog.actions?.length) {
         const moved = [...new Set(cmd.moves.map((m) => s.pieces.find((q) => q.id === m.id)?.unit).filter(Boolean) as string[])];
@@ -201,7 +206,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     }
     case "setArmies": {
       deployArmies(s, cmd.legion, cmd.swarm, cmd.mission);
-      delete s.homers; delete s.pheromoneRound; delete s.doctrine; delete s.doctrineUses; delete s.doctrineTurn; delete s.unitDoctrines; delete s.adaptation; delete s.unitAdaptations;
+      delete s.homers; delete s.redeploy; delete s.pheromoneRound; delete s.doctrine; delete s.doctrineUses; delete s.doctrineTurn; delete s.unitDoctrines; delete s.adaptation; delete s.unitAdaptations;
       if (s.mission === "disposicion") setupDispositions(s, cmd.dispositions);
       if (cmd.conditions) s.conditions = cmd.conditions; else delete s.conditions;
       if (cmd.campaign) s.campaignBattle = cmd.campaign; else delete s.campaignBattle;
@@ -250,6 +255,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       break;
     }
     case "nextPhase": {
+      if (s.phase === "despliegue" && s.redeploy) s.redeploy.closed = true;   // se acaba el redespliegue
       advancePhase(s);
       break;
     }
@@ -367,6 +373,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     case "shadow": shadowInTheWarp(s); break;
     case "winged": startWinged(s, cmd.unit); break;
     case "restrain": setRestrain(s, cmd.unit, cmd.on); break;
+    case "redeployReserve": redeployToReserve(s, cmd.unit); break;
     case "seedMines": seedMines(s, cmd.unit); break;
     case "setHomer": setHomer(s, cmd.unit, cmd.x, cmd.z); break;
     case "useHomer": useHomer(s); break;

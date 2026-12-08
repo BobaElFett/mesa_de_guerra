@@ -112,6 +112,54 @@ function beginDeploy(s: GameState) {
 function advanceDeploy(s: GameState, prefer: 0 | 1) {
   const d = s.deploy!;
   d.next = pendingDeploy(s, prefer).length ? prefer : pendingDeploy(s, (1 - prefer) as 0 | 1).length ? (1 - prefer) as 0 | 1 : null;
+  if (d.next === null) startRedeploy(s);
+}
+
+// --- Astucia alienígena (Flota de invasión, 11.ª) ----------------------------------------------------
+
+/** Cuántas unidades puede redesplegar. */
+export const CUNNING_UNITS = 3;
+
+/** Tras el despliegue: si un bando lleva Astucia alienígena, puede redesplegar hasta 3 unidades. */
+export function startRedeploy(s: GameState) {
+  if (s.redeploy !== undefined || !s.rulesMode) return;
+  const u = s.units.find((x) => x.enhancement === "astucia");
+  if (!u) return;
+  const player = PLAYERS.indexOf(u.faction) as 0 | 1;
+  s.redeploy = { player, units: [] };
+  note(s, "turno", `Astucia alienígena: ${u.faction === "swarm" ? "el Enjambre" : "la Legión"} puede redesplegar hasta ${CUNNING_UNITS} unidades (en su zona o a la reserva estratégica)`, player);
+}
+
+/** ¿Por qué no puede redesplegar ahora esta unidad? (null = puede) */
+export function redeployBlocked(s: GameState, unitId: string): string | null {
+  const r = s.redeploy, u = s.units.find((x) => x.id === unitId);
+  if (!r || !u || s.phase !== "despliegue" || r.closed) return "Solo tras el despliegue, con Astucia alienígena.";
+  if (PLAYERS[r.player] !== u.faction) return "Esa unidad es del rival.";
+  const root = formation(s, unitId)[0];
+  if (!r.units.includes(root) && r.units.length >= CUNNING_UNITS) return `Ya ha redesplegado ${CUNNING_UNITS} unidades.`;
+  return null;
+}
+
+/** Anota que la unidad se ha redesplegado (al moverla). */
+export function noteRedeploy(s: GameState, unitId: string) {
+  if (redeployBlocked(s, unitId)) return;
+  const root = formation(s, unitId)[0];
+  if (!s.redeploy!.units.includes(root)) s.redeploy!.units.push(root);
+}
+
+/** Redespliega la unidad (con su líder) a la reserva estratégica, sin contar el límite de reservas. */
+export function redeployToReserve(s: GameState, unitId: string): boolean {
+  if (redeployBlocked(s, unitId)) return false;
+  const ids = formation(s, unitId);
+  if (!s.pieces.some((p) => p.unit && ids.includes(p.unit))) return false;
+  noteRedeploy(s, unitId);
+  const set = new Set(ids);
+  const out = s.pieces.filter((p) => p.unit && set.has(p.unit));
+  s.pieces = s.pieces.filter((p) => !p.unit || !set.has(p.unit));
+  s.reserves = [...(s.reserves ?? []), ...out];
+  for (const u of s.units) if (set.has(u.id)) u.reserve = true;
+  note(s, "turno", `Astucia alienígena: ${unitName(s, ids[0])} pasa a la reserva estratégica`, s.redeploy!.player);
+  return true;
 }
 
 /** ¿Por qué no se puede dar por colocada esta unidad? (null = se puede) */

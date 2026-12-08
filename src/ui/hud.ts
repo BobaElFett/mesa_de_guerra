@@ -1,5 +1,5 @@
 import { DISEMBARK_NAME, disembarkMode, embarkOptions, load, passengers } from "../rules/transports";
-import { pendingDeploy } from "../rules/deployment";
+import { CUNNING_UNITS, pendingDeploy, redeployBlocked } from "../rules/deployment";
 import { ACTIONS, actionBlocked, actionChoices, ActionId } from "../rules/operations";
 import { primaryAction } from "../rules/primaries";
 import { previewAttacks, chance2d6, expectText } from "../rules/preview";
@@ -158,6 +158,9 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
     const inside = passengers(s, uid).map((p) => DATASHEETS[s.units.find((x) => x.id === p)!.datasheet].name);
     html += `<div><span class="badge" title="Transporte (11.ª): caben ${ds.transport.capacity} de infantería de la Legión (sin armadura pesada, retrorreactores ni de abordaje)">Lleva ${load(s, uid)}/${ds.transport.capacity}</span>${inside.length ? ` <span class="dim">Dentro: ${inside.join(", ")}</span>` : ` <span class="dim">Vacío</span>`}</div>`;
   }
+  // Astucia alienígena: redesplegar a la reserva estratégica
+  if (s.phase === "despliegue" && s.redeploy && !s.redeploy.closed && s.deploy?.next === null && !redeployBlocked(s, uid) && formation(s, uid)[0] === uid)
+    html += `<div><button data-redeploy="${uid}" title="${ENHANCEMENTS.astucia.text}">A la reserva (Astucia alienígena)</button></div>`;
   // Reacciones automáticas (oleadas, Horrores acechantes): el jugador puede desactivarlas
   if (s.rulesMode && !s.gameOver && hasAutoReaction(s, uid)) {
     const off = restrained(s, uid);
@@ -358,6 +361,8 @@ export class Hud {
       if (fi && !fi.disabled) { const [u, t] = fi.dataset.fight!.split("|"); this.onFight(u, t); }
       const am = (e.target as HTMLElement).closest("button[data-aim]") as HTMLButtonElement | null;
       if (am && !am.disabled) this.onAim(am.dataset.aim!);
+      const rd = (e.target as HTMLElement).closest("button[data-redeploy]") as HTMLButtonElement | null;
+      if (rd && this.canAct(rd.dataset.redeploy!)) bus.dispatch({ type: "redeployReserve", unit: rd.dataset.redeploy! });
       const rs = (e.target as HTMLElement).closest("input[data-restrain]") as HTMLInputElement | null;
       if (rs && this.canAct(rs.dataset.restrain!)) bus.dispatch({ type: "restrain", unit: rs.dataset.restrain!, on: !rs.checked });
       const wg = (e.target as HTMLElement).closest("button[data-winged]") as HTMLButtonElement | null;
@@ -544,6 +549,12 @@ export class Hud {
     }
     const n = [pendingDeploy(s, 0).length, pendingDeploy(s, 1).length];
     const left = `quedan <b style="color:${FACTIONS.legion.color}">${n[0]}</b> · <b style="color:${FACTIONS.swarm.color}">${n[1]}</b>`;
+    if (d.next === null && s.redeploy && !s.redeploy.closed) {
+      const r = s.redeploy, f = PLAYERS[r.player], left = CUNNING_UNITS - r.units.length;
+      const who = `<b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b>`;
+      if (!this.controls(f)) return `<div class="deploy-bar">Astucia alienígena: ${who} puede redesplegar unidades…</div>`;
+      return `<div class="deploy-bar"><b>Astucia alienígena</b>: ${who}, puedes redesplegar ${left} unidad${left === 1 ? "" : "es"} más: arrástralas en tu zona o, en su panel, «A la reserva». Pulsa «Empezar partida» cuando acabes.</div>`;
+    }
     if (d.next === null) return `<div class="deploy-bar"><b>Despliegue terminado.</b> Pulsa «Empezar partida»: se tira quién juega primero.</div>`;
     const f = PLAYERS[d.next];
     const who = `<b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b>`;
