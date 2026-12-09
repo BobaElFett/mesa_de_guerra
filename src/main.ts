@@ -432,6 +432,7 @@ document.getElementById("stop-watch")!.addEventListener("click", () => {
 /** ¿Puede este jugador mandar sobre ese bando? (no sobre el de la IA ni, en línea, el del rival) */
 function controllable(f: Faction): boolean {
   if (runtime.online) return runtime.localSide === f;
+  if (runtime.spectate && !ai.paused) return false;   // mirando IA contra IA: los dos bandos son de la IA
   return !(settings.aiSide === f && !ai.paused);
 }
 const actionMenu = new ActionMenu(bus);

@@ -15,6 +15,8 @@ const $ = (id: string) => document.getElementById(id)!;
 export class MissionPanel {
   private folded = false;
   /** Órdenes secundarias plegadas (#101); se recuerda. */
+  /** Texto de la misión (fase 55): plegado por defecto; se recuerda. */
+  private sumOpen = (() => { try { return localStorage.getItem("mesa-de-guerra.mision-texto") === "1"; } catch { return false; } })();
   private secFolded = (() => { try { const v = localStorage.getItem("mesa-de-guerra.ordenes-plegadas"); return v === null ? window.innerHeight < 820 : v === "1"; } catch { return false; } })();
   private last: GameState | null = null;
   onShowSummary: () => void = () => {};
@@ -31,6 +33,11 @@ export class MissionPanel {
       if (!b) return;
       if (b.dataset.act === "fold") { this.folded = !this.folded; $("mission").classList.toggle("folded", this.folded); b.textContent = this.folded ? "Ver" : "Plegar"; }
       if (b.dataset.act === "summary") this.onShowSummary();
+      if (b.dataset.act === "sumfold") {
+        this.sumOpen = !this.sumOpen;
+        try { localStorage.setItem("mesa-de-guerra.mision-texto", this.sumOpen ? "1" : "0"); } catch { /* nada */ }
+        if (this.last) this.render(this.last);
+      }
       if (b.dataset.act === "secfold") {
         this.secFolded = !this.secFolded;
         try { localStorage.setItem("mesa-de-guerra.ordenes-plegadas", this.secFolded ? "1" : "0"); } catch { /* nada */ }
@@ -111,6 +118,6 @@ export class MissionPanel {
     el.innerHTML = `<div class="m-head"><span class="m-name">${m.name}</span><span class="dim">ronda ${Math.min(s.turn, MAX_ROUNDS)}/${MAX_ROUNDS}</span>`
       + `<button class="m-fold" data-act="fold">${this.folded ? "Ver" : "Plegar"}</button></div>`
       + `<div class="vp"><span style="color:${C(0)}">${factionDefAt(s, 0).short} <b>${vp[0]}</b></span><span class="dim">PV</span><span style="color:${C(1)}"><b>${vp[1]}</b> ${factionDefAt(s, 1).short}</span></div>`
-      + `<ul>${rows}</ul>${proj}${s.defender !== undefined ? `<div class="m-cond"><b>Ataca:</b> <span style="color:${FACTIONS[factionAt(s, 1 - s.defender)].color}">${FACTIONS[factionAt(s, 1 - s.defender)].name}</span> · <b>Defiende:</b> <span style="color:${FACTIONS[factionAt(s, s.defender)].color}">${FACTIONS[factionAt(s, s.defender)].name}</span></div>` : ""}${s.conditions ? `<div class="m-cond"><b>${CONDITIONS[s.conditions].name}:</b> ${CONDITIONS[s.conditions].text}</div>` : ""}${orders}<div class="m-sum">${m.summary}</div>${end}`;
+      + `<ul>${rows}</ul>${proj}${s.defender !== undefined ? `<div class="m-cond"><b>Ataca:</b> <span style="color:${FACTIONS[factionAt(s, 1 - s.defender)].color}">${FACTIONS[factionAt(s, 1 - s.defender)].name}</span> · <b>Defiende:</b> <span style="color:${FACTIONS[factionAt(s, s.defender)].color}">${FACTIONS[factionAt(s, s.defender)].name}</span></div>` : ""}${s.conditions ? `<div class="m-cond"><b>${CONDITIONS[s.conditions].name}:</b> ${CONDITIONS[s.conditions].text}</div>` : ""}${orders}<div class="m-sum"><button class="m-fold m-sum-btn" data-act="sumfold">${this.sumOpen ? "Ocultar las reglas de la misión" : "Reglas de la misión"}</button>${this.sumOpen ? `<div>${m.summary}</div>` : ""}</div>${end}`;
   }
 }

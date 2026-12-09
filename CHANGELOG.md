@@ -6,6 +6,13 @@ Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 - **Los Necrones, ocultos (#221):** se para su desarrollo para pulir antes el juego. No salen en la Partida rápida, en Ejércitos ni en el Códice; su código y sus pruebas se quedan para retomarlos (en el registro, `hidden: true`; los menús usan `PLAYABLE_FACTIONS`). Quien los tuviera elegidos vuelve a Legión contra Enjambre.
 - Con solo dos facciones, la Partida rápida no enseña el selector «Rival». En Ejércitos, «Facciones … contra …» sigue sirviendo para cambiar de lado.
 - Los arreglos de la fase 53 que salieron en la 0.74 se quedan.
+- **Primeros arreglos de pulido (#222):**
+  - Al mirar IA contra IA, la barra del despliegue ya no te pide confirmar unidades ni te ofrece la hiperadaptación: los dos bandos son de la IA (salvo con la IA en pausa).
+  - «Empezar partida» está desactivado mientras queda despliegue alterno (antes se podía pulsar y solo avisaba).
+  - El texto largo de la misión va plegado bajo «Reglas de la misión» (se recuerda si lo abres), y deja ver más mesa.
+  - En pantallas de menos de 1.500 px, el panel de la unidad tapaba la barra del turno: la barra se estrecha y, por debajo de 1.280 px, el panel sube por encima de ella.
+  - Los PM, los PV y las miniaturas por desplegar de la barra usan el color de la facción de cada asiento.
+- Revisión: 60 partidas IA contra IA (todas las misiones, 500 y 1.000 puntos, despliegue alterno y simultáneo) sin excepciones, atascos, piezas fuera de la mesa ni solapadas; y una partida mirada y otra jugada a mano en el navegador sin errores.
 
 ## 0.74 · fase 54, llegan los Necrones (#217–#220)
 La primera facción nueva, con los datos de la 11.ª (Wahapedia, diciembre de 2026).

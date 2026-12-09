@@ -465,7 +465,10 @@ export class Hud {
     $("mode").classList.toggle("on", s.rulesMode);
     const btn = $<HTMLButtonElement>("end-turn");
     btn.textContent = deploying ? "Empezar partida" : s.rulesMode ? (s.phase === "combate" ? "Terminar turno" : "Siguiente fase") : "Pasar turno";
-    btn.disabled = s.gameOver;
+    // Despliegue alterno: no se puede empezar hasta que estén todas colocadas
+    const deployPending = deploying && !!s.deploy && (s.roleChoice !== undefined || s.deploy.next !== null);
+    btn.disabled = s.gameOver || deployPending;
+    btn.title = deployPending ? "Antes hay que acabar de desplegar las dos listas" : "";
     const bot = $<HTMLButtonElement>("bot-phase");
     bot.hidden = !s.rulesMode;
     bot.disabled = s.gameOver;
@@ -473,8 +476,8 @@ export class Hud {
     phases.hidden = !s.rulesMode;
     if (s.rulesMode) {
       phases.innerHTML = (deploying ? [<Phase>"despliegue", ...PHASES] : PHASES).map((p) => `<span class="ph${p === s.phase && !s.gameOver ? " now" : ""}">${PHASE_INFO[p].name}</span>`).join("")
-        + `<span class="cp" title="Puntos de mando">PM <b style="color:${FACTIONS.legion.color}">${s.cp[0]}</b> · <b style="color:${FACTIONS.swarm.color}">${s.cp[1]}</b></span>`
-        + (s.mission ? `<span class="cp" title="Puntos de victoria">PV <b style="color:${FACTIONS.legion.color}">${res.vp[0]}</b> · <b style="color:${FACTIONS.swarm.color}">${res.vp[1]}</b></span>` : "");
+        + `<span class="cp" title="Puntos de mando">PM <b style="color:${FACTIONS[factionAt(s, 0)].color}">${s.cp[0]}</b> · <b style="color:${FACTIONS[factionAt(s, 1)].color}">${s.cp[1]}</b></span>`
+        + (s.mission ? `<span class="cp" title="Puntos de victoria">PV <b style="color:${FACTIONS[factionAt(s, 0)].color}">${res.vp[0]}</b> · <b style="color:${FACTIONS[factionAt(s, 1)].color}">${res.vp[1]}</b></span>` : "");
       const guide = s.gameOver ? null : this.guideText();
       $("phase-hint").innerHTML = s.gameOver ? "Partida terminada. Deshacer (Ctrl+Z) vuelve atrás; Nueva mesa empieza otra."
         : s.phase === "despliegue" && s.deploy ? "Despliegue alterno (11.ª): una unidad cada vez, empezando el defensor; las reservas no se colocan. Cuando estén todas, Empezar partida tira quién juega primero."
@@ -549,7 +552,7 @@ export class Hud {
         + ` <button data-role="attack">Atacar</button> <button data-role="defend">Defender</button></div>`;
     }
     const n = [pendingDeploy(s, 0).length, pendingDeploy(s, 1).length];
-    const left = `quedan <b style="color:${FACTIONS.legion.color}">${n[0]}</b> · <b style="color:${FACTIONS.swarm.color}">${n[1]}</b>`;
+    const left = `quedan <b style="color:${FACTIONS[factionAt(s, 0)].color}">${n[0]}</b> · <b style="color:${FACTIONS[factionAt(s, 1)].color}">${n[1]}</b>`;
     if (d.next === null && s.redeploy && !s.redeploy.closed) {
       const r = s.redeploy, f = factionAt(s, r.player), left = CUNNING_UNITS - r.units.length;
       const who = `<b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b>`;
