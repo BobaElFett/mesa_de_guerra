@@ -1,6 +1,6 @@
 import { FD_INFO, ForceDisposition, READY_DISPOSITIONS } from "../rules/primaries";
 import { MISSIONS, MissionId } from "../rules/missions";
-import { FACTION_IDS, type Faction } from "../core/state";
+import { FACTION_IDS, FACTIONS, PLAYABLE_FACTIONS, type Faction } from "../core/state";
 import { AiLevel, saveSettings, settings } from "../ai/settings";
 import { modal } from "./modal";
 
@@ -27,6 +27,10 @@ export class StartMenu {
   continueInfo: () => string | null = () => null;
 
   constructor() {
+    // Facciones que se pueden elegir (las que están en desarrollo no salen)
+    $("q-side").innerHTML = PLAYABLE_FACTIONS.map((f) => `<option value="${f}">${FACTIONS[f].name}</option>`).join("") + `<option value="mirar">Ninguno: mirar IA contra IA</option>`;
+    $("q-foe").innerHTML = `<option value="auto">El de siempre</option>` + PLAYABLE_FACTIONS.map((f) => `<option value="${f}">${FACTIONS[f].name}</option>`).join("");
+    $("q-foe").closest("label")!.hidden = PLAYABLE_FACTIONS.length <= 2;   // con dos facciones, el rival es la otra
     $("q-mission").innerHTML = Object.values(MISSIONS).map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
     $("q-fd").innerHTML = `<option value="azar">Al azar</option>` + READY_DISPOSITIONS.map((f) => `<option value="${f}">${FD_INFO[f].name}</option>`).join("");
     const desc = () => {
@@ -74,7 +78,7 @@ export class StartMenu {
     try {
       const q = JSON.parse(localStorage.getItem("mesa-de-guerra.rapida") ?? "null") as QuickGame | null;
       if (q) {
-        $<HTMLSelectElement>("q-side").value = q.side; $<HTMLSelectElement>("q-foe").value = q.foe ?? "auto"; $<HTMLSelectElement>("q-level").value = q.level;
+        $<HTMLSelectElement>("q-side").value = q.side === "mirar" || PLAYABLE_FACTIONS.includes(q.side) ? q.side : "legion"; $<HTMLSelectElement>("q-foe").value = q.foe && q.foe !== "auto" && PLAYABLE_FACTIONS.includes(q.foe) ? q.foe : "auto"; $<HTMLSelectElement>("q-level").value = q.level;
         $<HTMLSelectElement>("q-mission").value = q.disposition === undefined ? "disposicion" : q.mission; $<HTMLSelectElement>("q-fd").value = q.disposition ?? "azar"; $<HTMLSelectElement>("q-map").value = q.map; $<HTMLSelectElement>("q-lists").value = q.lists; $<HTMLSelectElement>("q-cond").value = q.conditions ?? ""; $<HTMLSelectElement>("q-size").value = String(q.size ?? 1000); $<HTMLInputElement>("q-sec").checked = q.secondaries ?? true;
       } else $<HTMLSelectElement>("q-level").value = "normal";
     } catch { /* nada */ }

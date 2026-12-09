@@ -7,7 +7,7 @@ import { MISSIONS, MissionId } from "../rules/missions";
 import { FD_INFO, ForceDisposition, READY_DISPOSITIONS } from "../rules/primaries";
 import { AiLevel, saveSettings, settings } from "../ai/settings";
 import { CommandBus } from "../core/commands";
-import { DEFAULT_PLAYERS, Faction, FACTION_IDS, FACTIONS } from "../core/state";
+import { DEFAULT_PLAYERS, Faction, FACTION_IDS, FACTIONS, PLAYABLE_FACTIONS } from "../core/state";
 import { DATASHEETS, DatasheetId, optionPoints, unitPoints } from "../rules/datasheets";
 import { ArmyList, entryPoints, listPoints, validateList, POINTS_LIMIT, TEST_LEGION, TEST_SWARM, testLists, warlordIndex } from "../rules/armies";
 import { modal } from "./modal";
@@ -20,7 +20,7 @@ const LISTS_KEY = "mesa-de-guerra.listas";
 /** Las dos facciones de la partida (fase 54); en línea, de momento, Legión contra Enjambre. */
 const sides = (online: boolean): [Faction, Faction] => {
   const p = settings.players;
-  return online || !p || p[0] === p[1] || !p.every((f) => FACTION_IDS.includes(f)) ? [...DEFAULT_PLAYERS] : p;
+  return online || !p || p[0] === p[1] || !p.every((f) => PLAYABLE_FACTIONS.includes(f)) ? [...DEFAULT_PLAYERS] : p;
 };
 
 type Saved = Record<Faction, ArmyList[]>;
@@ -67,7 +67,7 @@ export class ArmyDialog {
     const pick = $<HTMLSelectElement>("mission-pick");
     pick.innerHTML = Object.values(MISSIONS).map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
     pick.value = settings.mission;
-    const facOpts = FACTION_IDS.map((f) => `<option value="${f}">${FACTIONS[f].name}</option>`).join("");
+    const facOpts = PLAYABLE_FACTIONS.map((f) => `<option value="${f}">${FACTIONS[f].name}</option>`).join("");
     $("p0-pick").innerHTML = facOpts; $("p1-pick").innerHTML = facOpts;
     this.syncSides();
     $<HTMLSelectElement>("ai-level").value = settings.aiLevel;

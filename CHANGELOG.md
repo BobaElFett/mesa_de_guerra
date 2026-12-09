@@ -2,6 +2,11 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.75 · fase 55, los Necrones en pausa (#221)
+- **Los Necrones, ocultos (#221):** se para su desarrollo para pulir antes el juego. No salen en la Partida rápida, en Ejércitos ni en el Códice; su código y sus pruebas se quedan para retomarlos (en el registro, `hidden: true`; los menús usan `PLAYABLE_FACTIONS`). Quien los tuviera elegidos vuelve a Legión contra Enjambre.
+- Con solo dos facciones, la Partida rápida no enseña el selector «Rival». En Ejércitos, «Facciones … contra …» sigue sirviendo para cambiar de lado.
+- Los arreglos de la fase 53 que salieron en la 0.74 se quedan.
+
 ## 0.74 · fase 54, llegan los Necrones (#217–#220)
 La primera facción nueva, con los datos de la 11.ª (Wahapedia, diciembre de 2026).
 - **16 hojas necronas (#217):** Overlord, Royal Warden, Technomancer, Plasmancer, Necron Warriors, Immortals, Lychguard, Skorpekh Destroyers, Flayed Ones, Deathmarks, Canoptek Wraiths, Canoptek Scarab Swarms, Lokhust Heavy Destroyers, Ophydian Destroyers, Doomsday Ark y Ghost Ark, con sus puntos (también los que suben desde la 2.ª o la 3.ª unidad), perfiles, 33 armas y equipo (bláster o carabina tesla, segador gauss, guadaña o espada y escudo de dispersión, exterminador enmítico, látigos, lanzapartículas…). Trasfondo propio en el Códice. La Ghost Ark lleva 10 Necron Warriors y un personaje de infantería: los transportes dicen ahora quién puede subir.

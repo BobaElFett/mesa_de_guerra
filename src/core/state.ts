@@ -62,14 +62,18 @@ export interface FactionDef {
   leaderName: string;
   /** Estilo de efectos y sonidos: «tech» (bólter, chispas) o «bio» (ácido, garras). */
   fx: "tech" | "bio";
+  /** En desarrollo: no sale en los menús ni en el Códice (las reglas y las pruebas sí la usan). */
+  hidden?: boolean;
 }
 export const FACTIONS: Record<Faction, FactionDef> = {
   legion: { name: "Legión Astral", of: "de la Legión Astral", the: "la Legión Astral", to: "a la Legión Astral", short: "Legión", color: "#3d6fd8", prefix: "L", leaderName: "sargento", fx: "tech" },
   swarm: { name: "El Enjambre", of: "del Enjambre", the: "el Enjambre", to: "al Enjambre", short: "Enjambre", color: "#a24fc4", prefix: "E", leaderName: "alfa", fx: "bio" },
-  necrons: { name: "Los Necrones", of: "de los Necrones", the: "los Necrones", to: "a los Necrones", short: "Necrones", color: "#3fbf6a", prefix: "N", leaderName: "jefe", fx: "tech" },
+  necrons: { name: "Los Necrones", of: "de los Necrones", the: "los Necrones", to: "a los Necrones", short: "Necrones", color: "#3fbf6a", prefix: "N", leaderName: "jefe", fx: "tech", hidden: true },
 };
 /** Todas las facciones, en el orden en que se ofrecen. */
 export const FACTION_IDS = Object.keys(FACTIONS) as Faction[];
+/** Las que se pueden elegir en los menús (sin las que están en desarrollo). */
+export const PLAYABLE_FACTIONS = FACTION_IDS.filter((f) => !FACTIONS[f].hidden);
 
 export interface Piece {
   id: string;

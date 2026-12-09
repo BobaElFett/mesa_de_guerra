@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FACTIONS, Faction, FACTION_IDS } from "../core/state";
+import { FACTIONS, Faction, PLAYABLE_FACTIONS } from "../core/state";
 import { DATASHEETS, Datasheet, DatasheetId, UNIT_ABILITY_TEXT, UNIT_TYPE_NAME, WEAPON_ABILITY_TEXT, WEAPONS, withProfiles } from "../rules/datasheets";
 import { FACTION_LORE, UNIT_LORE } from "../rules/lore";
 import { makeMiniature } from "../models/miniatures";
@@ -27,7 +27,7 @@ export class Codex {
       if (!b) return;
       const v = b.dataset.cx!;
       if (v === "close") this.hide();
-      else if ((FACTION_IDS as string[]).includes(v)) { this.faction = v as Faction; this.current = this.first(v as Faction); this.render(); }
+      else if ((PLAYABLE_FACTIONS as string[]).includes(v)) { this.faction = v as Faction; this.current = this.first(v as Faction); this.render(); }
       else { this.current = v as DatasheetId; this.render(); }
     });
     window.addEventListener("keydown", (e) => { if (e.code === "Escape" && this.open) this.hide(); });
@@ -73,7 +73,7 @@ export class Codex {
     const ds = DATASHEETS[this.current];
     $("codex").innerHTML = `
       <div class="cx-head"><h2>Códice</h2>
-        ${FACTION_IDS.map((f) => `<button data-cx="${f}" class="${this.faction === f ? "on" : ""}">${FACTIONS[f].name}</button>`).join("\n        ")}
+        ${PLAYABLE_FACTIONS.map((f) => `<button data-cx="${f}" class="${this.faction === f ? "on" : ""}">${FACTIONS[f].name}</button>`).join("\n        ")}
         <button data-cx="close" style="margin-left:auto">Cerrar</button></div>
       <p class="cx-lore dim">${FACTION_LORE[this.faction]}</p>
       <div class="cx-body">
