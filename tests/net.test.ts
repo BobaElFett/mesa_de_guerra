@@ -102,7 +102,7 @@ function aiPlayPhaseSplit(hb: CommandBus, gb: CommandBus) {
   const act = factionAt(hb.state, hb.state.active);
   const busOf = (f: string) => (f === "legion" ? hb : gb);
   const opp = act === "legion" ? "swarm" : "legion";
-  let side: "legion" | "swarm" = opp;
+  let side: typeof act = opp;
   for (let g = 0; g < 60; g++) {
     if (!canFight(hb.state, act) && !canFight(hb.state, opp)) break;
     if (!fightStep(busOf(side), side, "dificil")) fightStep(busOf(side === act ? opp : act), side === act ? opp : act, "dificil");

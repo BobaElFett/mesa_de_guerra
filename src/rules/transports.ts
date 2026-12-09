@@ -32,8 +32,17 @@ export type DisembarkMode = "rapido" | "tactico" | "combate";
 export const DISEMBARK_NAME: Record<DisembarkMode, string> = { rapido: "rápido", tactico: "táctico", combate: "de combate" };
 
 /** ¿Puede subir a este tipo de transporte? (11.ª: infantería de la Legión, sin armadura pesada, retrorreactores ni de abordaje) */
-export function canRide(ds: Datasheet): boolean {
-  return ds.faction === "legion" && ds.type === "infanteria" && !["pesado", "exterminador", "saltador"].includes(ds.model);
+export function canRide(ds: Datasheet, tds?: Datasheet): boolean {
+  const ts = tds ? [tds] : Object.values(DATASHEETS).filter((t) => t.transport && t.faction === ds.faction);
+  return ts.some((t) => rides(ds, t));
+}
+
+/** Si esta hoja puede subir a ese transporte: los de `riders` (y personajes de infantería si admite) o, sin lista, la infantería de la Legión sin armadura pesada. */
+function rides(ds: Datasheet, t: Datasheet): boolean {
+  const tr = t.transport;
+  if (!tr || t.faction !== ds.faction) return false;
+  if (!tr.riders) return ds.type === "infanteria" && !["pesado", "exterminador", "saltador"].includes(ds.model);
+  return tr.riders.includes(ds.id) || (!!tr.characters && !!ds.character && ds.type === "infanteria");
 }
 
 const isTransportSheet = (ds: Datasheet | undefined) => !!ds?.transport;
@@ -56,7 +65,7 @@ export function transportErrors(list: ArmyList): string[] {
     if (!ds) return;
     if (u.leads !== undefined) { errs.push(`${ds.name}: un personaje unido sube con su escuadra.`); return; }
     if (!t || !isTransportSheet(tds)) { errs.push(`${ds.name}: ese transporte no existe.`); return; }
-    if (!canRide(ds) || list.units.some((c) => c.leads === i && !canRide(DATASHEETS[c.datasheet]))) { errs.push(`${ds.name} no cabe en un ${tds!.name}.`); return; }
+    if (!canRide(ds, tds) || list.units.some((c) => c.leads === i && !canRide(DATASHEETS[c.datasheet], tds))) { errs.push(`${ds.name} no cabe en un ${tds!.name}.`); return; }
     if (u.reserve || t.reserve) errs.push(`${ds.name}: una unidad embarcada no empieza en reserva (ni su transporte).`);
     load.set(u.embark, (load.get(u.embark) ?? 0) + entryModels(list, i));
   });
@@ -117,6 +126,7 @@ export function embarkOptions(s: GameState, unitId: string): { transports: strin
   const ms = formationModels(s, root);
   const n = ms.length;
   const out = s.units.filter((t) => t.faction === u.faction && isTransportSheet(DATASHEETS[t.datasheet]) && s.pieces.some((p) => p.unit === t.id)
+    && ids.every((id) => canRide(DATASHEETS[s.units.find((x) => x.id === id)!.datasheet], DATASHEETS[t.datasheet]))
     && capacityOf(s, t.id) - load(s, t.id) >= n
     && ms.every((m) => s.pieces.filter((p) => p.unit === t.id).some((tp) => gap(disc(m), disc(tp)) <= EMBARK_RANGE + 1e-6)))
     .map((t) => t.id);

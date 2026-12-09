@@ -1,4 +1,4 @@
-import { Faction, GameState, Piece, factionAt, seatOf } from "../core/state";
+import { Faction, GameState, Piece, factionAt, playersOf, seatOf } from "../core/state";
 import { DATASHEETS, Datasheet } from "./datasheets";
 import { disc, gap } from "./geometry";
 import { note } from "./history";
@@ -113,12 +113,15 @@ export function bestAdaptation(s: GameState, faction: Faction = "swarm"): Adapta
 
 /** Se puede cambiar durante la ronda 1 hasta que acaba el mando del Enjambre. */
 /** En la ronda 1, hasta que acaba el primer mando del Enjambre. */
-export const adaptationOpen = (s: GameState) => !!s.rulesMode && s.turn === 1 && (s.active === 1 ? s.phase === "mando" : (s.first ?? 0) === 0);
+export const adaptationOpen = (s: GameState) => {
+  const seat = playersOf(s).indexOf("swarm");
+  return seat >= 0 && !!s.rulesMode && s.turn === 1 && (s.active === seat ? s.phase === "mando" : (s.first ?? 0) !== seat);
+};
 
 export function setAdaptation(s: GameState, a: AdaptationId): boolean {
   if (!adaptationOpen(s)) return false;
   s.adaptation = a;
-  note(s, "turno", `Hiperadaptación del Enjambre: ${ADAPTATIONS[a].name} (${ADAPTATIONS[a].text})`, 1);
+  note(s, "turno", `Hiperadaptación del Enjambre: ${ADAPTATIONS[a].name} (${ADAPTATIONS[a].text})`, seatOf(s, "swarm"));
   return true;
 }
 

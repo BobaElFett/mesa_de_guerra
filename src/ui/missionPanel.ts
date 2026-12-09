@@ -58,7 +58,7 @@ export class MissionPanel {
       const sec = o.secured !== undefined ? ` <span class="dim" title="Asegurado: sigue siendo suyo hasta que el rival sume más CO al acabar una fase">🔒</span>` : "";
       const blessed = prim ? ([0, 1] as const).filter((p) => (s.primaryState?.consecrated?.[p] ?? []).includes(o.id)).map((p) => ` <span style="color:${C(p)}" title="Consagrado">✦</span>`).join("") : "";
       return `<li title="El control se decide al acabar cada fase y cada turno; el punto es quién lo controla ahora, los números el CO a 3&quot; en este momento"><span class="dot" style="background:${color}"></span><b>${o.name}</b>${sec}${blessed} <span class="dim">${tag}</span>`
-        + `<span class="oc" title="CO a 3&quot; ahora: Legión · Enjambre"><span style="color:${C(0)}">${st.oc[0]}</span> · <span style="color:${C(1)}">${st.oc[1]}</span></span></li>`;
+        + `<span class="oc" title="CO a 3&quot; ahora: ${factionDefAt(s, 0).short} · ${factionDefAt(s, 1).short}"><span style="color:${C(0)}">${st.oc[0]}</span> · <span style="color:${C(1)}">${st.oc[1]}</span></span></li>`;
     }).join("");
     let proj = "";
     if (prim) {
@@ -110,7 +110,7 @@ export class MissionPanel {
     const end = s.gameOver ? `<div style="margin-top:6px"><button data-act="summary" class="primary">Ver resumen</button></div>` : "";
     el.innerHTML = `<div class="m-head"><span class="m-name">${m.name}</span><span class="dim">ronda ${Math.min(s.turn, MAX_ROUNDS)}/${MAX_ROUNDS}</span>`
       + `<button class="m-fold" data-act="fold">${this.folded ? "Ver" : "Plegar"}</button></div>`
-      + `<div class="vp"><span style="color:${C(0)}">Legión <b>${vp[0]}</b></span><span class="dim">PV</span><span style="color:${C(1)}"><b>${vp[1]}</b> Enjambre</span></div>`
+      + `<div class="vp"><span style="color:${C(0)}">${factionDefAt(s, 0).short} <b>${vp[0]}</b></span><span class="dim">PV</span><span style="color:${C(1)}"><b>${vp[1]}</b> ${factionDefAt(s, 1).short}</span></div>`
       + `<ul>${rows}</ul>${proj}${s.defender !== undefined ? `<div class="m-cond"><b>Ataca:</b> <span style="color:${FACTIONS[factionAt(s, 1 - s.defender)].color}">${FACTIONS[factionAt(s, 1 - s.defender)].name}</span> · <b>Defiende:</b> <span style="color:${FACTIONS[factionAt(s, s.defender)].color}">${FACTIONS[factionAt(s, s.defender)].name}</span></div>` : ""}${s.conditions ? `<div class="m-cond"><b>${CONDITIONS[s.conditions].name}:</b> ${CONDITIONS[s.conditions].text}</div>` : ""}${orders}<div class="m-sum">${m.summary}</div>${end}`;
   }
 }

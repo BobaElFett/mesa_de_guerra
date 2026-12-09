@@ -1,11 +1,13 @@
 import type { DatasheetId } from "./datasheets";
+import type { Faction } from "../core/state";
 
 // Trasfondo del Códice (#91): textos propios del juego.
 
-export const FACTION_LORE = {
+export const FACTION_LORE: Record<Faction, string> = {
   legion: "La Legión Astral nació en los astilleros orbitales de Varo, cuando la humanidad dispersa decidió que sus mejores guerreros no volverían a morir de frío, de hambre o de miedo. Cada legionario pasa diez años de cirugías y entrenamiento antes de vestir la servoarmadura; a cambio, la Legión le promete un nombre en el Muro de Varo cuando caiga. Son pocos, lentos de reponer y casi imposibles de matar.",
   swarm: "Nadie sabe de dónde vino El Enjambre. Llega en esporas que caen como lluvia sobre un mundo, y en unas semanas los bosques se vuelven nidos y los ríos, canales de digestión. No tiene generales ni banderas: tiene nodos, criaturas que piensan por las demás. Si un nodo muere, miles de garras olvidan de golpe qué estaban haciendo.",
-} as const;
+  necrons: "Durmieron sesenta millones de años en tumbas bajo la piel de mundos que ya no recuerdan su nombre. Ahora despiertan, dinastía tras dinastía, cuerpos de metal vivo que se recomponen solos tras cada herida. No conquistan: recuperan lo que creen suyo, y tienen toda la eternidad para hacerlo.",
+};
 
 export const UNIT_LORE: Record<DatasheetId, string> = {
   capitan: "Los capitanes no se eligen: se sobreviven. Un legionario asciende cuando es el último de su escuadra que sigue en pie, y lleva desde entonces la capa roja de los que vuelven. Junto a él, los demás disparan con la calma de quien sabe que alguien vigila.",
@@ -36,5 +38,21 @@ export const UNIT_LORE: Record<DatasheetId, string> = {
   nodo: "Guerreros grandes y listos, con cañones de hueso en los brazos. Son los nodos menores: llevan la voluntad del Tirano a los rincones del campo de batalla donde él no llega.",
   acechadores: "Excavan túneles bajo las líneas enemigas y salen detrás, entre los heridos. Sus cuchillas dobles atraviesan la servoarmadura como si fuera tela.",
   carnifice: "Una bestia de asedio con caparazón de placas y guadañas en lugar de brazos. Su sola presencia hace temblar a los soldados más duros; dispara pinchos que estallan al clavarse.",
+  overlord: "Un noble de la dinastía que recuerda haber sido de carne y ha decidido no echarlo de menos. Su palabra mueve legiones enteras de guerreros que ya no saben desobedecer.",
+  guardianReal: "El ejecutor de la voluntad del Overlord en el frente. Calcula cada retirada y cada avance con la precisión de un reloj que lleva milenios en marcha.",
+  tecnomante: "Un cryptek que flota sobre el campo reparando lo que el enemigo rompe. Con él cerca, los Necrones caídos se levantan de nuevo con un chirrido de metal.",
+  plasmante: "Un cryptek que juega con la energía de las estrellas. Lanza rayos que saltan de enemigo en enemigo y enseña a los suyos a disparar donde más duele.",
+  guerrerosNecron: "Filas y filas de soldados sin voluntad, con desolladores gauss que arrancan la materia átomo a átomo. Caen, se levantan, y siguen avanzando.",
+  inmortales: "Los veteranos de las guerras antiguas, mejor blindados y mejor armados que los guerreros. Conservan lo justo de su mente para no detenerse jamás.",
+  lychguard: "La guardia de honor de los nobles: guadañas de guerra y escudos de dispersión, y una lealtad grabada en sus circuitos.",
+  skorpekh: "Destructores obsesionados con la matanza cuerpo a cuerpo. Se lanzan como una tormenta de cuchillas de hiperfase.",
+  desollados: "Necrones enfermos de un hambre que no pueden saciar. Se visten con la piel de sus víctimas y aparecen donde nadie los esperaba.",
+  marcasMuerte: "Francotiradores que acechan desde el hiperespacio y eligen a su presa antes de que llegue al campo.",
+  espectros: "Constructos canópticos que atraviesan muros y blindajes como si no estuvieran ahí, y desgarran lo que encuentran al otro lado.",
+  escarabajos: "Nubes de pequeños constructos que devoran metal y carne por igual para alimentar las forjas de la tumba.",
+  lokhustPesados: "Destructores montados en plataformas antigravitatorias con armas capaces de partir tanques en dos.",
+  ofidios: "Destructores con cuerpo de serpiente que excavan bajo el campo y emergen en mitad de las líneas enemigas.",
+  arcaJuicio: "Una barcaza flotante armada con un cañón capaz de borrar del mapa cualquier cosa que se ponga delante.",
+  arcaFantasma: "La barcaza que recoge a los guerreros caídos y los reconstruye en su bodega antes de devolverlos a la batalla.",
   mente: "Un cerebro hinchado sobre un cuerpo de guerrero alfa. No grita a nadie: dirige. La escuadra que lleva a su lado golpea como una sola criatura, y donde está, el Enjambre piensa.",
 };

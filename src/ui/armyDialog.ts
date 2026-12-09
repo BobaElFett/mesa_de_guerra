@@ -7,7 +7,7 @@ import { MISSIONS, MissionId } from "../rules/missions";
 import { FD_INFO, ForceDisposition, READY_DISPOSITIONS } from "../rules/primaries";
 import { AiLevel, saveSettings, settings } from "../ai/settings";
 import { CommandBus } from "../core/commands";
-import { Faction, FACTIONS } from "../core/state";
+import { DEFAULT_PLAYERS, Faction, FACTION_IDS, FACTIONS } from "../core/state";
 import { DATASHEETS, DatasheetId, optionPoints, unitPoints } from "../rules/datasheets";
 import { ArmyList, entryPoints, listPoints, validateList, POINTS_LIMIT, TEST_LEGION, TEST_SWARM, testLists, warlordIndex } from "../rules/armies";
 import { modal } from "./modal";
@@ -17,16 +17,20 @@ import { modal } from "./modal";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const LISTS_KEY = "mesa-de-guerra.listas";
-const SIDES: Faction[] = ["legion", "swarm"];
+/** Las dos facciones de la partida (fase 54); en línea, de momento, Legión contra Enjambre. */
+const sides = (online: boolean): [Faction, Faction] => {
+  const p = settings.players;
+  return online || !p || p[0] === p[1] || !p.every((f) => FACTION_IDS.includes(f)) ? [...DEFAULT_PLAYERS] : p;
+};
 
 type Saved = Record<Faction, ArmyList[]>;
 
 function readSaved(): Saved {
   try {
     const d = JSON.parse(localStorage.getItem(LISTS_KEY) ?? "null") as Saved | null;
-    if (d && Array.isArray(d.legion) && Array.isArray(d.swarm)) return d;
+    if (d && typeof d === "object") return Object.fromEntries(FACTION_IDS.map((f) => [f, Array.isArray(d[f]) ? d[f] : []])) as Saved;
   } catch { /* nada */ }
-  return { legion: [], swarm: [] };
+  return Object.fromEntries(FACTION_IDS.map((f) => [f, []])) as unknown as Saved;
 }
 function writeSaved(d: Saved) {
   try { localStorage.setItem(LISTS_KEY, JSON.stringify(d)); } catch { /* nada */ }
@@ -41,7 +45,7 @@ export function applyMap(bus: CommandBus) {
 }
 
 export class ArmyDialog {
-  private lists: Record<Faction, ArmyList> = { legion: clone(testLists(settings.gameSize).legion), swarm: clone(testLists(settings.gameSize).swarm) };
+  private lists: Record<Faction, ArmyList> = JSON.parse(JSON.stringify(testLists(settings.gameSize)));
   onDeployed: () => void = () => {};
   onClosed: () => void = () => {};
   /** Cambió la misión o la IA. */
@@ -63,7 +67,9 @@ export class ArmyDialog {
     const pick = $<HTMLSelectElement>("mission-pick");
     pick.innerHTML = Object.values(MISSIONS).map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
     pick.value = settings.mission;
-    $<HTMLSelectElement>("ai-side").value = settings.aiSide ?? "";
+    const facOpts = FACTION_IDS.map((f) => `<option value="${f}">${FACTIONS[f].name}</option>`).join("");
+    $("p0-pick").innerHTML = facOpts; $("p1-pick").innerHTML = facOpts;
+    this.syncSides();
     $<HTMLSelectElement>("ai-level").value = settings.aiLevel;
     $<HTMLSelectElement>("map-pick").value = settings.map;
     $<HTMLSelectElement>("cond-pick").value = settings.conditions;
@@ -82,7 +88,13 @@ export class ArmyDialog {
       e.stopPropagation();
       settings.mission = pick.value as MissionId;
       settings.dispositions = [$<HTMLSelectElement>("fd-legion").value as ForceDisposition | "azar", $<HTMLSelectElement>("fd-swarm").value as ForceDisposition | "azar"];
+      const p0 = $<HTMLSelectElement>("p0-pick").value as Faction, p1 = $<HTMLSelectElement>("p1-pick").value as Faction;
+      const prev = settings.players;
+      // La misma facción en los dos lados no vale: la otra pasa a la que había en ese lado
+      settings.players = p0 !== p1 ? [p0, p1] : p0 !== prev[0] ? [p0, prev[0]] : [prev[1], p1];
       settings.aiSide = ($<HTMLSelectElement>("ai-side").value || null) as Faction | null;
+      if (settings.aiSide && !settings.players.includes(settings.aiSide)) settings.aiSide = settings.players[1];
+      this.syncSides();
       settings.aiLevel = $<HTMLSelectElement>("ai-level").value as AiLevel;
       settings.map = $<HTMLSelectElement>("map-pick").value as typeof settings.map;
       settings.conditions = $<HTMLSelectElement>("cond-pick").value as typeof settings.conditions;
@@ -99,7 +111,17 @@ export class ArmyDialog {
     });
   }
 
+  /** Pone los selectores de facción, rival y disposición según los asientos elegidos. */
+  private syncSides() {
+    const [a, b] = sides(!!this.online);
+    $<HTMLSelectElement>("p0-pick").value = a; $<HTMLSelectElement>("p1-pick").value = b;
+    $("fd-name0").textContent = FACTIONS[a].short; $("fd-name1").textContent = FACTIONS[b].short;
+    $("ai-side").innerHTML = `<option value="">Dos jugadores (sin IA)</option>` + [b, a].map((f) => `<option value="${f}">IA lleva ${FACTIONS[f].the}</option>`).join("");
+    $<HTMLSelectElement>("ai-side").value = settings.aiSide && [a, b].includes(settings.aiSide) ? settings.aiSide : "";
+  }
+
   show() {
+    this.syncSides();
     modal.open = true;
     $("armies-backdrop").hidden = false;
     this.render();
@@ -118,6 +140,8 @@ export class ArmyDialog {
   setOnline(o: { role: "host" | "guest"; side: Faction } | null) {
     this.online = o ? { ...o } : null;
     $("ai-side").closest("label")!.toggleAttribute("hidden", !!o);
+    $("p0-pick").closest("label")!.toggleAttribute("hidden", !!o);
+    this.syncSides();
     $("ai-level").closest("label")!.toggleAttribute("hidden", !!o);
     $("mission-pick").toggleAttribute("disabled", o?.role === "guest");
     const btn = $("armies-deploy");
@@ -141,13 +165,14 @@ export class ArmyDialog {
       this.hide();
       return;
     }
-    const errs = SIDES.flatMap((f) => validateList(this.lists[f], f, settings.gameSize));
+    const [a, b] = sides(!!this.online);
+    const errs = [a, b].flatMap((f) => validateList(this.lists[f], f, settings.gameSize));
     if (errs.length) { this.notify("Corrige las listas antes de desplegar."); return; }
     applyMap(this.bus);
-    this.bus.dispatch({ type: "setArmies", legion: clone(this.lists.legion), swarm: clone(this.lists.swarm), mission: settings.mission, dispositions: settings.dispositions.map((f) => (f === "azar" ? null : f)) as [ForceDisposition | null, ForceDisposition | null], secondaries: settings.secondaries, firstTurn: "tirada", deployment: "alterno", ...(settings.conditions ? { conditions: settings.conditions } : {}) });
+    this.bus.dispatch({ type: "setArmies", legion: clone(this.lists[a]), swarm: clone(this.lists[b]), ...(a === DEFAULT_PLAYERS[0] && b === DEFAULT_PLAYERS[1] ? {} : { players: [a, b] as [Faction, Faction] }), mission: settings.mission, dispositions: settings.dispositions.map((f) => (f === "azar" ? null : f)) as [ForceDisposition | null, ForceDisposition | null], secondaries: settings.secondaries, firstTurn: "tirada", deployment: "alterno", ...(settings.conditions ? { conditions: settings.conditions } : {}) });
     if (!this.bus.state.rulesMode) this.bus.dispatch({ type: "setRulesMode", on: true });
     this.hide();
-    this.notify(`Ejércitos desplegados: ${listPoints(this.lists.legion)} y ${listPoints(this.lists.swarm)} puntos`);
+    this.notify(`Ejércitos desplegados: ${listPoints(this.lists[a])} y ${listPoints(this.lists[b])} puntos`);
     this.onDeployed();
   }
 
@@ -266,7 +291,7 @@ export class ArmyDialog {
     $("armies-rules").textContent = `${settings.gameSize} puntos por bando · como mucho 2 unidades iguales (4 de línea de batalla; la 3.ª y siguientes pueden costar más) · al menos un personaje`;
     const saved = readSaved();
     let allOk = true;
-    $("armies-cols").innerHTML = SIDES.map((f) => {
+    $("armies-cols").innerHTML = sides(!!this.online).map((f) => {
       const F = FACTIONS[f], list = this.lists[f];
       const pts = listPoints(list), errs = validateList(list, f, settings.gameSize);
       if (errs.length) allOk = false;
@@ -285,7 +310,7 @@ export class ArmyDialog {
           + `<td><button data-side="${f}" data-act="remove" data-i="${i}" title="Quitar">×</button></td></tr>`;
       }).join("");
       const options = Object.values(DATASHEETS).filter((d) => d.faction === f)
-        .map((d) => `<option value="${d.id}">${d.name} — ${d.sizes.map((s) => `${s.models}: ${s.points}${s.points3 ? ` (3.ª+: ${s.points3})` : ""}`).join(" / ")} pts</option>`).join("");
+        .map((d) => `<option value="${d.id}">${d.name} — ${d.sizes.map((s) => `${s.models}: ${s.points}${s.points3 ? ` (${d.pointsFrom ?? 3}.ª+: ${s.points3})` : ""}`).join(" / ")} pts</option>`).join("");
       const loads = saved[f].map((l) => `<option value="${l.name}">${l.name} (${listPoints(l)} pts)</option>`).join("");
       // En línea: la columna del rival es suya (el invitado no la toca; el anfitrión ve si ha llegado)
       const theirs = this.online && f !== this.online.side;

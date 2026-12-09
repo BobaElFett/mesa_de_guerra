@@ -1,4 +1,5 @@
 import { rollDice } from "../core/rng";
+import { reanimationProtocols, technomancerRepair } from "./necrons54";
 import { LAST_ARRIVAL_ROUND, loseLateReserves } from "./reserves";
 import { note } from "./history";
 import { firstPlayer, GameState, secondPlayer, factionAt, seatOf, factionDefAt } from "../core/state";
@@ -57,14 +58,14 @@ function enterCommand(s: GameState) {
   if (s.rulesMode) note(s, "turno", `Ronda ${s.turn}: turno ${factionDefAt(s, s.active).of} (PM ${s.cp[s.active]})`);
   if (s.rulesMode) healLedSquads(s);
   if (s.rulesMode) runMoraleTests(s);
-  if (s.rulesMode) { selectDoctrine(s); adaptiveBiology(s); if (s.active === 1) s.unitAdaptations = {}; }
+  if (s.rulesMode) { selectDoctrine(s); adaptiveBiology(s); if (factionAt(s, s.active) === "swarm") s.unitAdaptations = {}; }
   scoreObjectives(s, "inicio");
   drawSecondaries(s);
 }
 
 /** Al empezar la fase de movimiento se apunta dónde está cada miniatura del jugador activo. */
 function enterMovement(s: GameState) {
-  const f = s.active === 0 ? "legion" : "swarm";
+  const f = factionAt(s, s.active);
   s.turnLog.origins = Object.fromEntries(s.pieces.filter((p) => p.faction === f).map((p) => [p.id, [p.x, p.z]]));
   if (s.rulesMode) { forceDomes(s); repairVehicles(s); }
 }
@@ -90,7 +91,8 @@ export function advancePhase(s: GameState) {
   if (s.phase === "carga" && openReaction(s, "finCarga")) return;
   if (s.rulesMode) updateSecured(s, s.phase === "movimiento");   // Alzar el estandarte, al acabar el movimiento
   if (i < PHASES.length - 1) {
-    if (s.phase === "mando") primaryEndCommand(s);
+    if (s.phase === "mando") { primaryEndCommand(s); if (s.rulesMode) reanimationProtocols(s); }
+    if (s.phase === "movimiento" && s.rulesMode) technomancerRepair(s);   // Technomancer: al acabar tu movimiento
     // Lo que dura «hasta acabar la fase» (Regeneración rápida, Blindaje del desprecio, Muerte digna…)
     delete s.turnLog.regen; delete s.turnLog.contempt; delete s.turnLog.undying;
     s.phase = PHASES[i + 1];

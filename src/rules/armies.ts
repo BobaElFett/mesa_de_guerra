@@ -107,7 +107,7 @@ export function validateList(list: ArmyList, faction: Faction, limit = POINTS_LI
   }
   // Unidades con el mismo nombre (11.ª): 2, o 4 de línea de batalla
   for (const [id, n] of counts) if (n > unitLimit(DATASHEETS[id])) errs.push(`Como mucho ${unitLimit(DATASHEETS[id])} ${DATASHEETS[id].name} (hay ${n}).`);
-  if (!characters) errs.push("Hace falta al menos un personaje (Captain, Librarian, Techmarine, Apothecary, Ancient, Hive Tyrant o Tyranid Prime).");
+  if (!characters) errs.push(`Hace falta al menos un personaje (${Object.values(DATASHEETS).filter((d) => d.faction === faction && d.character).map((d) => d.name).join(", ")}).`);
   const pts = listPoints(list);
   if (pts > limit) errs.push(`${pts} puntos: pasa de ${limit}.`);
   if (!list.units.length) errs.push("La lista está vacía.");
@@ -237,6 +237,12 @@ export const TEST_SWARM: ArmyList = { name: "Prueba Enjambre", units: [
   { datasheet: "tirano", models: 1 }, { datasheet: "nodo", models: 3 }, { datasheet: "garras", models: 20 }, { datasheet: "escupidores", models: 10 }, { datasheet: "garras", models: 10 },
 ] };
 
+export const TEST_NECRONS: ArmyList = { name: "Prueba Necrones", units: [
+  { datasheet: "overlord", models: 1, leads: 1 }, { datasheet: "guerrerosNecron", models: 10 }, { datasheet: "inmortales", models: 5 }, { datasheet: "skorpekh", models: 3 },
+  { datasheet: "lokhustPesados", models: 1 }, { datasheet: "escarabajos", models: 3 }, { datasheet: "marcasMuerte", models: 5 },
+] };
+export const TEST_LISTS: Record<Faction, ArmyList> = { legion: TEST_LEGION, swarm: TEST_SWARM, necrons: TEST_NECRONS };
+
 /**
  * Equipo opcional (#63): da a cada miniatura afectada su propia lista de armas. «uno» elige una
  * miniatura normal distinta por cada opción; «todos», todas las que lleven el arma cambiada.
@@ -248,8 +254,9 @@ export function applyOptions(s: GameState, unitId: string, ids: string[] = []) {
   const ps = s.pieces.filter((p) => p.unit === unitId);
   const used = new Set<string>();
   // Cambia por `to` la primera de `from` que lleve y quita las demás; con `from` vacía, la añade
-  const swap = (p: Piece, from: string | string[], to: string | string[], wounds?: number) => {
+  const swap = (p: Piece, from: string | string[], to: string | string[], wounds?: number, inv?: number) => {
     if (wounds) p.bonusW = (p.bonusW ?? 0) + wounds;
+    if (inv) p.invuln = Math.min(p.invuln ?? 7, inv);
     const cur = pieceWeaponIds(ds, p), list = [from].flat(), add = [to].flat();
     if (!list.length) { p.weapons = [...cur, ...add]; return; }
     const at = cur.findIndex((w) => list.includes(w));
@@ -260,11 +267,11 @@ export function applyOptions(s: GameState, unitId: string, ids: string[] = []) {
   for (const id of ids) {
     const o = ds.options?.find((x) => x.id === id);
     if (!o) continue;
-    if (o.who === "lider") { const lead = ps.filter((q) => q.leader); for (const p of lead.length ? lead : ps.length === 1 ? ps : []) swap(p, o.replace, o.with, o.wounds); }
-    else if (o.who === "todos") { for (const p of ps) swap(p, o.replace, o.with, o.wounds); }
+    if (o.who === "lider") { const lead = ps.filter((q) => q.leader); for (const p of lead.length ? lead : ps.length === 1 ? ps : []) swap(p, o.replace, o.with, o.wounds, o.inv); }
+    else if (o.who === "todos") { for (const p of ps) swap(p, o.replace, o.with, o.wounds, o.inv); }
     else {
       const p = [...ps].reverse().find((q) => !q.leader && !used.has(q.id) && carries(q, o.replace));
-      if (p) { used.add(p.id); swap(p, o.replace, o.with, o.wounds); }
+      if (p) { used.add(p.id); swap(p, o.replace, o.with, o.wounds, o.inv); }
     }
   }
 }
@@ -274,11 +281,11 @@ export const GAME_SIZES = { 500: "Escaramuza (500 puntos)", 1000: "Incursión (1
 export type GameSize = keyof typeof GAME_SIZES;
 
 /** Listas de prueba para cada tamaño (las de 1000, dos veces las de 500). */
-export function testLists(size: number): { legion: ArmyList; swarm: ArmyList } {
-  if (size < 1000) return { legion: TEST_LEGION, swarm: TEST_SWARM };
+export function testLists(size: number): Record<Faction, ArmyList> {
+  if (size < 1000) return { ...TEST_LISTS };
   const twice = (l: ArmyList): ArmyList => ({
     name: `${l.name} (1000)`,
     units: [...l.units.map((u) => ({ ...u })), ...l.units.map((u) => ({ ...u, ...(u.leads !== undefined ? { leads: u.leads + l.units.length } : {}) }))],
   });
-  return { legion: twice(TEST_LEGION), swarm: twice(TEST_SWARM) };
+  return { legion: twice(TEST_LEGION), swarm: twice(TEST_SWARM), necrons: twice(TEST_NECRONS) };
 }

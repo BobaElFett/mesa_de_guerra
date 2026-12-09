@@ -36,7 +36,8 @@ del Enjambre, las doctrinas de la Legión): a una facción nueva simplemente no 
 1. **Id y registro** (`src/core/state.ts`): añade su id a `Faction` y su entrada a `FACTIONS`
    (nombres con y sin artículo, color, letra de los ids, nombre del jefe de escuadra y estilo de
    efectos `fx`). La letra (`prefix`) no se puede repetir.
-2. **Modelos** (`ModelKind`, `BASE_RADIUS` y `src/models/`): una forma por tipo de miniatura.
+2. **Modelos** (`ModelKind`, `BASE_RADIUS` y `src/models/`): una forma por tipo de miniatura. Los
+   Necrones viven en `src/models/necrons.ts` (`necronBody`), al que llega `bodyOf` por su `default`.
 3. **Hojas de datos** (`src/rules/datasheets.ts`): sus `WEAPONS` y `DATASHEETS` con `faction`,
    copiadas de Wahapedia (11.ª): puntos, perfiles, armas, equipo y habilidades sin balance propio.
    Las habilidades nuevas van en `UnitAbility` y `UNIT_ABILITY_TEXT`, con su regla donde toque.
@@ -45,10 +46,12 @@ del Enjambre, las doctrinas de la Legión): a una facción nueva simplemente no 
 5. **Listas** (`armies.ts`, `randomList.ts`): una lista de prueba y lo que haga falta para las
    listas al azar.
 6. **IA** (`src/ai/`): lo que tenga de propio (sus estratagemas y habilidades).
-7. **Interfaz**: el Códice ya recorre `FACTION_IDS`. Falta, cuando llegue la primera facción nueva,
-   elegir la facción de cada asiento en Partida rápida, Ejércitos y en línea (hoy solo ofrecen la
-   Legión contra el Enjambre).
-8. **Pruebas**: copia `tests/factions53.test.ts` con la facción nueva en cada asiento.
+7. **Interfaz**: el Códice, Ejércitos (selectores «Facciones … contra …») y la Partida rápida
+   («Tu ejército» y «Rival») recorren `FACTION_IDS`; añade la opción a `#q-side` y `#q-foe` en
+   `index.html`. En línea, de momento, solo Legión contra Enjambre.
+8. **Transportes**: `transport.riders` dice qué hojas suben (y `characters`, si admite personajes de
+   infantería de su facción); sin `riders`, la regla vieja de la Legión.
+9. **Pruebas**: copia `tests/factions53.test.ts` o `tests/necrons54.test.ts`.
 
 Al crear la partida: `{ type: "setArmies", legion: listaAsiento0, swarm: listaAsiento1, players: ["necrons", "swarm"] }`
 (los nombres `legion` y `swarm` de la orden son los de los asientos 0 y 1, por compatibilidad).
@@ -57,4 +60,4 @@ Al crear la partida: `{ type: "setArmies", legion: listaAsiento0, swarm: listaAs
 
 - Partidas espejo (la misma facción en los dos asientos): piden reconocer las miniaturas por su
   asiento y no por su facción.
-- La campaña y los desafíos son de Legión contra Enjambre.
+- La campaña, los desafíos y las partidas en línea son de Legión contra Enjambre.

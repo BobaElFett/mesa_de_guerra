@@ -1,4 +1,5 @@
 import { rollDice } from "../core/rng";
+import { necronOc } from "./necrons54";
 import { attachedGroup } from "./leaders";
 import { onUnitDestroyed } from "./primaries";
 import { ledBy } from "./leaders";
@@ -168,7 +169,8 @@ export const DEFAULT_MISSION: MissionId = "tomar";
 export function setupMission(s: GameState, id: MissionId) {
   const m = MISSIONS[id] ?? MISSIONS[DEFAULT_MISSION];
   s.mission = m.id;
-  s.objectives = m.objectives.map((o, i) => ({ id: `O${i + 1}`, ...o, ...(o.relic ? { carrier: null } : {}) }));
+  s.objectives = m.objectives.map((o, i) => ({ id: `O${i + 1}`, ...o, ...(o.relic ? { carrier: null } : {}),
+    ...(o.home !== undefined && o.name.startsWith("Casa ") ? { name: `Casa ${FACTIONS[factionAt(s, o.home)].short}` } : {}) }));
   if (m.scoreAt === "primaria") {
     // Con un 6 en un D6, dos objetivos centrales a 6" a cada lado del centro
     const [[d], rng] = rollDice(s.rng, 1, 6);
@@ -200,14 +202,15 @@ export function objectiveStatus(s: GameState, o: Objective): { oc: [number, numb
     return { oc, holder: u ? (seatOf(s, u.faction) as 0 | 1) : null };
   }
   const marker = { x: o.x, z: o.z, r: OBJECTIVE_RADIUS };
-  const banner = new Map<string, boolean>();
+  const banner = new Map<string, boolean>(), ocOf = new Map<string, number>();
   for (const p of s.pieces) {
     if (!p.unit) continue;
     const u = s.units.find((x) => x.id === p.unit);
     if (!u || u.shocked) continue;
     if (gap({ x: p.x, z: p.z, r: BASE_RADIUS[p.model] }, marker) > OBJECTIVE_RANGE + 1e-6) continue;
     if (!banner.has(u.id)) banner.set(u.id, ledBy(s, u.id, "estandarte"));   // Honor de la compañía (11.ª)
-    oc[seatOf(s, p.faction)] += DATASHEETS[u.datasheet].profile.OC + (banner.get(u.id) ? 1 : 0) + (u.enhancement === "estandarte" ? 1 : 0);
+    if (!ocOf.has(u.id)) ocOf.set(u.id, necronOc(s, u.id, DATASHEETS[u.datasheet].profile.OC));   // Enjambre chirriante
+    oc[seatOf(s, p.faction)] += ocOf.get(u.id)! + (banner.get(u.id) ? 1 : 0) + (u.enhancement === "estandarte" ? 1 : 0);
   }
   let holder: 0 | 1 | null = oc[0] > oc[1] ? 0 : oc[1] > oc[0] ? 1 : null;
   if (holder === null && o.secured !== undefined) holder = o.secured;   // asegurado (Alzar el estandarte)

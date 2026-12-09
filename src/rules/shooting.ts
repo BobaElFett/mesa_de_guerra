@@ -1,4 +1,5 @@
 import { firingDeckWeapons } from "./transports";
+import { necronAttackMods, necronDmgReduce, necronFnp } from "./necrons54";
 import { rollDice } from "../core/rng";
 import { performing } from "./operations";
 import { nearAura } from "./auras";
@@ -348,7 +349,8 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
     .map((p) => ({ p, d: near(p), ds: dsOf(p) }))
     .sort((a, b) => a.d - b.d)
     .map((x) => ({ id: x.p.id, woundsLeft: pieceW(x.ds, x.p) - (x.p.damage ?? 0),
-      ...(attached || x.p.bonusW ? { profile: { ...modelProfile(s, x.p), W: pieceW(x.ds, x.p) }, character: !!x.ds.character } : {}),
+      ...(necronDmgReduce(s, x.p) ? { dmgReduce: necronDmgReduce(s, x.p) } : {}),
+      ...(attached || x.p.bonusW || x.p.invuln ? { profile: { ...modelProfile(s, x.p), W: pieceW(x.ds, x.p) }, character: !!x.ds.character } : {}),
       ...(modelFnp(s, x.p, !!extra.mortal, psychic) ? { fnp: modelFnp(s, x.p, !!extra.mortal, psychic) } : {}),
       ...(adaptedBearer(s, x.p) ? { rerollSave: true } : {}) }));
 
@@ -426,6 +428,9 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
   if (adrenal) notes.push("críticos con 5+ (Oleada adrenal)");
   const adapted = !extra.mortal && attacker.enhancement === "adaptado" && !(s.turnLog.adapted ?? []).includes(unitId);
   if (adapted) notes.push("repite un fallo al impactar o, si no, al herir (Perfectamente adaptado)");
+  // Necrones (fase 54)
+  const nec = necronAttackMods(s, melee, ranged, unitId, targetId, w, charged, attached ? attachedToughness(s, targetId) : tds.profile.T, !!extra.mortal);
+  notes.push(...nec.notes);
   if (extra.cover) notes.push("objetivo en cobertura (−1 a la HP)");
   const dome = (target.domeUntil ?? 0) > turnIndex(s) && (tds.profile.Inv ?? 7) > 4;
   if (dome) notes.push("invulnerable 4+ (Cúpula de fuerza)");
@@ -441,13 +446,15 @@ export function attackInput(s: GameState, kind: AttackLogEntry["kind"], unitId: 
       models: targetModels.map(domed), type: tds.type,
     },
     distance: extra.distance, stationary: extra.stationary, cover: extra.cover,
-    rerollHitOnes: underCommand(s, unitId) && !extra.overwatch && !extra.indirect,
+    rerollHitOnes: (underCommand(s, unitId) || !!nec.rerollHitOnes) && !extra.overwatch && !extra.indirect,
+    rerollHits: nec.rerollHits && !extra.overwatch && !extra.indirect ? true : undefined,
+    rerollWounds: nec.rerollWounds || undefined,
     failBelow: extra.indirect ? extra.failBelow ?? 6 : undefined,
-    rerollWoundOnes: !!attacker.veteran && !extra.mortal,
+    rerollWoundOnes: (!!attacker.veteran || !!nec.rerollWoundOnes) && !extra.mortal,
     onlySixes: extra.overwatch,
     mortal: extra.mortal,
-    woundMod, extraAttacks, hitMod, apMod, damageMod,
-    critHitOn: adrenal ? 5 : undefined, precisionOnCrit: predators || undefined, rerollOneHit: adapted || undefined,
+    woundMod: woundMod + nec.woundMod, extraAttacks, hitMod, apMod, damageMod,
+    critHitOn: adrenal || nec.critHitOn ? Math.min(adrenal ? 5 : 6, nec.critHitOn ?? 6) : undefined, precisionOnCrit: predators || undefined, rerollOneHit: adapted || undefined,
     notes,
   };
 }
@@ -478,7 +485,8 @@ export function attachedToughness(s: GameState, unitId: string): number {
 /** Perfil de una miniatura con sus mejoras (Armadura artesanal: salvación 2+). */
 export function modelProfile(s: GameState, p: Piece) {
   const u = s.units.find((x) => x.id === p.unit)!;
-  const prof = DATASHEETS[u.datasheet].profile;
+  let prof = DATASHEETS[u.datasheet].profile;
+  if (p.invuln) prof = { ...prof, Inv: Math.min(prof.Inv ?? 7, p.invuln) };   // Escudo de dispersión
   return u.enhancement === "artesanal" ? { ...prof, Sv: Math.min(prof.Sv, 2) } : prof;
 }
 const targetProfile = (s: GameState, unitId: string) => {
@@ -490,7 +498,7 @@ const targetProfile = (s: GameState, unitId: string) => {
 export function modelFnp(s: GameState, p: Piece, mortal = false, psychic = false): number | undefined {
   // Capucha psíquica (11.ª, Librarian): su unidad tiene No hay dolor 4+ contra los ataques psíquicos
   const hood = psychic && p.unit && formation(s, p.unit).some((id) => DATASHEETS[s.units.find((x) => x.id === id)!.datasheet].abilities.includes("capucha")) ? 4 : undefined;
-  const all = [enhancementFnp(s, p), mortal ? undefined : s.turnLog.regen?.[p.unit ?? ""], hood].filter((x): x is number => !!x);
+  const all = [enhancementFnp(s, p), mortal ? undefined : s.turnLog.regen?.[p.unit ?? ""], hood, necronFnp(s, p)].filter((x): x is number => !!x);
   return all.length ? Math.min(...all) : undefined;
 }
 

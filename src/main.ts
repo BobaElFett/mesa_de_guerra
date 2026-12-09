@@ -59,7 +59,7 @@ import { randomList } from "./rules/randomList";
 import { suggest } from "./ai/suggest";
 import { arrivalBlocked, arrivalPlacement, arrivalSpotError } from "./rules/reserves";
 import { Tutorial } from "./ui/tutorial";
-import { SettingsDialog, StartMenu } from "./ui/menu";
+import { quickPlayers, SettingsDialog, StartMenu } from "./ui/menu";
 import { validateList } from "./rules/armies";
 import { BattleLog } from "./ui/battleLog";
 import { sfx } from "./audio/sfx";
@@ -1198,7 +1198,8 @@ menu.onSettings = () => settingsDlg.show();
 menu.onFree = () => { runtime.spectate = false; if (bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: false }); toast("Mesa libre: mueve lo que quieras, tira dados y mide. «Modo reglas» activa el reglamento."); };
 menu.onQuick = (q) => {
   runtime.spectate = q.side === "mirar";
-  settings.aiSide = q.side === "mirar" ? DEFAULT_PLAYERS[0] : opponentOf({}, q.side);   // el menú ofrece Legión y Enjambre
+  const qp = quickPlayers(q), [pa, pb] = qp.players;
+  settings.aiSide = q.side === "mirar" ? pa : qp.ai;
   settings.aiLevel = q.level; settings.mission = q.mission; settings.map = q.map;
   saveSettings();
   settings.gameSize = q.size ?? 1000; saveSettings();
@@ -1206,18 +1207,18 @@ menu.onQuick = (q) => {
   let lists = testLists(size);
   if (q.lists === "azar") {
     const seed = Math.floor(Math.random() * 2 ** 30);
-    lists = { legion: randomList("legion", seed, size), swarm: randomList("swarm", seed + 1, size) };
+    lists = { ...lists, [pa]: randomList(pa, seed, size), [pb]: randomList(pb, seed + 1, size) };
   } else if (q.lists === "mias") {
     const mine = armies.current();
-    const bad = (["legion", "swarm"] as const).some((f) => validateList(mine[f], f, size).length);
+    const bad = qp.players.some((f) => validateList(mine[f], f, size).length);
     if (bad) toast(`Tus listas de Ejércitos no valen para ${size} puntos: se usan las de prueba.`);
-    else lists = { legion: mine.legion, swarm: mine.swarm };
+    else lists = { ...lists, [pa]: mine[pa], [pb]: mine[pb] };
   }
   applyMap(bus);
   settings.conditions = q.conditions ?? ""; saveSettings();
   const myFd = q.disposition && q.disposition !== "azar" ? q.disposition : null;
-  const fds: [ForceDisposition | null, ForceDisposition | null] = q.side === "mirar" ? [null, null] : seatOf({}, q.side) === 0 ? [myFd, null] : [null, myFd];
-  bus.dispatch({ type: "setArmies", legion: lists.legion, swarm: lists.swarm, mission: q.mission, dispositions: fds, secondaries: q.secondaries ?? true, firstTurn: "tirada", deployment: "alterno", ...(q.conditions ? { conditions: q.conditions } : {}) });
+  const fds: [ForceDisposition | null, ForceDisposition | null] = q.side === "mirar" ? [null, null] : pa === q.side ? [myFd, null] : [null, myFd];
+  bus.dispatch({ type: "setArmies", legion: lists[pa], swarm: lists[pb], ...(pa === DEFAULT_PLAYERS[0] && pb === DEFAULT_PLAYERS[1] ? {} : { players: qp.players }), mission: q.mission, dispositions: fds, secondaries: q.secondaries ?? true, firstTurn: "tirada", deployment: "alterno", ...(q.conditions ? { conditions: q.conditions } : {}) });
   if (!bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: true });
   ai.paused = false;
   controls.selected.clear(); controls.onSelectionChange();

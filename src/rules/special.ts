@@ -1,4 +1,4 @@
-import { BASE_RADIUS, GameState, Piece, factionAt, seatOf } from "../core/state";
+import { BASE_RADIUS, FACTIONS, GameState, Piece, factionAt, seatOf } from "../core/state";
 import { rollDice } from "../core/rng";
 import { resolveOverlaps } from "../core/placement";
 import { DATASHEETS, WEAPONS } from "./datasheets";
@@ -31,7 +31,7 @@ export function respawn(s: GameState, unitId: string, n: number, proto?: Piece):
   let next = [...s.pieces, ...(s.reserves ?? [])].reduce((m, p) => Math.max(m, Number(p.id.replace(/\D/g, "")) || 0), 0);
   const fresh: Piece[] = [];
   for (let i = 0; i < n; i++) {
-    const p: Piece = { ...base, id: `E${++next}`, x: cx, z: cz, damage: 0, leader: false, pose: (i + next) % 3 };
+    const p: Piece = { ...base, id: `${FACTIONS[base.faction].prefix}${++next}`, x: cx, z: cz, damage: 0, leader: false, pose: (i + next) % 3 };
     delete p.weapons;
     fresh.push(p);
   }

@@ -1,6 +1,6 @@
 import { FD_INFO, ForceDisposition, READY_DISPOSITIONS } from "../rules/primaries";
 import { MISSIONS, MissionId } from "../rules/missions";
-import type { Faction } from "../core/state";
+import { FACTION_IDS, type Faction } from "../core/state";
 import { AiLevel, saveSettings, settings } from "../ai/settings";
 import { modal } from "./modal";
 
@@ -9,7 +9,7 @@ import { modal } from "./modal";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-export interface QuickGame { side: Faction | "mirar"; level: AiLevel; mission: MissionId; disposition?: ForceDisposition | "azar"; map: "aleatorio" | "ejemplo" | "urbano" | "llanura" | "bosque"; lists: "prueba" | "mias" | "azar"; conditions?: "" | "noche" | "tormenta"; size?: 500 | 1000; secondaries?: boolean }
+export interface QuickGame { side: Faction | "mirar"; foe?: Faction | "auto"; level: AiLevel; mission: MissionId; disposition?: ForceDisposition | "azar"; map: "aleatorio" | "ejemplo" | "urbano" | "llanura" | "bosque"; lists: "prueba" | "mias" | "azar"; conditions?: "" | "noche" | "tormenta"; size?: 500 | 1000; secondaries?: boolean }
 
 export class StartMenu {
   onContinue: () => void = () => {};
@@ -54,6 +54,7 @@ export class StartMenu {
       if (m === "quick") {
         const q: QuickGame = {
           side: $<HTMLSelectElement>("q-side").value as QuickGame["side"],
+          foe: $<HTMLSelectElement>("q-foe").value as QuickGame["foe"],
           level: $<HTMLSelectElement>("q-level").value as AiLevel,
           mission: $<HTMLSelectElement>("q-mission").value as MissionId,
           disposition: $<HTMLSelectElement>("q-fd").value as ForceDisposition | "azar",
@@ -73,7 +74,7 @@ export class StartMenu {
     try {
       const q = JSON.parse(localStorage.getItem("mesa-de-guerra.rapida") ?? "null") as QuickGame | null;
       if (q) {
-        $<HTMLSelectElement>("q-side").value = q.side; $<HTMLSelectElement>("q-level").value = q.level;
+        $<HTMLSelectElement>("q-side").value = q.side; $<HTMLSelectElement>("q-foe").value = q.foe ?? "auto"; $<HTMLSelectElement>("q-level").value = q.level;
         $<HTMLSelectElement>("q-mission").value = q.disposition === undefined ? "disposicion" : q.mission; $<HTMLSelectElement>("q-fd").value = q.disposition ?? "azar"; $<HTMLSelectElement>("q-map").value = q.map; $<HTMLSelectElement>("q-lists").value = q.lists; $<HTMLSelectElement>("q-cond").value = q.conditions ?? ""; $<HTMLSelectElement>("q-size").value = String(q.size ?? 1000); $<HTMLInputElement>("q-sec").checked = q.secondaries ?? true;
       } else $<HTMLSelectElement>("q-level").value = "normal";
     } catch { /* nada */ }
@@ -166,4 +167,18 @@ export class SettingsDialog {
     saveSettings();
     this.onChange();
   }
+}
+
+/**
+ * Las dos facciones de una partida rápida (fase 54), en el orden de los asientos (el de FACTION_IDS):
+ * la tuya y la del rival; «El de siempre» enfrenta a la Legión y al Enjambre (los Necrones, a la Legión).
+ */
+export function quickPlayers(q: Pick<QuickGame, "side" | "foe">): { players: [Faction, Faction]; ai: Faction; me: Faction | null } {
+  const me = q.side === "mirar" ? null : q.side;
+  const other = (f: Faction): Faction => (f === "legion" ? "swarm" : "legion");
+  let foe: Faction = q.foe && q.foe !== "auto" ? q.foe : me ? other(me) : "swarm";
+  if (foe === me) foe = other(me);
+  const mine: Faction = me ?? other(foe);
+  const players = [mine, foe].sort((a, b) => FACTION_IDS.indexOf(a) - FACTION_IDS.indexOf(b)) as [Faction, Faction];
+  return { players, ai: foe, me };
 }

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { box, place, build, limb, segment, spike, Part, V3 } from "./lowpoly";
 import { ModelKind, BASE_RADIUS, Piece } from "../core/state";
+import { NEC, NECRON_KINDS, necronBody } from "./necrons";
 
 // Miniaturas definitivas de la fase 1 (issue #11): legionario de la Intercessor Squad
 // y Garra Menor del Enjambre, cada una con 3 poses y una versión de líder (sargento / alfa).
@@ -809,7 +810,9 @@ export function makeMiniature(kind: ModelKind, pose = 0, leader = false): THREE.
     proto = new THREE.Group();
     const r = BASE_RADIUS[kind];
     const legion = ["legionario", "capitan", "pesado", "andador", "exterminador", "moto", "psiquico", "francotirador", "saltador", "medico", "tanque", "transporte", "estandarte", "guardia", "ingeniero"].includes(kind);
-    const rim = leader || kind === "capitan" || kind === "tirano" || kind === "psiquico" || kind === "mente" ? (legion ? LEG.trim : SW.glow) : legion ? LEG.rim : SW.rim;
+    const necron = NECRON_KINDS.includes(kind);
+    const rim = necron ? (leader || kind === "overlord" || kind === "cripteko" ? NEC.trim : NEC.rim)
+      : leader || kind === "capitan" || kind === "tirano" || kind === "psiquico" || kind === "mente" ? (legion ? LEG.trim : SW.glow) : legion ? LEG.rim : SW.rim;
     const [parts, scale] = bodyOf(kind, pose, leader);
     // El cuerpo escalado se hornea en la geometría: peana y cuerpo en una sola malla (#58)
     if (scale !== 1) {
@@ -854,6 +857,7 @@ function bodyOf(kind: ModelKind, pose: number, leader: boolean): [Part[], number
     case "medico": return [medico(pose), 1.12];
     case "biomortero": return [biomortero(pose), 1.5];
     case "reventador": return [reventador(pose, leader), 0.95];
+    default: return necronBody(kind, pose, leader) ?? [[], 1];
   }
 }
 

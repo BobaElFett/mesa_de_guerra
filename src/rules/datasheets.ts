@@ -101,7 +101,12 @@ export type UnitAbility =
   // Fidelidad a la 11.ª (fase 49)
   | "enjambreAlado" | "sembrarMinas" | "baliza" | "opticasEspeciales"
   // Fidelidad a la 11.ª (fase 52)
-  | "estratega";
+  | "estratega"
+  // Necrones (fase 54)
+  | "reanimacion" | "voluntad" | "implacable" | "orbe" | "estrategiaAdaptativa" | "logicaEngramatica"
+  | "ritosReanimacion" | "tecnomante" | "heraldo" | "rayoVivo" | "legion" | "erradicacion" | "protocolosGuardian"
+  | "torbellino" | "plasmacito" | "hambre" | "cazadoresHiperespacio" | "formaEspectral" | "autodestruccion"
+  | "enjambreChirriante" | "optimizados" | "horroresTunel" | "aniquilacion" | "barcazaReparadora";
 
 /**
  * Equipo opcional (#63): cambia un arma por otra en el líder, en una miniatura normal o en todas.
@@ -127,6 +132,8 @@ export interface WargearOption {
   quota?: { key: string; per: number };
   /** Equipo que no es un arma (Escudo de reliquia): heridas de más para quien lo lleva. */
   wounds?: number;
+  /** Equipo que da salvación invulnerable a quien lo lleva (Escudo de dispersión: 4+). */
+  inv?: number;
 }
 
 export interface Datasheet {
@@ -136,6 +143,8 @@ export interface Datasheet {
   profile: Profile;
   /** Tamaños permitidos y su coste (`points3`: lo que cuesta la 3.ª unidad igual y siguientes). */
   sizes: { models: number; points: number; points3?: number }[];
+  /** Desde qué unidad igual se cobra `points3` (3 si no se dice; 2 en Technomancer y Canoptek Wraiths). */
+  pointsFrom?: number;
   /** Tipo de unidad (11.ª): infantería, vehículo, monstruo… */
   type: UnitType;
   /** Línea de batalla: se pueden llevar el doble de unidades iguales. */
@@ -145,7 +154,11 @@ export interface Datasheet {
   /** Palabras clave que usan las estratagemas (11.ª). */
   keywords?: ("explosivos" | "humo" | "andador" | "transporte")[];
   /** Transporte (11.ª, 18.01): cuántas miniaturas caben y Plataforma de tiro X. */
-  transport?: { capacity: number; firingDeck?: number };
+  transport?: {
+    capacity: number; firingDeck?: number;
+    /** Quién puede subir (si no se dice, la infantería de la Legión sin armadura pesada) y si admite personajes de infantería de su facción (cuentan en la capacidad). */
+    riders?: DatasheetId[]; characters?: number;
+  };
   /** Dañado X: con X heridas o menos, −1 para impactar. */
   damaged?: number;
   /** Muerte explosiva X: al caer, con un 6, X heridas mortales a cada unidad a 6". */
@@ -172,7 +185,11 @@ export type DatasheetId =
   | "motoristas" | "carnifice" | "psiquico" | "mente" | "francotiradores" | "gargolas"
   | "saltadores" | "medico" | "biomorteros" | "reventadores"
   | "tanque" | "portaestandarte" | "guardiana" | "devorador"
-  | "guardiaHonor" | "ingeniero" | "aguijones" | "lictor" | "transporte";
+  | "guardiaHonor" | "ingeniero" | "aguijones" | "lictor" | "transporte"
+  // Necrones (fase 54)
+  | "overlord" | "guardianReal" | "tecnomante" | "plasmante" | "guerrerosNecron" | "inmortales" | "lychguard"
+  | "skorpekh" | "desollados" | "marcasMuerte" | "espectros" | "escarabajos" | "lokhustPesados" | "ofidios"
+  | "arcaJuicio" | "arcaFantasma";
 
 /** Qué hace cada habilidad de arma (#110), para el Códice y las fichas. */
 export const WEAPON_ABILITY_TEXT: Record<WeaponAbility["kind"], { name: string; text: string }> = {
@@ -337,6 +354,41 @@ export const WEAPONS: Record<string, Weapon> = Object.fromEntries([
   // Impacto (#111) y Mina flotante: un dado por miniatura; cada éxito, una herida mortal
   w("aterrizaje", "Aterrizaje", "CC", 1, 4, 1, 0, 1),
   w("estallidoBio", "Estallido", "CC", 1, 2, 1, 0, 1),
+  // --- Necrones (fase 54; Wahapedia 11.ª, diciembre de 2026) ---
+  w("bastonLuz", "Bastón de luz", 18, 3, 2, 5, -2, 1),
+  w("bastonLuzCC", "Bastón de luz", "CC", 4, 2, 5, -2, 1),
+  w("flechaTaquion", "Flecha taquiónica", 72, 1, 2, 16, -5, "D6+2", [OS]),
+  w("hojaOverlord", "Hoja de Overlord", "CC", 4, 2, 8, -3, 2, [DV]),
+  w("guadanaVacio", "Guadaña del vacío", "CC", 3, 3, 12, -3, 3, [DV]),
+  w("blasterGaussReliquia", "Bláster gauss reliquia", 24, 2, 3, 5, -1, 2, [LE, RF(2)]),
+  w("armaCCNecron3", "Arma de combate", "CC", 4, 3, 5, 0, 1),
+  w("bastonLuzCripteko", "Bastón de luz", 18, 3, 4, 5, -2, 1),
+  w("bastonLuzCriptekoCC", "Bastón de luz", "CC", 2, 4, 5, -2, 1),
+  w("lanzaPlasmica", "Lanza plásmica", 18, 3, 4, 7, -3, 2),
+  w("lanzaPlasmicaCC", "Lanza plásmica", "CC", 2, 4, 7, -3, 2),
+  w("desolladorGauss", "Desollador gauss", 24, 1, 4, 4, 0, 1, [LE, RF(1)]),
+  w("segadorGauss", "Segador gauss", 12, 2, 4, 4, -1, 1, [LE]),
+  w("armaCCGuerrero", "Arma de combate", "CC", 1, 4, 4, 0, 1),
+  w("blasterGauss", "Bláster gauss", 24, 2, 3, 5, -1, 1, [LE]),
+  w("carabinaTesla", "Carabina tesla", 24, 2, 3, 5, 0, 1, [AS, SH(2)]),
+  w("armaCCInmortal", "Arma de combate", "CC", 2, 3, 4, 0, 1),
+  w("guadanaGuerra", "Guadaña de guerra", "CC", 2, 3, 8, -3, 2, [DV]),
+  w("espadaHiperfase", "Espada de hiperfase", "CC", 3, 3, 6, -2, 1),
+  w("hiperfaseSkorpekh", "Armas de hiperfase skorpekh", "CC", 4, 3, 7, -2, 2),
+  w("garrasDesolladoras", "Garras desolladoras", "CC", 4, 3, 4, -1, 1, [SH(1), GE]),
+  w("desintegrador", "Desintegrador sináptico", 36, 1, 3, 5, -2, 2, [PE, PR]),
+  w("garrasFeroces", "Garras feroces", "CC", 4, 4, 6, -1, 2),
+  w("latigos", "Látigos", "CC", 8, 4, 5, 0, 1),
+  w("lanzaparticulas", "Lanzapartículas", 12, 3, 4, 5, 0, 1, [DV, PI]),
+  w("proyectorTransdim", "Proyector transdimensional", 12, 1, 4, 4, -2, 3),
+  w("mandibulas", "Mandíbulas devoradoras", "CC", 6, 5, 2, 0, 1, [LE]),
+  w("destructorGauss", "Destructor gauss", 48, 1, 3, 14, -4, 6, [PE, LE]),
+  w("exterminadorEnmitico", "Exterminador enmítico", 36, 6, 3, 6, -1, 1, [PE, RF(6), SH(1)]),
+  w("armaCCLokhust", "Arma de combate", "CC", 2, 3, 4, 0, 1),
+  w("hiperfaseOfidia", "Armas de hiperfase ofidias", "CC", 5, 3, 4, -2, 2),
+  w("canonJuicio", "Cañón del Juicio Final", 72, "D6+1", 3, 18, -4, 4, [EX, PE]),
+  w("bateriaGauss", "Batería de desolladores gauss", 24, 5, 3, 4, 0, 1, [LE, RF(5)]),
+  w("cascoBlindado", "Casco blindado", "CC", 3, 4, 6, 0, 1),
 ].map((x) => [x.id, x]));
 
 /** Perfiles alternativos de cada arma (id del perfil principal → ids de los demás). */
@@ -631,6 +683,126 @@ export const DATASHEETS: Record<DatasheetId, Datasheet> = {
       { id: "veneno", name: "Uno: cañón de veneno (cada 3)", who: "uno", replace: ["devoradorGuerrero", "escupeMuerte", "puasGuerrero"], with: "canonVeneno", points: 0 },
     ],
   },
+  // --- Necrones (fase 54; Wahapedia 11.ª, diciembre de 2026) ---------------------------------------
+  overlord: {
+    id: "overlord", name: "Overlord", faction: "necrons", character: true, type: "infanteria",
+    profile: { M: 5, T: 5, Sv: 2, Inv: 4, W: 6, Ld: 6, OC: 1 },
+    sizes: [{ models: 1, points: 90 }], weapons: ["flechaTaquion", "hojaOverlord"],
+    abilities: ["reanimacion", "voluntad", "implacable"], model: "overlord", leads: ["inmortales", "lychguard", "guerrerosNecron"],
+    options: [
+      { id: "baston", name: "Bastón de luz (en vez de la flecha y la hoja)", who: "lider", replace: ["flechaTaquion", "hojaOverlord"], with: ["bastonLuz", "bastonLuzCC"], points: 0, excludes: ["guadana"] },
+      { id: "guadana", name: "Guadaña del vacío (en vez de la flecha y la hoja)", who: "lider", replace: ["flechaTaquion", "hojaOverlord"], with: "guadanaVacio", points: 0, excludes: ["baston"] },
+    ],
+  },
+  guardianReal: {
+    id: "guardianReal", name: "Royal Warden", faction: "necrons", character: true, type: "infanteria",
+    profile: { M: 5, T: 5, Sv: 3, W: 4, Ld: 6, OC: 1 },
+    sizes: [{ models: 1, points: 50 }], weapons: ["blasterGaussReliquia", "armaCCNecron3"],
+    abilities: ["reanimacion", "estrategiaAdaptativa", "logicaEngramatica"], model: "overlord", leads: ["inmortales", "guerrerosNecron"],
+  },
+  tecnomante: {
+    id: "tecnomante", name: "Technomancer", faction: "necrons", character: true, support: true, type: "infanteria",
+    profile: { M: 10, T: 4, Sv: 4, W: 4, Ld: 6, OC: 1 },
+    sizes: [{ models: 1, points: 80, points3: 90 }], pointsFrom: 2, weapons: ["bastonLuzCripteko", "bastonLuzCriptekoCC"],
+    abilities: ["reanimacion", "vuelo", "ritosReanimacion", "tecnomante"], model: "cripteko", leads: ["espectros", "inmortales", "guerrerosNecron"],
+  },
+  plasmante: {
+    id: "plasmante", name: "Plasmancer", faction: "necrons", character: true, support: true, type: "infanteria",
+    profile: { M: 5, T: 4, Sv: 4, W: 4, Ld: 6, OC: 1 },
+    sizes: [{ models: 1, points: 60 }], weapons: ["lanzaPlasmica", "lanzaPlasmicaCC"],
+    abilities: ["reanimacion", "heraldo", "rayoVivo"], model: "cripteko", leads: ["inmortales", "guerrerosNecron"],
+  },
+  guerrerosNecron: {
+    id: "guerrerosNecron", name: "Necron Warriors", faction: "necrons", type: "infanteria", battleline: true,
+    profile: { M: 5, T: 4, Sv: 4, W: 1, Ld: 7, OC: 2 },
+    sizes: [{ models: 10, points: 85 }, { models: 20, points: 190 }], weapons: ["desolladorGauss", "armaCCGuerrero"],
+    abilities: ["reanimacion", "legion"], model: "necron",
+    options: [
+      { id: "segador", name: "Todos: segador gauss (en vez del desollador)", who: "todos", replace: "desolladorGauss", with: "segadorGauss", points: 0 },
+    ],
+  },
+  inmortales: {
+    id: "inmortales", name: "Immortals", faction: "necrons", type: "infanteria", battleline: true,
+    profile: { M: 5, T: 5, Sv: 3, W: 1, Ld: 7, OC: 2 },
+    sizes: [{ models: 5, points: 65 }, { models: 10, points: 130 }], weapons: ["blasterGauss", "armaCCInmortal"],
+    abilities: ["reanimacion", "erradicacion"], model: "inmortal",
+    options: [
+      { id: "tesla", name: "Todos: carabina tesla (en vez del bláster gauss)", who: "todos", replace: "blasterGauss", with: "carabinaTesla", points: 0 },
+    ],
+  },
+  lychguard: {
+    id: "lychguard", name: "Lychguard", faction: "necrons", type: "infanteria",
+    profile: { M: 5, T: 5, Sv: 3, W: 2, Ld: 7, OC: 1 },
+    sizes: [{ models: 5, points: 80 }, { models: 10, points: 160 }], weapons: ["guadanaGuerra"],
+    abilities: ["reanimacion", "protocolosGuardian"], model: "lychguard",
+    options: [
+      { id: "escudo", name: "Todos: espada de hiperfase y escudo de dispersión (inv. 4+; en vez de la guadaña)", who: "todos", replace: "guadanaGuerra", with: "espadaHiperfase", points: 0, inv: 4 },
+    ],
+  },
+  skorpekh: {
+    id: "skorpekh", name: "Skorpekh Destroyers", faction: "necrons", type: "infanteria",
+    profile: { M: 8, T: 6, Sv: 3, W: 3, Ld: 7, OC: 2 },
+    sizes: [{ models: 3, points: 85, points3: 95 }, { models: 6, points: 170, points3: 180 }], weapons: ["hiperfaseSkorpekh"],
+    abilities: ["reanimacion", "torbellino", "plasmacito"], model: "skorpekh",
+  },
+  desollados: {
+    id: "desollados", name: "Flayed Ones", faction: "necrons", type: "infanteria",
+    profile: { M: 5, T: 4, Sv: 4, W: 1, Ld: 7, OC: 1 },
+    sizes: [{ models: 5, points: 55 }, { models: 10, points: 100 }], weapons: ["garrasDesolladoras"],
+    abilities: ["reanimacion", "infiltrador", "sigilo", "hambre"], model: "desollado",
+  },
+  marcasMuerte: {
+    id: "marcasMuerte", name: "Deathmarks", faction: "necrons", type: "infanteria",
+    profile: { M: 5, T: 5, Sv: 3, W: 1, Ld: 7, OC: 1 },
+    sizes: [{ models: 5, points: 60, points3: 70 }, { models: 10, points: 120, points3: 130 }], weapons: ["desintegrador", "armaCCInmortal"],
+    abilities: ["reanimacion", "despliegueProfundo", "cazadoresHiperespacio"], model: "marcamuerte",
+  },
+  espectros: {
+    id: "espectros", name: "Canoptek Wraiths", faction: "necrons", type: "bestia",
+    profile: { M: 10, T: 6, Sv: 3, Inv: 4, W: 4, Ld: 8, OC: 2 },
+    sizes: [{ models: 3, points: 95, points3: 115 }, { models: 6, points: 220, points3: 240 }], pointsFrom: 2, weapons: ["garrasFeroces"],
+    abilities: ["reanimacion", "vuelo", "formaEspectral"], model: "espectro",
+    options: [
+      { id: "latigos", name: "Todos: látigos (en vez de las garras)", who: "todos", replace: "garrasFeroces", with: "latigos", points: 0 },
+      { id: "particulas", name: "Todos: lanzapartículas", who: "todos", replace: [], with: "lanzaparticulas", points: 0, excludes: ["proyector"] },
+      { id: "proyector", name: "Todos: proyector transdimensional", who: "todos", replace: [], with: "proyectorTransdim", points: 0, excludes: ["particulas"] },
+    ],
+  },
+  escarabajos: {
+    id: "escarabajos", name: "Canoptek Scarab Swarms", faction: "necrons", type: "enjambre",
+    profile: { M: 10, T: 2, Sv: 6, W: 4, Ld: 8, OC: 0 },
+    sizes: [{ models: 3, points: 40 }, { models: 6, points: 80 }], weapons: ["mandibulas"],
+    abilities: ["reanimacion", "vuelo", "autodestruccion", "enjambreChirriante"], model: "escarabajo",
+  },
+  lokhustPesados: {
+    id: "lokhustPesados", name: "Lokhust Heavy Destroyers", faction: "necrons", type: "montada",
+    profile: { M: 8, T: 6, Sv: 3, W: 4, Ld: 7, OC: 2 },
+    sizes: [{ models: 1, points: 50, points3: 60 }, { models: 2, points: 100, points3: 110 }, { models: 3, points: 165, points3: 175 }],
+    weapons: ["destructorGauss", "armaCCLokhust"],
+    abilities: ["reanimacion", "vuelo", "optimizados"], model: "lokhust",
+    options: [
+      { id: "exterminador", name: "Todos: exterminador enmítico (en vez del destructor gauss)", who: "todos", replace: "destructorGauss", with: "exterminadorEnmitico", points: 0 },
+    ],
+  },
+  ofidios: {
+    id: "ofidios", name: "Ophydian Destroyers", faction: "necrons", type: "infanteria",
+    profile: { M: 10, T: 5, Sv: 4, W: 3, Ld: 7, OC: 2 },
+    sizes: [{ models: 3, points: 80, points3: 90 }, { models: 6, points: 150, points3: 160 }], weapons: ["hiperfaseOfidia"],
+    abilities: ["reanimacion", "despliegueProfundo", "horroresTunel", "plasmacito"], model: "ofidio",
+  },
+  arcaJuicio: {
+    id: "arcaJuicio", name: "Doomsday Ark", faction: "necrons", big: true, type: "vehiculo", damaged: 5, deadlyDemise: "D3",
+    profile: { M: 10, T: 9, Sv: 3, Inv: 4, W: 14, Ld: 7, OC: 5 },
+    sizes: [{ models: 1, points: 200, points3: 230 }], weapons: ["canonJuicio", "bateriaGauss", "bateriaGauss", "cascoBlindado"],
+    abilities: ["reanimacion", "vuelo", "aniquilacion"], model: "arca",
+  },
+  arcaFantasma: {
+    id: "arcaFantasma", keywords: ["transporte"], name: "Ghost Ark", faction: "necrons", big: true, type: "vehiculo", damaged: 5, deadlyDemise: "D3",
+    profile: { M: 10, T: 9, Sv: 3, Inv: 4, W: 14, Ld: 7, OC: 3 },
+    sizes: [{ models: 1, points: 100 }], weapons: ["bateriaGauss", "bateriaGauss", "cascoBlindado"],
+    abilities: ["reanimacion", "vuelo", "barcazaReparadora"], model: "arcaFantasma",
+    transport: { capacity: 11, riders: ["guerrerosNecron"], characters: 1 },   // 10 guerreros y 1 personaje
+  },
 };
 
 export function hasAbility(w: Weapon, kind: WeaponAbility["kind"]): boolean {
@@ -649,7 +821,7 @@ export function abilityX(w: Weapon, kind: "rafaga" | "sostenida" | "fusion"): nu
 export function unitPoints(ds: Datasheet, models: number, nth = 1): number | null {
   const size = ds.sizes.find((s) => s.models === models);
   if (!size) return null;
-  return nth >= 3 && size.points3 !== undefined ? size.points3 : size.points;
+  return nth >= (ds.pointsFrom ?? 3) && size.points3 !== undefined ? size.points3 : size.points;
 }
 
 /** Armas (ids) de una miniatura: las suyas propias si lleva equipo opcional, o las de su perfil. */
@@ -793,6 +965,31 @@ export const UNIT_ABILITY_TEXT: Record<UnitAbility, { name: string; text: string
   sembrarMinas: { name: "Sembrar minas", text: "Una vez por turno, en tu fase de disparo, en vez de disparar: una unidad nueva de Spore Mines (una mina por Biovore) que se coloca entera a 48\" o menos de ella y a más de 8\" de los enemigos." },
   baliza: { name: "Baliza de teletransporte", text: "Al empezar la batalla puedes poner su baliza en la mesa (fuera de la zona rival). Con Llegada rápida y 1 PM más, llega a 3\" de la baliza (y a más de 8\" de los enemigos); la baliza se quita. Si un enemigo acaba un movimiento a 1\" o menos, la baliza se destruye." },
   opticasEspeciales: { name: "Munición y ópticas especiales", text: "Al disparar elige: sus ataques ignoran la cobertura, o marca al enemigo (a 24\" o menos) y lo ve a 6\" más de su alcance de detección. Botón en su panel." },
+  // --- Necrones (fase 54) ---
+  reanimacion: { name: "Protocolos de reanimación", text: "Al final de tu fase de mando, la unidad cura D3 heridas (y las que sobran levantan miniaturas caídas)." },
+  voluntad: { name: "Hágase mi voluntad", text: "Una vez por ronda, una estratagema sobre su unidad cuesta 1 PM menos." },
+  implacable: { name: "Resistencia implacable", text: "−1 al daño de cada ataque asignado a esta miniatura." },
+  orbe: { name: "Orbe de resurrección", text: "Una vez por batalla, al final de cualquier fase, su unidad activa los Protocolos de reanimación curando D6 en vez de D3." },
+  estrategiaAdaptativa: { name: "Estrategia adaptativa", text: "Su unidad puede disparar y declarar una carga en un turno en que se ha retirado." },
+  logicaEngramatica: { name: "Lógica engramática", text: "Una vez por batalla, al empezar cualquier fase, quita la desmoralización a una unidad necrona a 12\" o menos." },
+  ritosReanimacion: { name: "Ritos de reanimación", text: "Mientras lidera una unidad, sus miniaturas tienen No hay dolor 5+." },
+  tecnomante: { name: "Technomancer", text: "Al final de tu movimiento, una miniatura necrona a 6\" o menos recupera hasta D3 heridas (cada miniatura, una vez por turno)." },
+  heraldo: { name: "Heraldo de la destrucción", text: "Mientras lidera una unidad, sus ataques a distancia son críticos al impactar con un 5+." },
+  rayoVivo: { name: "Rayo vivo", text: "En tu fase de disparo, una unidad enemiga a 18\" y visible: tira 4D6; cada 4+ le hace 1 herida mortal." },
+  legion: { name: "Su número es legión", text: "Al activar los Protocolos de reanimación, puede repetir el dado de las heridas que cura." },
+  erradicacion: { name: "Erradicación implacable", text: "Sus ataques repiten los 1 al herir; contra una unidad en alcance de un objetivo, repiten la herida fallada." },
+  protocolosGuardian: { name: "Protocolos de guardián", text: "Mientras la lidera un NOBLE (Overlord), los ataques con más fuerza que su resistencia tienen −1 al herir." },
+  torbellino: { name: "Torbellino de muerte", text: "En combate repite los 1 al impactar; si ha cargado este turno, repite el impacto fallado." },
+  plasmacito: { name: "Plasmacito", text: "Uno por cada 3 miniaturas. Una vez por batalla (por plasmacito), al combatir, sus armas de cuerpo a cuerpo tienen Devastadora hasta el final de la fase." },
+  hambre: { name: "Hambre de carne", text: "En combate, contra unidades por debajo de la mitad, cada impacto es crítico." },
+  cazadoresHiperespacio: { name: "Cazadores del hiperespacio", text: "Una vez por turno, cuando una unidad enemiga llega desde la reserva a 18\" o menos y visible, le disparan como en tu fase de disparo." },
+  formaEspectral: { name: "Forma espectral", text: "Al acabar un movimiento normal, una unidad enemiga sobre la que ha pasado: 1D6 por miniatura, cada 4+ le hace 1 herida mortal." },
+  autodestruccion: { name: "Autodestrucción", text: "Al empezar el combate, si está trabada, puede destruir una miniatura: una unidad enemiga trabada con ella tira 1D6 (+1 si es vehículo): 2–5, D3 heridas mortales; 6+, 3." },
+  enjambreChirriante: { name: "Enjambre chirriante", text: "Las unidades enemigas trabadas con ella tienen −1 CO (mínimo 1). A 6\" o menos de un Cryptek propio, sus miniaturas tienen CO 1." },
+  optimizados: { name: "Optimizados para la masacre", text: "El exterminador enmítico repite los 1 al herir contra lo que no es monstruo ni vehículo; el destructor gauss, contra monstruos y vehículos." },
+  horroresTunel: { name: "Horrores de los túneles", text: "Al acabar el turno rival, si no está trabada, puede volver a la reserva estratégica (y llega en tu siguiente movimiento)." },
+  aniquilacion: { name: "Aniquilación abrumadora", text: "Si se queda quieta en tu movimiento, el Cañón del Juicio Final tiene Devastadora hasta el final del turno." },
+  barcazaReparadora: { name: "Barcaza reparadora", text: "Una vez por turno, tras los ataques de una unidad enemiga, unos Necron Warriors propios a 3\" o menos que han perdido heridas activan sus Protocolos de reanimación." },
   estratega: { name: "Estratega transhumano", text: "Al empezar cada ronda de batalla, si es tu señor de la guerra y no ha sido destruido, ganas 1 PM." },
   alfa: { name: "Guerrero alfa", text: "Mientras lidera una escuadra, las armas de esa escuadra tienen Sostenida 1." },
 };

@@ -15,7 +15,7 @@ import { homerOf, seedBlocked, wingedBlocked } from "../rules/abilities49";
 import { shadowBlocked } from "../rules/eleventh";
 import { acumenBlocked, ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
 import { CommandBus } from "../core/commands";
-import { Faction, FACTIONS, GameState, RollRecord, TERRAIN, factionAt, seatOf, factionDefAt } from "../core/state";
+import { Faction, FACTIONS, GameState, RollRecord, TERRAIN, factionAt, playersOf, seatOf, factionDefAt } from "../core/state";
 import { PHASES, PHASE_INFO, MAX_ROUNDS, Phase } from "../rules/turn";
 import { DATASHEETS } from "../rules/datasheets";
 import { allowance, flies, FLY_PENALTY, isEngaged, movedSoFar, MoveKind } from "../rules/movement";
@@ -453,7 +453,7 @@ export class Hud {
 
   render(s: GameState) {
     const f = FACTIONS[factionAt(s, s.active)];
-    const who = f.of.replace(/(Legión Astral|Enjambre)/, `<b style="color:${f.color}">$1</b>`);
+    const who = f.of.replace(f.name.replace(/^(El|La|Los|Las) /, ""), `<b style="color:${f.color}">$&</b>`);
     const rounds = s.rulesMode ? `${s.turn}/${MAX_ROUNDS}` : `${s.turn}`;
     const deploying = s.phase === "despliegue" && !s.gameOver;
     const res = outcome(s);
@@ -588,7 +588,7 @@ export class Hud {
     // Baliza de teletransporte: se coloca en el despliegue
     if (s.phase === "despliegue") for (const u of s.units.filter((x) => (DATASHEETS[x.datasheet].abilities as string[]).includes("baliza") && can(x.faction)))
       html += `<button data-homer="${u.id}" title="${UNIT_ABILITY_TEXT.baliza.text}">${homerOf(s, u.id) ? "Mover" : "Colocar"} la baliza de ${DATASHEETS[u.datasheet].name}</button> `;
-    if (s.phase === "mando" && can("swarm") && !shadowBlocked(s))
+    if (s.phase === "mando" && playersOf(s).includes("swarm") && can("swarm") && !shadowBlocked(s))
       html += `<button data-shadow="1" title="Una vez por partida, en cualquier fase de mando: cada unidad enemiga chequea moral (−1 a 6&quot; de una sináptica)">Sombra en la disformidad</button> `;
     if (adaptationOpen(s) && can("swarm")) {
       html += `<span title="Flota de invasión: se elige al empezar la ronda 1 y vale toda la partida">Hiperadaptación:</span> `

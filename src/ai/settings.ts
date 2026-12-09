@@ -25,11 +25,13 @@ export interface GameSettings {
   ambient: number;
   /** Tamaño de partida (#88): 500 o 1000 puntos. */
   gameSize: 500 | 1000;
+  /** Facciones de cada asiento en Ejércitos (fase 54): el primero despliega abajo y juega primero si gana la tirada. */
+  players: [Faction, Faction];
 }
 
 const KEY = "mesa-de-guerra.ajustes";
 const DEFAULTS: GameSettings = { aiSide: "swarm", aiLevel: "normal", mission: "disposicion", dispositions: ["azar", "azar"], map: "actual", diceSpeed: "normal",
-  volume: 0.55, followAi: true, guideRings: true, confirmAdvance: true, hoverTips: true, showMenu: true, animations: true, statusIcons: true, woundBars: true, secondaries: true, turnRecap: true, graphics: "alta", conditions: "", uiScale: 1, palette: "normal", legionScheme: "azul", swarmScheme: "morado", ambient: 0.35, gameSize: 1000 };
+  volume: 0.55, followAi: true, guideRings: true, confirmAdvance: true, hoverTips: true, showMenu: true, animations: true, statusIcons: true, woundBars: true, secondaries: true, turnRecap: true, graphics: "alta", conditions: "", uiScale: 1, palette: "normal", legionScheme: "azul", swarmScheme: "morado", ambient: 0.35, gameSize: 1000, players: ["legion", "swarm"] };
 
 export const AI_LEVEL_NAME: Record<AiLevel, string> = { facil: "Fácil", normal: "Normal", dificil: "Difícil" };
 

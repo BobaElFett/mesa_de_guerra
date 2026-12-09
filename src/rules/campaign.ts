@@ -46,7 +46,7 @@ export function recordBattle(c: Campaign, s: GameState): Campaign | null {
   const veterans: string[] = [];
   for (const u of s.units) {
     if (u.entry === undefined) continue;
-    const e = lists[u.faction].units[u.entry];
+    const e = (lists as Record<string, ArmyList | undefined>)[u.faction]?.units[u.entry];
     if (!e) continue;
     const alive = s.pieces.some((p) => p.unit === u.id);
     if (!alive) { delete e.veteran; continue; }          // destruida: vuelve con reclutas

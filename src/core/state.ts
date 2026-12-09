@@ -14,10 +14,13 @@ import type { OpMarker } from "../rules/operations";
 export const BOARD = { w: 60, d: 44 } as const;   // tapete de 60" × 44"
 export const DEPLOY_DEPTH = 10;                   // zona de despliegue desde cada borde largo
 
-export type Faction = "legion" | "swarm";
+export type Faction = "legion" | "swarm" | "necrons";
 export type ModelKind = "legionario" | "garra" | "capitan" | "pesado" | "andador" | "tirano" | "nodo" | "escupidor" | "exterminador" | "acechador" | "moto" | "carnifice" | "psiquico" | "mente" | "francotirador" | "gargola" | "saltador" | "medico" | "biomortero" | "reventador"
   | "tanque" | "estandarte" | "guardiana" | "devorador" | "transporte"
-  | "guardia" | "ingeniero" | "aguijon" | "lictor";
+  | "guardia" | "ingeniero" | "aguijon" | "lictor"
+  // Necrones (fase 54)
+  | "necron" | "inmortal" | "lychguard" | "desollado" | "marcamuerte" | "overlord" | "cripteko"
+  | "skorpekh" | "ofidio" | "lokhust" | "espectro" | "escarabajo" | "arca" | "arcaFantasma";
 
 /** Radio de la peana en pulgadas: 32 mm para la Legión, 25 mm para las Garras. */
 export const BASE_RADIUS: Record<ModelKind, number> = {
@@ -28,7 +31,11 @@ export const BASE_RADIUS: Record<ModelKind, number> = {
   francotirador: 0.63, gargola: 0.49,
   saltador: 0.63, medico: 0.63, biomortero: 0.98, reventador: 0.49,
   tanque: 2.2, transporte: 2.0, estandarte: 0.63, guardiana: 1.6, devorador: 1.6,
-  guardia: 0.79, ingeniero: 0.63, aguijon: 0.49, lictor: 0.98,           // 40, 32, 25 y 50 mm (#119-#122)         // óvalo grande, 32 mm, 80 mm (#115-#118)      // 32, 32, 50 y 25 mm (#111-#114)                              // 32 mm y 25 mm (#103, #104)                                       // peana de moto y 105 mm (#62)
+  guardia: 0.79, ingeniero: 0.63, aguijon: 0.49, lictor: 0.98,
+  // Necrones (fase 54): 32 mm; 40 mm los personajes y los escarabajos; 50 mm skorpekh, ofidios y espectros;
+  // 60 mm los Lokhust pesados; las arcas, como un casco de 3"
+  necron: 0.63, inmortal: 0.63, lychguard: 0.63, desollado: 0.63, marcamuerte: 0.63, overlord: 0.79, cripteko: 0.79,
+  skorpekh: 0.98, ofidio: 0.98, lokhust: 1.18, espectro: 0.98, escarabajo: 0.79, arca: 1.6, arcaFantasma: 1.6,           // 40, 32, 25 y 50 mm (#119-#122)         // óvalo grande, 32 mm, 80 mm (#115-#118)      // 32, 32, 50 y 25 mm (#111-#114)                              // 32 mm y 25 mm (#103, #104)                                       // peana de moto y 105 mm (#62)
 };
 
 /**
@@ -59,6 +66,7 @@ export interface FactionDef {
 export const FACTIONS: Record<Faction, FactionDef> = {
   legion: { name: "Legión Astral", of: "de la Legión Astral", the: "la Legión Astral", to: "a la Legión Astral", short: "Legión", color: "#3d6fd8", prefix: "L", leaderName: "sargento", fx: "tech" },
   swarm: { name: "El Enjambre", of: "del Enjambre", the: "el Enjambre", to: "al Enjambre", short: "Enjambre", color: "#a24fc4", prefix: "E", leaderName: "alfa", fx: "bio" },
+  necrons: { name: "Los Necrones", of: "de los Necrones", the: "los Necrones", to: "a los Necrones", short: "Necrones", color: "#3fbf6a", prefix: "N", leaderName: "jefe", fx: "tech" },
 };
 /** Todas las facciones, en el orden en que se ofrecen. */
 export const FACTION_IDS = Object.keys(FACTIONS) as Faction[];
@@ -84,6 +92,8 @@ export interface Piece {
   weapons?: string[];
   /** Heridas de más por equipo (Escudo de reliquia, 11.ª). */
   bonusW?: number;
+  /** Invulnerable de su equipo (Escudo de dispersión de los Lychguard: 4+). */
+  invuln?: number;
 }
 
 /** Una unidad del reglamento: varias miniaturas con la misma hoja de datos. */

@@ -1,4 +1,4 @@
-import { FACTIONS, GameState, Faction } from "../core/state";
+import { FACTIONS, GameState, Faction, factionAt } from "../core/state";
 import { DATASHEETS } from "../rules/datasheets";
 import { MISSIONS, outcome, pointsLost } from "../rules/missions";
 import { MAX_ROUNDS } from "../rules/turn";
@@ -31,6 +31,7 @@ export class EndDialog {
   show(s: GameState) {
     const o = outcome(s);
     const m = s.mission ? MISSIONS[s.mission] : null;
+    const fa = factionAt(s, 0), fb = factionAt(s, 1);
     const name = (f: Faction) => `<span style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</span>`;
     const head = o.winner ? `${name(o.winner)} gana` : "Empate";
     const perRound = Array.from({ length: MAX_ROUNDS }, (_, i) => {
@@ -54,12 +55,12 @@ export class EndDialog {
     const mvpLine = mvpUnit ? `<div class="mvp-line">★ Unidad de la partida: <b style="color:${FACTIONS[mvpUnit.faction].color}">${DATASHEETS[mvpUnit.datasheet].name}</b> — ${Math.round(statsOf(s, mvp!).pts)} pts destruidos, ${statsOf(s, mvp!).dmg} heridas</div>` : "";
     $("end").innerHTML = `<div class="dim" style="text-align:center">Fin de la partida${m ? ` · ${m.name}` : ""}</div>`
       + `<div class="winner">${head}</div>`
-      + `<div class="score">${name("legion")} <b>${o.vp[0]}</b> — <b>${o.vp[1]}</b> ${name("swarm")} <span class="dim">PV</span></div>`
-      + `<table><tr><th></th><th>Legión</th><th>Enjambre</th></tr>${perRound}`
+      + `<div class="score">${name(fa)} <b>${o.vp[0]}</b> — <b>${o.vp[1]}</b> ${name(fb)} <span class="dim">PV</span></div>`
+      + `<table><tr><th></th><th>${FACTIONS[fa].short}</th><th>${FACTIONS[fb].short}</th></tr>${perRound}`
       + `<tr><td><b>Total</b></td><td><b>${o.vp[0]}</b></td><td><b>${o.vp[1]}</b></td></tr>`
-      + `<tr><td>Puntos de ejército perdidos</td><td>${pointsLost(s, "legion")}</td><td>${pointsLost(s, "swarm")}</td></tr></table>`
+      + `<tr><td>Puntos de ejército perdidos</td><td>${pointsLost(s, fa)}</td><td>${pointsLost(s, fb)}</td></tr></table>`
       + mvpLine
-      + `<div class="stats-wrap">${table("legion")}${table("swarm")}</div>`
+      + `<div class="stats-wrap">${table(fa)}${table(fb)}</div>`
       + `<div class="row" style="justify-content:flex-end;gap:6px;margin-top:10px">`
       + `<button data-act="close">Cerrar</button><button data-act="replay">Ver repetición</button>${s.campaignBattle ? `<button data-act="campaign" class="primary">Seguir la campaña</button>` : `<button data-act="new" class="primary">Nueva partida</button>`}</div>`;
     $("end-backdrop").hidden = false;

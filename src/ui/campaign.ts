@@ -87,7 +87,7 @@ export class CampaignDialog {
       return `<li class="${i + 1 === n ? "next" : ""}"><div><b>${b.name}</b> <span class="dim">${MISSIONS[b.mission].name}${b.conditions ? ` · ${CONDITIONS[b.conditions].name}` : ""}</span></div>`
         + `${i + 1 === n ? `<div class="dim c-intro">${b.intro}</div>` : ""}<div>${res}</div></li>`;
     }).join("");
-    const vets = (f: Faction) => c.lists[f].units.filter((u) => u.veteran).map((u) => DATASHEETS[u.datasheet].name);
+    const vets = (f: Faction) => ((c.lists as Partial<Record<Faction, ArmyList>>)[f]?.units ?? []).filter((u) => u.veteran).map((u) => DATASHEETS[u.datasheet].name);
     const vetLine = (f: Faction) => { const v = vets(f); return v.length ? `<div><span style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</span>: ${v.join(", ")}</div>` : ""; };
     const final = sc.over ? `<div class="c-final">${sc.winner ? (sc.winner === c.side ? "¡Has ganado la campaña!" : "La IA gana la campaña.") : "La campaña acaba en empate."}</div>` : "";
     el.innerHTML = `<h2>Campaña <span class="dim">· juegas con ${FACTIONS[c.side].name}</span></h2>
