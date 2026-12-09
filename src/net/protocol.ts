@@ -1,5 +1,5 @@
 import type { BusOp, Command, SavedTable } from "../core/commands";
-import { Faction, GameState, PLAYERS } from "../core/state";
+import { Faction, GameState, factionAt, seatOf } from "../core/state";
 import type { ArmyList } from "../rules/armies";
 import type { MissionId } from "../rules/missions";
 
@@ -59,7 +59,7 @@ export function permission(s: GameState, op: BusOp, by: Role, side: Faction, las
 }
 
 function cmdPermission(s: GameState, c: Command, host: boolean, side: Faction): string | null {
-  const active = PLAYERS[s.active];
+  const active = factionAt(s, s.active);
   if (c.type === "setArmies" || c.type === "setRulesMode" || c.type === "setTerrain") return host ? null : "Preparar la partida es cosa del anfitrión.";
   if (!s.rulesMode) return null;                       // mesa libre: como en una mesa de verdad
   const ownPieces = (ids: string[]) => ids.every((id) => { const f = sideOfPiece(s, id); return f === side || (f === "terrain" && host) || f === null; });
@@ -85,23 +85,23 @@ function cmdPermission(s: GameState, c: Command, host: boolean, side: Faction): 
     case "embark": case "disembark":
       if (sideOfUnit(s, c.unit) !== side) return "Esa unidad es del rival.";
       return active === side ? null : "No es tu turno.";
-    case "chooseRole": return s.roleChoice !== undefined && PLAYERS[s.roleChoice] === side ? null : "Elige tu rival.";
+    case "chooseRole": return s.roleChoice !== undefined && factionAt(s, s.roleChoice) === side ? null : "Elige tu rival.";
     case "deployUnit":
       if (sideOfUnit(s, c.unit) !== side) return "Esa unidad es del rival.";
-      return s.deploy?.next !== null && s.deploy?.next !== undefined && PLAYERS[s.deploy.next] === side ? null : "Le toca desplegar a tu rival.";
+      return s.deploy?.next !== null && s.deploy?.next !== undefined && factionAt(s, s.deploy.next) === side ? null : "Le toca desplegar a tu rival.";
     case "arrive":
       if (sideOfUnit(s, c.unit) !== side) return "Esa unidad es del rival.";
       if (s.pendingIngress) return s.pendingIngress.unit === c.unit ? null : "Antes, la llegada rápida pendiente.";
-      return PLAYERS[s.active] === side ? null : "No es tu turno.";
+      return factionAt(s, s.active) === side ? null : "No es tu turno.";
     case "cancelIngress":
       return s.pendingIngress && sideOfUnit(s, s.pendingIngress.unit) === side ? null : "No es tu llegada rápida.";
     case "nextPhase": case "endTurn":
-      if (s.reaction) return PLAYERS[s.reaction.player] === side ? null : "Espera: el rival decide si reacciona.";
+      if (s.reaction) return factionAt(s, s.reaction.player) === side ? null : "Espera: el rival decide si reacciona.";
       if (s.phase === "despliegue") return null;
       return active === side ? null : "No es tu turno.";
-    case "spendCP": return PLAYERS[c.player] === side ? null : "Esos PM son del rival.";
-    case "reactCharge": return s.pendingCharge && PLAYERS[s.pendingCharge.defender] === side ? null : "No te toca decidir.";
-    case "react": return s.reaction && PLAYERS[s.reaction.player] === side ? null : "No te toca decidir.";
+    case "spendCP": return factionAt(s, c.player) === side ? null : "Esos PM son del rival.";
+    case "reactCharge": return s.pendingCharge && factionAt(s, s.pendingCharge.defender) === side ? null : "No te toca decidir.";
+    case "react": return s.reaction && factionAt(s, s.reaction.player) === side ? null : "No te toca decidir.";
     default: return null;                              // tiradas de dados sueltas, etc.
   }
 }

@@ -5,7 +5,7 @@ import { onForbiddenTerrain } from "./geometry";
 import { resolveOverlaps } from "../core/placement";
 import { zoneBand } from "./deployment";
 import { DEFAULT_MISSION, MissionId, setupMission } from "./missions";
-import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, Faction, GameState, Piece, Unit } from "../core/state";
+import { BASE_RADIUS, BOARD, DEFAULT_PLAYERS, DEPLOY_DEPTH, Faction, FACTIONS, GameState, Piece, seatOf, Unit } from "../core/state";
 import { DATASHEETS, DatasheetId, optionErrors, optionPoints, pieceWeaponIds, unitPoints } from "./datasheets";
 
 // Listas de ejército y despliegue en las zonas de cada bando.
@@ -119,16 +119,20 @@ export function validateList(list: ArmyList, faction: Faction, limit = POINTS_LI
  * sus zonas: cada unidad en un bloque de filas de hasta 5, unidades una al lado de otra.
  * Muta `s`. Determinista.
  */
-export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mission: MissionId = DEFAULT_MISSION) {
+export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mission: MissionId = DEFAULT_MISSION, players: [Faction, Faction] = DEFAULT_PLAYERS) {
+  // Fase 53: las dos listas van por asiento (0 y 1) y cada asiento lleva la facción de `players`
+  if (players[0] === players[1]) throw new Error("Las dos facciones de una partida tienen que ser distintas.");
+  if (players[0] === DEFAULT_PLAYERS[0] && players[1] === DEFAULT_PLAYERS[1]) delete s.players; else s.players = [...players];
   s.units = [];
   s.pieces = [];
   s.reserves = [];
   const reserved: string[] = [];
   const embarks = new Map<string, string[]>();          // transporte → unidades que empiezan dentro
   let unitN = 0;
-  for (const [faction, list] of [["legion", legion], ["swarm", swarm]] as [Faction, ArmyList][]) {
-    const prefix = faction === "legion" ? "L" : "E";
-    const dir = faction === "legion" ? 1 : -1;              // hacia su borde de la mesa
+  for (const [seat, list] of [[0, legion], [1, swarm]] as [0 | 1, ArmyList][]) {
+    const faction = players[seat];
+    const prefix = FACTIONS[faction].prefix;
+    const dir = seat === 0 ? 1 : -1;                        // hacia su borde de la mesa (el asiento 0, en z > 0)
     const front = dir * (BOARD.d / 2 - DEPLOY_DEPTH + 0.8);  // primera fila, junto al borde de su zona
     let pieceN = 0;
     // Bloques: ancho de cada unidad. Cada líder va justo detrás (al lado) de su escuadra.
@@ -189,7 +193,7 @@ export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mi
           id: `${prefix}${++pieceN}`, faction, model: b.ds.model,
           x: behind ? behind.x : x + b.r + col * b.step + (row % 2) * b.step * 0.5 * (b.perRow > 1 ? 1 : 0),
           z: behind ? behind.z : front + dir * (b.r + rowOffset + row * b.step),
-          rot: faction === "legion" ? Math.PI : 0,
+          rot: seat === 0 ? Math.PI : 0,
           pose: (i * 2 + unitN) % 3, unit: unit.id,
           leader: i === Math.min(2, b.u.models - 1) && b.u.models > 1,
         };
@@ -213,7 +217,7 @@ export function deployArmies(s: GameState, legion: ArmyList, swarm: ArmyList, mi
   // Nadie empieza encima de contenedores, búnker o barricadas: al hueco más cercano de su zona
   const mine = s.pieces.filter((p) => p.unit);
   const fixed = resolveOverlaps(s.pieces, mine.map((p) => ({ id: p.id, x: p.x, z: p.z })), {
-    zBand: (id) => { const p = mine.find((x) => x.id === id)!; return zoneBand(p.faction, BASE_RADIUS[p.model]); },   // al empezar, todos en su zona
+    zBand: (id) => { const p = mine.find((x) => x.id === id)!; return zoneBand(seatOf(s, p.faction), BASE_RADIUS[p.model]); },   // al empezar, todos en su zona
     blocked: (x, z, r) => onForbiddenTerrain(s.terrain, x, z, r + 0.05) !== null,
   });
   const at = new Map(fixed.map((m) => [m.id, m]));

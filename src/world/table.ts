@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { box, build, place } from "../models/lowpoly";
-import { BOARD, DEPLOY_DEPTH, FACTIONS } from "../core/state";
+import { BOARD, DEFAULT_PLAYERS, DEPLOY_DEPTH, Faction, FACTIONS } from "../core/state";
 
 // La mesa: tablero de madera, tapete de batalla de 60" × 44", rejilla, zonas de despliegue
 // y la sala alrededor. La superficie del tapete está en y = 0.
@@ -16,9 +16,22 @@ export class Table {
   private infiltration: THREE.Mesh[] = [];
 
   /** Muestra la zona de infiltración de cada bando (en el despliegue, si tiene infiltradores). */
-  showInfiltration(legion: boolean, swarm: boolean) {
-    if (this.infiltration[0]) this.infiltration[0].visible = legion;
-    if (this.infiltration[1]) this.infiltration[1].visible = swarm;
+  /** Zonas de infiltración de cada asiento (el 0, en z > 0). */
+  showInfiltration(seat0: boolean, seat1: boolean) {
+    if (this.infiltration[0]) this.infiltration[0].visible = seat0;
+    if (this.infiltration[1]) this.infiltration[1].visible = seat1;
+  }
+
+  private zones: THREE.Mesh[] = [];
+  private playersKey = "";
+  /** Tiñe las zonas de despliegue con el color de la facción de cada asiento. */
+  setPlayers(players: readonly [Faction, Faction]) {
+    const key = players.join("|");
+    if (key === this.playersKey) return;
+    this.playersKey = key;
+    players.forEach((f, i) => {
+      for (const m of [this.zones[i], this.infiltration[i]]) if (m) (m.material as THREE.MeshBasicMaterial).color.set(FACTIONS[f].color);
+    });
   }
   readonly mat: THREE.Mesh;
   readonly grid: THREE.Group;
@@ -77,11 +90,12 @@ export class Table {
       m.position.set(0, 0.006, z);
       return m;
     };
-    this.group.add(zone(FACTIONS.legion.color, BOARD.d / 2 - DEPLOY_DEPTH / 2));
-    this.group.add(zone(FACTIONS.swarm.color, -BOARD.d / 2 + DEPLOY_DEPTH / 2));
+    // Asiento 0 en z > 0 y asiento 1 en z < 0; el color, el de la facción de cada asiento (setPlayers)
+    this.zones = [zone(FACTIONS[DEFAULT_PLAYERS[0]].color, BOARD.d / 2 - DEPLOY_DEPTH / 2), zone(FACTIONS[DEFAULT_PLAYERS[1]].color, -BOARD.d / 2 + DEPLOY_DEPTH / 2)];
+    this.group.add(...this.zones);
     // Zona de los infiltradores (#103): de 6" de la línea central al borde de la zona, más tenue
     const depth = BOARD.d / 2 - DEPLOY_DEPTH - 6;
-    for (const [i, f, sign] of [[0, "legion", 1], [1, "swarm", -1]] as const) {
+    for (const [i, f, sign] of [[0, DEFAULT_PLAYERS[0], 1], [1, DEFAULT_PLAYERS[1], -1]] as const) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(BOARD.w, depth),
         new THREE.MeshBasicMaterial({ color: FACTIONS[f].color, transparent: true, opacity: 0.045, depthWrite: false }));
       m.rotation.x = -Math.PI / 2;

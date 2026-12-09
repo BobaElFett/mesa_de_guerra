@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FACTIONS, GameState, PLAYERS } from "../core/state";
+import { FACTIONS, GameState, factionAt, seatOf } from "../core/state";
 import { controller, OBJECTIVE_RADIUS, OBJECTIVE_RANGE } from "../rules/missions";
 import { insideTerrain } from "../rules/geometry";
 import { box, build, place } from "../models/lowpoly";
@@ -66,7 +66,7 @@ export class ObjectivesView {
         e.key = key;
       }
       const holder = controller(s, o);                    // 11.ª: el control decidido al acabar la última fase
-      const color = holder === null ? (e.relic ? RELIC : NEUTRAL) : FACTIONS[PLAYERS[holder]].color;
+      const color = holder === null ? (e.relic ? RELIC : NEUTRAL) : FACTIONS[factionAt(s, holder)].color;
       const cm = e.crystal.material as THREE.MeshStandardMaterial;
       cm.color.set(color); cm.emissive.set(color);
       (e.ring.material as THREE.MeshBasicMaterial).color.set(color);

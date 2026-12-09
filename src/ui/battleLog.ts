@@ -1,4 +1,4 @@
-import { FACTIONS, GameState, PLAYERS } from "../core/state";
+import { FACTIONS, GameState, factionAt, seatOf } from "../core/state";
 
 // Registro de la batalla (#53): lo que ha pasado, por rondas, con el color de cada bando.
 
@@ -34,7 +34,7 @@ export class BattleLog {
     let html = "", round = -1;
     for (const e of h) {
       if (e.turn !== round) { round = e.turn; html += `<h4>Ronda ${round}</h4>`; }
-      const color = FACTIONS[PLAYERS[e.player]].color;
+      const color = FACTIONS[factionAt(s, e.player)].color;
       html += `<div class="e ${e.kind}"><span class="dot" style="background:${color}"></span><span>${esc(e.text)}</span></div>`;
     }
     const body = $("log-body");

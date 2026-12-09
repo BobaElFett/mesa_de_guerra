@@ -1,4 +1,4 @@
-import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, GameState, Piece, PLAYERS, TerrainPiece } from "../core/state";
+import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, GameState, Piece, TerrainPiece, factionAt, seatOf, Faction } from "../core/state";
 import { DATASHEETS } from "./datasheets";
 import { disc, gap, insideTerrain } from "./geometry";
 import { note, unitName } from "./history";
@@ -90,7 +90,7 @@ export function inArea(s: GameState, area: string, unitId: string): boolean {
   }
   return areasOf(s, unitId).includes(area);
 }
-export const unitsInArea = (s: GameState, area: string, faction: "legion" | "swarm") =>
+export const unitsInArea = (s: GameState, area: string, faction: Faction) =>
   s.units.filter((u) => u.faction === faction && unitModels(s, u.id).length && inArea(s, area, u.id)).map((u) => u.id);
 
 /** ¿Tiene la unidad alguna miniatura a alcance de este objetivo? */
@@ -102,15 +102,15 @@ export function unitInRange(s: GameState, unitId: string, o: Objective): boolean
 export function unitControls(s: GameState, unitId: string, o: Objective): boolean {
   const u = s.units.find((x) => x.id === unitId);
   if (!u || u.shocked || DATASHEETS[u.datasheet].profile.OC <= 0) return false;
-  return controller(s, o) === PLAYERS.indexOf(u.faction) && unitInRange(s, unitId, o);
+  return controller(s, o) === seatOf(s, u.faction) && unitInRange(s, unitId, o);
 }
-/** Zona de despliegue de cada bando (la Legión en z > 0). */
-export function inDeployZone(faction: "legion" | "swarm", z: number): boolean {
+/** Zona de despliegue de cada asiento (el 0, en z > 0). */
+export function inDeployZone(seat: 0 | 1, z: number): boolean {
   const D = BOARD.d / 2;
-  return faction === "legion" ? z > D - DEPLOY_DEPTH : z < -D + DEPLOY_DEPTH;
+  return seat === 0 ? z > D - DEPLOY_DEPTH : z < -D + DEPLOY_DEPTH;
 }
-/** Territorio: la mitad de la mesa de cada bando. */
-export const inTerritory = (faction: "legion" | "swarm", z: number) => (faction === "legion" ? z > 0 : z < 0);
+/** Territorio: la mitad de la mesa de cada asiento. */
+export const inTerritory = (seat: 0 | 1, z: number) => (seat === 0 ? z > 0 : z < 0);
 
 const objs = (s: GameState) => (s.objectives ?? []).filter((o) => !o.relic);
 const isHome = (o: Objective, p: 0 | 1) => o.role === "home" && o.home === p;
@@ -153,10 +153,9 @@ export const ACTIONS: Record<ActionId, ActionDef> = {
     text: "Al momento: el área de escenografía en la que está (fuera de tu zona) o el objetivo a su alcance queda con trampa y pones un marcador.",
     distinct: "area", now: true,
     choices: (s, unitId, p) => {
-      const f = PLAYERS[p];
       const done = new Set(markers(s).filter((m) => m.player === p && m.kind === "trampa").map((m) => m.area));
       const areas = areasOf(s, unitId).map((id) => s.terrain.find((t) => t.id === id)!)
-        .filter((t) => !inDeployZone(f, t.z) && !done.has(t.id)).map((t) => ({ area: t.id, label: `${TERRAIN_NAME(t)}` }));
+        .filter((t) => !inDeployZone(p, t.z) && !done.has(t.id)).map((t) => ({ area: t.id, label: `${TERRAIN_NAME(t)}` }));
       const ob = reachable(s, unitId, p, (o) => !done.has(`obj:${o.id}`) && !areaWithObjective(s, o)).map((c) => ({ area: `obj:${c.objective}`, label: c.label }));
       return [...areas, ...ob];
     },
@@ -230,8 +229,8 @@ export const ACTIONS: Record<ActionId, ActionDef> = {
     text: "En un área de escenografía del territorio rival. Al acabar tu turno, si no hay enemigos en ella: hecha.",
     once: true,
     choices: (s, unitId, p) => areasOf(s, unitId).map((id) => s.terrain.find((t) => t.id === id)!)
-      .filter((t) => inTerritory(PLAYERS[1 - p], t.z)).map((t) => ({ area: t.id, label: TERRAIN_NAME(t) })),
-    completes: (s, run) => inArea(s, run.area!, run.unit) && !unitsInArea(s, run.area!, PLAYERS[1 - run.player]).length,
+      .filter((t) => inTerritory((1 - p) as 0 | 1, t.z)).map((t) => ({ area: t.id, label: TERRAIN_NAME(t) })),
+    completes: (s, run) => inArea(s, run.area!, run.unit) && !unitsInArea(s, run.area!, factionAt(s, 1 - run.player)).length,
   },
   sabotaje: {
     name: "Sabotaje",
@@ -272,7 +271,7 @@ export function areaIsObjective(s: GameState, area: string): boolean {
 function sweep(s: GameState, p: 0 | 1) {
   const ms = markers(s);
   if (ms.length <= 1) return;
-  const mine = PLAYERS[p], theirs = PLAYERS[1 - p];
+  const mine = factionAt(s, p), theirs = factionAt(s, 1 - p);
   const own = ms.filter((m) => m.player === p && m.kind === "localizar");
   const pool = own.length > 1 ? own : ms.filter((m) => m.player !== p).length > 1 ? ms.filter((m) => m.player !== p) : ms;
   // Lo bueno de un marcador: unidades propias en su área y ninguna enemiga; se quita el peor
@@ -286,7 +285,7 @@ function sweep(s: GameState, p: 0 | 1) {
   if (s.turnLog.swept === undefined) s.turnLog.swept = [];
   s.turnLog.swept.push(p);
 }
-function nearest(s: GameState, m: OpMarker, f: "legion" | "swarm") {
+function nearest(s: GameState, m: OpMarker, f: Faction) {
   const d = s.pieces.filter((q) => q.faction === f && q.unit).map((q) => Math.hypot(q.x - m.x, q.z - m.z));
   return d.length ? Math.min(...d) : 99;
 }
@@ -302,7 +301,7 @@ export const performing = (s: GameState, unitId: string) =>
 export function actionBlocked(s: GameState, unitId: string, id: ActionId): string | null {
   const u = s.units.find((x) => x.id === unitId);
   if (!u) return "Unidad desconocida.";
-  const p = PLAYERS.indexOf(u.faction) as 0 | 1;
+  const p = seatOf(s, u.faction) as 0 | 1;
   if (!s.rulesMode || s.gameOver) return "Solo en modo reglas.";
   if (p !== s.active) return "No es su turno.";
   if (s.phase !== "disparo") return "Las acciones se empiezan en la fase de disparo.";
@@ -325,7 +324,7 @@ export function actionBlocked(s: GameState, unitId: string, id: ActionId): strin
 /** Opciones que puede elegir ahora (sin las que ya usa otra unidad en esta fase, si deben ser distintas). */
 export function actionChoices(s: GameState, unitId: string, id: ActionId): ActionChoice[] {
   const u = s.units.find((x) => x.id === unitId)!;
-  const p = PLAYERS.indexOf(u.faction) as 0 | 1;
+  const p = seatOf(s, u.faction) as 0 | 1;
   const def = ACTIONS[id];
   const used = runs(s).filter((r) => r.id === id && r.player === p);
   return def.choices(s, unitId, p).filter((c) =>
@@ -339,7 +338,7 @@ export function startAction(s: GameState, unitId: string, id: ActionId, choice?:
   const opts = actionChoices(s, unitId, id);
   const c = opts.find((o) => (!choice?.objective || o.objective === choice.objective) && (!choice?.area || o.area === choice.area) && (!choice?.target || o.target === choice.target)) ?? (choice ? undefined : opts[0]);
   if (!c) return false;
-  const p = PLAYERS.indexOf(s.units.find((x) => x.id === unitId)!.faction) as 0 | 1;
+  const p = seatOf(s, s.units.find((x) => x.id === unitId)!.faction) as 0 | 1;
   const run: ActionRun = { unit: unitId, id, objective: c.objective, area: c.area, target: c.target, state: "curso", player: p };
   s.turnLog.actions = [...runs(s), run];
   const mainstay = formation(s, unitId).some((x) => DATASHEETS[s.units.find((y) => y.id === x)!.datasheet].abilities.includes("pilar"));
@@ -377,9 +376,8 @@ export const completed = (s: GameState, p: 0 | 1, id: ActionId) => runs(s).filte
 
 /** Localizar y negar: al empezar la batalla, marcadores en 5 áreas fuera de tu zona (las más cercanas a ella). */
 export function placeLocateMarkers(s: GameState, p: 0 | 1) {
-  const f = PLAYERS[p];
-  const homeZ = f === "legion" ? BOARD.d / 2 : -BOARD.d / 2;
-  const areas = terrainAreas(s).filter((t) => !inDeployZone(f, t.z)).sort((a, b) => Math.abs(a.z - homeZ) - Math.abs(b.z - homeZ)).slice(0, 5);
+  const homeZ = p === 0 ? BOARD.d / 2 : -BOARD.d / 2;
+  const areas = terrainAreas(s).filter((t) => !inDeployZone(p, t.z)).sort((a, b) => Math.abs(a.z - homeZ) - Math.abs(b.z - homeZ)).slice(0, 5);
   for (const t of areas) placeMarker(s, { player: p, kind: "localizar", x: t.x + (p === 0 ? 0.8 : -0.8), z: t.z, area: t.id });
   if (areas.length) note(s, "pv", `Localizar y negar: ${areas.length} marcadores en ${areas.map((t) => TERRAIN_NAME(t)).join(", ")}`, p);
 }

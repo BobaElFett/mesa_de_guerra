@@ -49,7 +49,7 @@ test("recolocar: lo soltado fuera de la zona vuelve a ella y sin solapes", () =>
   const r = checkDeploy(s, legs.map((p) => ({ id: p.id, x: 0, z: 0 })));
   assert.equal(r.rejected.length, 0);
   assert.ok(r.message);
-  const [lo, hi] = zoneBand("legion", BASE_RADIUS.legionario);
+  const [lo, hi] = zoneBand(0, BASE_RADIUS.legionario);
   for (const m of r.moves) assert.ok(m.z >= lo - 1e-6 && m.z <= hi + 1e-6, `${m.id} z=${m.z}`);
   const moved = new Set(r.moves.map((m) => m.id));
   const all = [...s.pieces.filter((p) => !moved.has(p.id)), ...r.moves.map((m) => ({ ...s.pieces.find((p) => p.id === m.id)!, x: m.x, z: m.z }))];
@@ -63,7 +63,7 @@ test("el Enjambre se queda en su propia franja", () => {
   const s = deployed().state;
   const g = s.pieces.find((p) => p.model === "garra")!;
   const r = checkDeploy(s, [{ id: g.id, x: 5, z: 20 }]);
-  const [lo, hi] = zoneBand("swarm", BASE_RADIUS.garra);
+  const [lo, hi] = zoneBand(1, BASE_RADIUS.garra);
   assert.ok(r.moves[0].z >= lo && r.moves[0].z <= hi);
   assert.ok(hi < 0);
 });

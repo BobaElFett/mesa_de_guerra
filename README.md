@@ -5,7 +5,7 @@ la **Legión Astral** (super soldados con servoarmadura) contra **El Enjambre** 
 Se juega como en una mesa de verdad (mover, medir y tirar dados) o con el **modo reglas**, que guía las fases y resuelve las tiradas.
 Three.js + TypeScript, compilado con esbuild a un único `dist/index.html`.
 
-Versión **0.72**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
+Versión **0.73**. Lo nuevo de cada versión está en [CHANGELOG.md](CHANGELOG.md); el plan, en el documento *Mesa de Guerra — Roadmap y plan de desarrollo*.
 
 ## Jugar
 Abre `dist/index.html` con doble clic (Chrome, Edge o Firefox). No hace falta servidor ni conexión.
@@ -105,6 +105,8 @@ En la consola del navegador, `mesa` da acceso al bus de órdenes, la cámara y l
 1. **Estado separado del dibujo.** `GameState` (core/state.ts) es JSON puro; la vista solo lo lee.
 2. **Todo cambio es una orden.** `applyCommand` (core/commands.ts) es una función pura; `CommandBus` guarda las órdenes, reconstruye el estado al deshacer y da la repetición. En línea se envían las órdenes, no el estado.
 3. **Azar con semilla dentro del estado** (core/rng.ts): las mismas órdenes dan siempre la misma partida.
+
+Las facciones se registran en `src/core/state.ts` (`FACTIONS`), y cada partida dice qué facción lleva cada jugador (`s.players`). Para añadir una facción, ver [docs/FACCIONES.md](docs/FACCIONES.md).
 
 ## Estructura
 ```

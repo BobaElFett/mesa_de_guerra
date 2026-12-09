@@ -2,7 +2,7 @@ import { adjustingArrival, checkArrivalAdjust } from "../rules/reserves";
 import { runtime, settings } from "../ai/settings";
 import { formation, formationModels } from "../rules/leaders";
 import { CommandBus, PieceMove } from "../core/commands";
-import { FACTIONS, PLAYERS } from "../core/state";
+import { FACTIONS, factionAt, seatOf, factionDefAt } from "../core/state";
 import { PHASE_INFO } from "../rules/turn";
 import { checkDeploy, pieceBand, redeployBlocked } from "../rules/deployment";
 import { BASE_RADIUS } from "../core/state";
@@ -51,16 +51,16 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
           }
           if ([...units].some((u) => u && d.done.includes(u))) return "Esa unidad ya está desplegada.";
           if (d.next === null) return "Ya está todo desplegado: pulsa «Empezar partida».";
-          if ([...factions][0] !== PLAYERS[d.next]) return `Le toca desplegar ${d.next === 0 ? "a la Legión Astral" : "al Enjambre"}.`;
+          if ([...factions][0] !== factionAt(s, d.next)) return `Le toca desplegar ${factionDefAt(s, d.next).to}.`;
           if (units.size > 1) return "Coloca las unidades de una en una.";
         }
         return null;
       }
       if (runtime.online && runtime.localSide) {
         if (minis.some((id) => view.pieceOf(id)!.faction !== runtime.localSide)) return "Esas miniaturas son de tu rival.";
-        if (PLAYERS[s.active] !== runtime.localSide) return "Es el turno de tu rival.";
+        if (factionAt(s, s.active) !== runtime.localSide) return "Es el turno de tu rival.";
       }
-      if (!runtime.online && settings.aiSide && !runtime.aiPaused && PLAYERS[s.active] === settings.aiSide) return "Es el turno de la IA (Pausar IA para moverla a mano).";
+      if (!runtime.online && settings.aiSide && !runtime.aiPaused && factionAt(s, s.active) === settings.aiSide) return "Es el turno de la IA (Pausar IA para moverla a mano).";
       if (s.phase === "disparo" && wingedIds(minis)) {
         const us = new Set(minis.map((id) => unitOf(id)));
         return us.size > 1 ? "Mueve las unidades de una en una." : null;
@@ -70,7 +70,7 @@ export function createRulesGate(bus: CommandBus, view: PiecesView, notify: (msg:
       if (units.size > 1) return "Mueve las unidades de una en una.";
       const u = [...units][0]!;
       const unit = s.units.find((x) => x.id === u)!;
-      if (unit.faction !== PLAYERS[s.active]) return `Es el turno ${FACTIONS[PLAYERS[s.active]].of}.`;
+      if (unit.faction !== factionAt(s, s.active)) return `Es el turno ${FACTIONS[factionAt(s, s.active)].of}.`;
       if (!s.turnLog.moves[u]) {
         if (formation(s, u).some((id) => isEngaged(s, id))) return "Unidad trabada: elige Retirarse en su panel (o déjala quieta).";
         bus.dispatch({ type: "declareMove", unit: u, kind: "normal" });   // mover sin más = movimiento normal

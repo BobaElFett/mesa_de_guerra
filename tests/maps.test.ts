@@ -37,7 +37,7 @@ test("despliegue de la IA: en su zona, sin solapes ni encima de escenografía", 
     }
     const s = bus.state;
     for (const p of s.pieces) {
-      const [lo, hi] = zoneBand(p.faction, BASE_RADIUS[p.model]);
+      const [lo, hi] = zoneBand(p.faction === "legion" ? 0 : 1, BASE_RADIUS[p.model]);
       assert.ok(p.z >= lo - 1e-6 && p.z <= hi + 1e-6, `${p.id} fuera de su zona`);
       assert.ok(!onForbiddenTerrain(s.terrain, p.x, p.z, BASE_RADIUS[p.model]), `${p.id} encima de escenografía`);
     }

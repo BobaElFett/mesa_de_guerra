@@ -1,7 +1,7 @@
 import { rollDice } from "../core/rng";
 import { LAST_ARRIVAL_ROUND, loseLateReserves } from "./reserves";
 import { note } from "./history";
-import { firstPlayer, GameState, PLAYERS, secondPlayer } from "../core/state";
+import { firstPlayer, GameState, secondPlayer, factionAt, seatOf, factionDefAt } from "../core/state";
 import { DATASHEETS } from "./datasheets";
 import { runMoraleTests } from "./morale";
 import { determineControl, scoreObjectives, updateSecured } from "./missions";
@@ -41,7 +41,7 @@ export function transhumanStrategist(s: GameState) {
     if (!u.warlord || !DATASHEETS[u.datasheet].abilities.includes("estratega")) continue;
     const alive = s.pieces.some((p) => p.unit === u.id) || (s.reserves ?? []).some((p) => p.unit === u.id);
     if (!alive) continue;
-    const me = PLAYERS.indexOf(u.faction) as 0 | 1;
+    const me = seatOf(s, u.faction) as 0 | 1;
     s.cp = [...s.cp] as [number, number];
     s.cp[me] += 1;
     note(s, "turno", `Estratega transhumano: ${DATASHEETS[u.datasheet].name}, señor de la guerra, da 1 PM`, me);
@@ -54,7 +54,7 @@ function enterCommand(s: GameState) {
   s.turnLog = { moves: {}, origins: {} };
   primaryStartTurn(s);
   if (s.rulesMode && s.active === firstPlayer(s)) transhumanStrategist(s);   // empieza la ronda
-  if (s.rulesMode) note(s, "turno", `Ronda ${s.turn}: turno ${s.active === 0 ? "de la Legión Astral" : "del Enjambre"} (PM ${s.cp[s.active]})`);
+  if (s.rulesMode) note(s, "turno", `Ronda ${s.turn}: turno ${factionDefAt(s, s.active).of} (PM ${s.cp[s.active]})`);
   if (s.rulesMode) healLedSquads(s);
   if (s.rulesMode) runMoraleTests(s);
   if (s.rulesMode) { selectDoctrine(s); adaptiveBiology(s); if (s.active === 1) s.unitAdaptations = {}; }
@@ -117,7 +117,7 @@ function rollFirstTurn(s: GameState) {
     s.rolls.push({ player: 0, turn: 0, sides: 6, results: [a] }, { player: 1, turn: 0, sides: 6, results: [b] });
     if (a === b) continue;
     s.first = a > b ? 0 : 1;
-    note(s, "turno", `Tirada para el primer turno: Legión ${a}, Enjambre ${b}. Empieza ${a > b ? "la Legión Astral" : "el Enjambre"}`, s.first);
+    note(s, "turno", `Tirada para el primer turno: ${factionDefAt(s, 0).short} ${a}, ${factionDefAt(s, 1).short} ${b}. Empieza ${factionDefAt(s, a > b ? 0 : 1).the}`, s.first);
     return;
   }
   s.first = 0;
@@ -128,7 +128,7 @@ function startBattle(s: GameState) {
   delete s.deploy; delete s.roleChoice;
   if (s.rulesMode && s.firstTurnRoll) rollFirstTurn(s);
   const f = firstPlayer(s);
-  if (s.rulesMode) note(s, "turno", `Empieza la batalla. Ronda 1: turno ${f === 0 ? "de la Legión Astral" : "del Enjambre"}`, f);
+  if (s.rulesMode) note(s, "turno", `Empieza la batalla. Ronda 1: turno ${factionDefAt(s, f).of}`, f);
   s.turn = 1;
   s.active = f;
   s.phase = "mando";

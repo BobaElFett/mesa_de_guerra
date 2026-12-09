@@ -11,7 +11,7 @@ import { pickDiscard, secondaryPositionScore } from "./secondaryAi";
 import { discardBlocked, SECONDARIES } from "../rules/secondaries";
 import { reactionOptions, ReactionOption } from "../rules/reactions";
 import { CommandBus, PieceMove } from "../core/commands";
-import { BASE_RADIUS, BOARD, Faction, GameState, Piece, PLAYERS, TERRAIN, TerrainPiece } from "../core/state";
+import { BASE_RADIUS, BOARD, Faction, GameState, Piece, TERRAIN, TerrainPiece, factionAt, seatOf, opponentOf } from "../core/state";
 import { DATASHEETS, hasAbility, WEAPONS } from "../rules/datasheets";
 import { allowance, checkMove, crossesEnemy, flies, FLY_PENALTY, isEngaged, movedSoFar, unitModels } from "../rules/movement";
 import { heavyStill, shootingOptions } from "../rules/shooting";
@@ -80,7 +80,7 @@ export function roleOf(s: GameState, unitId: string): Role {
   return power(true) > power(false) * 1.6 ? "melee" : "shooter";
 }
 
-const mine = (s: GameState) => PLAYERS[s.active];
+const mine = (s: GameState) => factionAt(s, s.active);
 const nameOf = (s: GameState, id: string) => DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].name;
 
 let lastAction = "";
@@ -192,7 +192,7 @@ function scorePosition(s: GameState, unitId: string, dx: number, dz: number, kin
   }, 0);
   const objs = s.objectives ?? [];
   const exclude = new Set(group);
-  const me = PLAYERS.indexOf(f) as 0 | 1;
+  const me = seatOf(s, f) as 0 | 1;
   // Reliquia (#64): recogerla (a 1"), ir a por quien la lleve o, si la llevamos, no arriesgarla
   const relic = objs.find((o) => o.relic);
   if (relic) {
@@ -338,7 +338,7 @@ export function assignObjectives(s: GameState, f: Faction): Map<string, string> 
   if (!objs.length || !s.mission) return out;
   const start = (p: Piece) => s.turnLog.origins[p.id] ?? [p.x, p.z];
   const units = heads(s, f).filter((u) => !u.shocked);
-  const me = PLAYERS.indexOf(f) as 0 | 1;
+  const me = seatOf(s, f) as 0 | 1;
   const capCount = Math.ceil(Math.max(...objs.map((o) => o.vp)) > 0 ? (MISSION_CAP(s) / Math.max(...objs.map((o) => o.vp))) : objs.length);
   const want = Math.min(objs.length, capCount + 1, Math.max(1, units.length - 1));
   const pairs: { u: string; o: string; cost: number }[] = [];
@@ -620,7 +620,7 @@ function shootStep(bus: CommandBus, W: Weights): boolean {
   if (!picks.length) for (const u of s.units.filter((x) => x.faction === f && !wingedBlocked(s, x.id))) {
     const ms = unitModels(s, u.id);
     const cx = ms.reduce((a, p) => a + p.x, 0) / ms.length, cz = ms.reduce((a, p) => a + p.z, 0) / ms.length;
-    const me = PLAYERS.indexOf(f) as 0 | 1;
+    const me = seatOf(s, f) as 0 | 1;
     const goal = (s.objectives ?? []).filter((o) => objectiveStatus(s, o).holder !== me)
       .sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz))[0];
     if (!goal || Math.hypot(goal.x - cx, goal.z - cz) < 3) continue;
@@ -650,7 +650,7 @@ function shootStep(bus: CommandBus, W: Weights): boolean {
 /** Lo que se pierde si la unidad deja un objetivo que sin ella ya no se controla (y el enemigo no está en él). */
 function leavingPenalty(s: GameState, unitId: string, targetId: string): number {
   const f = s.units.find((x) => x.id === unitId)!.faction;
-  const me = PLAYERS.indexOf(f) as 0 | 1;
+  const me = seatOf(s, f) as 0 | 1;
   const ex = new Set(formation(s, unitId));
   const tModels = s.pieces.filter((p) => p.unit === targetId);
   let pen = 0;
@@ -720,9 +720,9 @@ export function fightStep(bus: CommandBus, f: Faction, level: AiLevel = "normal"
   if (!best) return false;
   const W = level === "facil" ? null : WEIGHTS[level];
   // Oleada adrenal (Enjambre, 2 PM) / Poder de los ángeles (Legión, si ha cargado) o Desafío épico
-  if (W && W.strats && s.cp[PLAYERS.indexOf(f)] > W.cpReserve && best.value >= 20) {
+  if (W && W.strats && s.cp[seatOf(s, f)] > W.cpReserve && best.value >= 20) {
     const charged = !!s.turnLog.charges?.[best.unit]?.success;
-    if (f === "swarm" && s.cp[1] >= 2 + W.cpReserve && best.value >= 35 && !stratBlocked(s, "oleadaAdrenal", best.unit))
+    if (f === "swarm" && s.cp[seatOf(s, f)] >= 2 + W.cpReserve && best.value >= 35 && !stratBlocked(s, "oleadaAdrenal", best.unit))
       bus.dispatch({ type: "stratagem", id: "oleadaAdrenal", unit: best.unit });
     else if (f === "legion" && charged && !stratBlocked(s, "poderAngeles", best.unit))
       bus.dispatch({ type: "stratagem", id: "poderAngeles", unit: best.unit });
@@ -884,7 +884,7 @@ export function aiPlayPhase(bus: CommandBus, level: AiLevel, other: AiLevel = le
   };
   if (level === "facil" && s.phase !== "combate") { simplePhase(bus); reactAfter(); return; }
   if (s.phase === "combate") {
-    const act = mine(s), opp: Faction = act === "legion" ? "swarm" : "legion";
+    const act = mine(s), opp: Faction = opponentOf(s, act);
     let side: Faction = opp;
     for (let guard = 0; guard < 60; guard++) {
       if (!midReact()) return;

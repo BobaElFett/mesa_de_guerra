@@ -1,7 +1,7 @@
 import { aiDeploy, aiDeployNext } from "./deploy";
 import { unitName } from "../rules/history";
 import { CommandBus } from "../core/commands";
-import { Faction, GameState, PLAYERS } from "../core/state";
+import { Faction, GameState, factionAt, seatOf, opponentOf } from "../core/state";
 import { fightPicker } from "../rules/melee";
 import { aiIngress, aiLastAction, aiLastActor, aiPlayPhase, aiReactionChoice, aiStep, canFight, fightStep } from "./tactics";
 import { STRATAGEMS } from "../rules/stratagems";
@@ -27,18 +27,18 @@ export class AiController {
   get side(): Faction | null {
     if (runtime.online) return null;
     // Modo espectador (#67): la IA lleva siempre al bando activo
-    return runtime.spectate ? PLAYERS[this.bus.state.active] : settings.aiSide;
+    return runtime.spectate ? factionAt(this.bus.state, this.bus.state.active) : settings.aiSide;
   }
 
   /** ¿Le toca jugar a la IA ahora (y por tanto el jugador no debería tocar)? */
   isAiTurn(s: GameState = this.bus.state): boolean {
-    return !!this.side && s.rulesMode && !s.gameOver && s.phase !== "despliegue" && PLAYERS[s.active] === this.side;
+    return !!this.side && s.rulesMode && !s.gameOver && s.phase !== "despliegue" && factionAt(s, s.active) === this.side;
   }
 
   /** En combate: ¿le toca golpear a la IA según la alternancia? */
   private aiFightTurn(s: GameState): boolean {
-    const ai = this.side!, human: Faction = ai === "legion" ? "swarm" : "legion";
-    if (runtime.spectate) return canFight(s, "legion") || canFight(s, "swarm");
+    const ai = this.side!, human: Faction = opponentOf(s, ai);
+    if (runtime.spectate) return canFight(s, factionAt(s, 0)) || canFight(s, factionAt(s, 1));
     void human;
     return canFight(s, ai);   // fightOptions ya respeta a quién le toca elegir (11.ª)
   }
@@ -46,7 +46,7 @@ export class AiController {
   /** Espectador: quién golpea ahora (cargas pendientes primero; luego se alternan). */
   private fighter(s: GameState): Faction {
     const p = fightPicker(s);
-    return p === null ? PLAYERS[s.active] : PLAYERS[p];
+    return p === null ? factionAt(s, s.active) : factionAt(s, p);
   }
 
   /** Antes de que el jugador pase de fase: que la IA acabe sus combates pendientes. */
@@ -77,7 +77,7 @@ export class AiController {
       const d = s.deploy;
       if (s.roleChoice !== undefined) {
         // Quien gana la tirada: la IA ataca (despliega después, viendo dónde pone el rival cada unidad)
-        if (!this.paused && (runtime.spectate || PLAYERS[s.roleChoice] === side)) {
+        if (!this.paused && (runtime.spectate || factionAt(s, s.roleChoice) === side)) {
           this.wait -= dt * 1000;
           if (this.wait > 0) return;
           this.bus.dispatch({ type: "chooseRole", attack: true });
@@ -87,7 +87,7 @@ export class AiController {
         this.onStatus(null);
         return;
       }
-      const mine = d.next !== null && (runtime.spectate || PLAYERS[d.next] === side);
+      const mine = d.next !== null && (runtime.spectate || factionAt(s, d.next) === side);
       if (this.paused) { this.onStatus(`IA ${AI_LEVEL_NAME[settings.aiLevel]} en pausa`); return; }
       if (d.next === null) {
         this.onStatus(null);
@@ -98,7 +98,7 @@ export class AiController {
       if (!mine) { this.onStatus(null); return; }
       this.wait -= dt * 1000;
       if (this.wait > 0) { this.onStatus("La IA despliega…"); return; }
-      const next = aiDeployNext(s, PLAYERS[d.next]);
+      const next = aiDeployNext(s, factionAt(s, d.next));
       if (!next) return;
       if (next.moves.length) this.bus.dispatch({ type: "moveMany", moves: next.moves });
       this.bus.dispatch({ type: "deployUnit", unit: next.unit });
@@ -120,7 +120,7 @@ export class AiController {
     }
     if (s.phase !== "despliegue") this.deployed = false;
     if (!side || !s.rulesMode || s.gameOver) { this.onStatus(null); return; }
-    const aiTurn = PLAYERS[s.active] === side;
+    const aiTurn = factionAt(s, s.active) === side;
     const name = `IA ${AI_LEVEL_NAME[settings.aiLevel]}`;
     if (this.paused) { this.onStatus(`${name} en pausa`); return; }
     if (this.busy()) { this.wait = Math.max(this.wait, 250); return; }
@@ -136,7 +136,7 @@ export class AiController {
     // Ventana de reacción (11.ª): decide la IA si es ella la que no juega; si no, espera al jugador
     const r = s.reaction;
     if (r) {
-      if (runtime.spectate || PLAYERS[r.player] === side) {
+      if (runtime.spectate || factionAt(s, r.player) === side) {
         const o = aiReactionChoice(s, settings.aiLevel);
         this.bus.dispatch(o ? { type: "react", id: o.id, unit: o.unit, target: o.target } : { type: "react" });
         if (o) this.onAction(`${STRATAGEMS[o.id].name} en el turno del rival`);
@@ -153,7 +153,7 @@ export class AiController {
         return;
       }
       if (!aiTurn) { this.onStatus(null); return; }
-      const human: Faction = side === "legion" ? "swarm" : "legion";
+      const human: Faction = opponentOf(s, side);
       if (canFight(s, human)) { this.onStatus("Te toca combatir con tus unidades trabadas"); return; }
       this.bus.dispatch({ type: "nextPhase" });
       this.wait = STEP_MS;

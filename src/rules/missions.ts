@@ -4,7 +4,7 @@ import { onUnitDestroyed } from "./primaries";
 import { ledBy } from "./leaders";
 import { unitCost } from "./datasheets";
 import { note } from "./history";
-import { BASE_RADIUS, Faction, GameState, PLAYERS } from "../core/state";
+import { BASE_RADIUS, Faction, GameState, factionAt, seatOf, FACTIONS } from "../core/state";
 import { DATASHEETS, unitPoints } from "./datasheets";
 import { gap } from "./geometry";
 
@@ -197,7 +197,7 @@ export function objectiveStatus(s: GameState, o: Objective): { oc: [number, numb
   if (o.relic) {
     // La reliquia es de quien la lleva; tirada en el suelo, de nadie
     const u = o.carrier ? s.units.find((x) => x.id === o.carrier) : null;
-    return { oc, holder: u ? (PLAYERS.indexOf(u.faction) as 0 | 1) : null };
+    return { oc, holder: u ? (seatOf(s, u.faction) as 0 | 1) : null };
   }
   const marker = { x: o.x, z: o.z, r: OBJECTIVE_RADIUS };
   const banner = new Map<string, boolean>();
@@ -207,7 +207,7 @@ export function objectiveStatus(s: GameState, o: Objective): { oc: [number, numb
     if (!u || u.shocked) continue;
     if (gap({ x: p.x, z: p.z, r: BASE_RADIUS[p.model] }, marker) > OBJECTIVE_RANGE + 1e-6) continue;
     if (!banner.has(u.id)) banner.set(u.id, ledBy(s, u.id, "estandarte"));   // Honor de la compañía (11.ª)
-    oc[PLAYERS.indexOf(p.faction)] += DATASHEETS[u.datasheet].profile.OC + (banner.get(u.id) ? 1 : 0) + (u.enhancement === "estandarte" ? 1 : 0);
+    oc[seatOf(s, p.faction)] += DATASHEETS[u.datasheet].profile.OC + (banner.get(u.id) ? 1 : 0) + (u.enhancement === "estandarte" ? 1 : 0);
   }
   let holder: 0 | 1 | null = oc[0] > oc[1] ? 0 : oc[1] > oc[0] ? 1 : null;
   if (holder === null && o.secured !== undefined) holder = o.secured;   // asegurado (Alzar el estandarte)
@@ -232,7 +232,7 @@ export function updateSecured(s: GameState, raise: boolean) {
     if (o.secured !== undefined && st.oc[1 - o.secured] > st.oc[o.secured]) delete o.secured;
     if (!raise) continue;
     const marker = { x: o.x, z: o.z, r: OBJECTIVE_RADIUS };
-    const banner = s.units.some((u) => u.faction === PLAYERS[s.active] && ledBy(s, u.id, "alzarEstandarte")
+    const banner = s.units.some((u) => u.faction === factionAt(s, s.active) && ledBy(s, u.id, "alzarEstandarte")
       && s.pieces.some((p) => p.unit === u.id && gap({ x: p.x, z: p.z, r: BASE_RADIUS[p.model] }, marker) <= OBJECTIVE_RANGE + 1e-6));
     if (banner && st.holder === s.active && o.secured !== s.active) {
       o.secured = s.active;
@@ -256,7 +256,7 @@ export function determineControl(s: GameState) {
     if (o.secured !== undefined && oc[1 - o.secured] > oc[o.secured]) delete o.secured;
     const before = o.ctrl ?? null;
     o.ctrl = oc[0] > oc[1] ? 0 : oc[1] > oc[0] ? 1 : (o.secured ?? null);
-    if (o.ctrl !== before && o.ctrl !== null) note(s, "pv", `${PLAYERS[o.ctrl] === "legion" ? "La Legión" : "El Enjambre"} toma ${o.name}`, o.ctrl);
+    if (o.ctrl !== before && o.ctrl !== null) note(s, "pv", `${FACTIONS[factionAt(s, o.ctrl)].name} toma ${o.name}`, o.ctrl);
     else if (o.ctrl !== before) note(s, "pv", `${o.name} queda sin control`);
   }
 }

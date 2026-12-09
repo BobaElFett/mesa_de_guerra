@@ -2,7 +2,7 @@ import { psychicBlocked, psychicTargets } from "../rules/psychic";
 import { arriveStep } from "./arrival";
 import { formation, formationModels, partnerOf } from "../rules/leaders";
 import { CommandBus, PieceMove } from "../core/commands";
-import { GameState, Piece, PLAYERS } from "../core/state";
+import { GameState, Piece, factionAt, seatOf, Faction } from "../core/state";
 import { DATASHEETS, hasAbility, WEAPONS, pieceW } from "../rules/datasheets";
 import { disc, gap } from "../rules/geometry";
 import { allowance, checkMove, isEngaged, unitModels, enemyModels } from "../rules/movement";
@@ -12,7 +12,7 @@ import { chargeOptions, fightOptions } from "../rules/melee";
 // Bot sencillo: juega la fase en curso con las mismas órdenes que un jugador.
 // No es la IA de la fase 4; sirve para partidas de prueba y para encontrar fallos de reglas.
 
-const ownUnits = (s: GameState) => s.units.filter((u) => u.faction === PLAYERS[s.active] && unitModels(s, u.id).length);
+const ownUnits = (s: GameState) => s.units.filter((u) => u.faction === factionAt(s, s.active) && unitModels(s, u.id).length);
 
 /** ¿Lleva la unidad armas pesadas? (prefiere no moverse y no cargar) */
 function heavy(s: GameState, unitId: string): boolean {
@@ -106,7 +106,7 @@ function fightPhase(bus: CommandBus) {
     const s = bus.state;
     const ready = s.units.filter((u) => unitModels(s, u.id).length && !fightOptions(s, u.id).blocked);
     if (!ready.length) return;
-    const mine = ready.filter((u) => u.faction === PLAYERS[side]);
+    const mine = ready.filter((u) => u.faction === factionAt(s, side));
     const u = (mine.length ? mine : ready)[0];
     bus.dispatch({ type: "fight", unit: u.id, target: fightOptions(s, u.id).targets[0].unit }); reactHook(bus);
     side = side === 0 ? 1 : 0;
@@ -125,7 +125,7 @@ export function playPhase(bus: CommandBus) {
 }
 
 /** Puntos que le quedan a un bando (proporcional a las miniaturas vivas de cada unidad). */
-export function survivingPoints(s: GameState, faction: "legion" | "swarm"): number {
+export function survivingPoints(s: GameState, faction: Faction): number {
   let n = 0;
   for (const u of s.units) if (u.faction === faction) {
     const ds = DATASHEETS[u.datasheet];

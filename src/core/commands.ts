@@ -20,7 +20,7 @@ import { attackTarget, shootingOptions } from "../rules/shooting";
 import { fightOptions, unfought } from "../rules/melee";
 import { AdaptationId, DoctrineId, setAcumen, setAdaptation, setDoctrine } from "../rules/detachments";
 import { formation } from "../rules/leaders";
-import { GameState, BOARD, cloneState, createInitialState, TerrainKind, TerrainPiece, TERRAIN, PLAYERS } from "./state";
+import { Faction, GameState, BOARD, cloneState, createInitialState, TerrainKind, TerrainPiece, TERRAIN, factionAt, seatOf } from "./state";
 import { rollDice } from "./rng";
 import { advancePhase, endTurn } from "../rules/turn";
 import type { MoveKind } from "../rules/movement";
@@ -45,7 +45,12 @@ export type Command =
   /** Sustituye la escenografía por un mapa entero (#51). */
   | { type: "setTerrain"; pieces: TerrainPiece[] }
   /** Sustituye los ejércitos por dos listas desplegadas en sus zonas. */
-  | { type: "setArmies"; legion: ArmyList; swarm: ArmyList; mission?: MissionId; dispositions?: [ForceDisposition | null, ForceDisposition | null]; conditions?: "noche" | "tormenta"; campaign?: number; secondaries?: boolean; firstTurn?: "tirada"; deployment?: "alterno" }
+  /**
+   * Ejércitos de la partida. `legion` es la lista del asiento 0 y `swarm` la del asiento 1 (los nombres
+   * vienen de cuando solo había dos facciones); `players` dice qué facción lleva cada asiento
+   * (por defecto, Legión y Enjambre).
+   */
+  | { type: "setArmies"; legion: ArmyList; swarm: ArmyList; players?: [Faction, Faction]; mission?: MissionId; dispositions?: [ForceDisposition | null, ForceDisposition | null]; conditions?: "noche" | "tormenta"; campaign?: number; secondaries?: boolean; firstTurn?: "tirada"; deployment?: "alterno" }
   /** Objetivos secundarios (#97): descartar una orden de la mano por 1 PM. */
   | { type: "startAction"; unit: string; action: ActionId; objective?: string; area?: string; target?: string }
   | { type: "discardSecondary"; id: SecondaryId }
@@ -205,7 +210,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
       break;
     }
     case "setArmies": {
-      deployArmies(s, cmd.legion, cmd.swarm, cmd.mission);
+      deployArmies(s, cmd.legion, cmd.swarm, cmd.mission, cmd.players);
       delete s.homers; delete s.redeploy; delete s.pheromoneRound; delete s.doctrine; delete s.doctrineUses; delete s.doctrineTurn; delete s.unitDoctrines; delete s.adaptation; delete s.unitAdaptations;
       if (s.mission === "disposicion") setupDispositions(s, cmd.dispositions);
       if (cmd.conditions) s.conditions = cmd.conditions; else delete s.conditions;
@@ -225,7 +230,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     case "startAction": {
       // Solo la acción de su primaria
       const u = s.units.find((x) => x.id === cmd.unit);
-      if (!u || primaryAction(s, PLAYERS.indexOf(u.faction) as 0 | 1) !== cmd.action) break;
+      if (!u || primaryAction(s, seatOf(s, u.faction) as 0 | 1) !== cmd.action) break;
       startAction(s, cmd.unit, cmd.action, { objective: cmd.objective, area: cmd.area, target: cmd.target });
       break;
     }
@@ -331,7 +336,7 @@ export function applyCommand(state: GameState, cmd: Command): GameState {
     case "cancelIngress": {
       const u = s.pendingIngress && s.units.find((x) => x.id === s.pendingIngress!.unit);
       if (!u) break;
-      const me = PLAYERS.indexOf(u.faction) as 0 | 1;
+      const me = seatOf(s, u.faction) as 0 | 1;
       if (s.pendingIngress!.kind === "semillas") {   // las minas no se siembran (los Biovores ya no disparan)
         note(s, "turno", `Las minas sembradas no se colocan`, me);
         cancelSeed(s);

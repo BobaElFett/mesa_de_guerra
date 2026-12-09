@@ -1,4 +1,4 @@
-import { firstPlayer, GameState, PLAYERS, secondPlayer } from "../core/state";
+import { firstPlayer, GameState, secondPlayer, factionAt, seatOf, FACTIONS } from "../core/state";
 import { recapHtml, turnRecap } from "../rules/recap";
 
 // Resumen del turno rival (#100): al volver a tu turno, una tarjeta con lo que hizo la IA (o tu
@@ -31,7 +31,8 @@ export class TurnRecapBox {
     if (this.start && this.start.player === other && !mine(other) && this.enabled && !quiet) {
       const r = turnRecap(this.start.s, s, other);
       this.el.innerHTML = recapHtml(r) + `<div class="rc-foot dim">Clic para cerrar · el registro completo, con L</div>`;
-      this.el.classList.toggle("legion", PLAYERS[other] === "legion");
+      this.el.style.setProperty("--recap-color", FACTIONS[factionAt(s, other)].color);
+      this.el.classList.toggle("legion", factionAt(s, other) === "legion");
       this.el.hidden = false;
     }
     this.start = null;

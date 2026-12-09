@@ -31,10 +31,37 @@ export const BASE_RADIUS: Record<ModelKind, number> = {
   guardia: 0.79, ingeniero: 0.63, aguijon: 0.49, lictor: 0.98,           // 40, 32, 25 y 50 mm (#119-#122)         // óvalo grande, 32 mm, 80 mm (#115-#118)      // 32, 32, 50 y 25 mm (#111-#114)                              // 32 mm y 25 mm (#103, #104)                                       // peana de moto y 105 mm (#62)
 };
 
-export const FACTIONS: Record<Faction, { name: string; of: string; color: string }> = {
-  legion: { name: "Legión Astral", of: "de la Legión Astral", color: "#3d6fd8" },
-  swarm: { name: "El Enjambre", of: "del Enjambre", color: "#a24fc4" },
+/**
+ * Registro de facciones (fase 53). Para añadir una: su id en `Faction`, su entrada aquí, sus hojas en
+ * datasheets.ts (con `faction`), su destacamento en detachments.ts y stratagems.ts, y sus modelos.
+ * Ver docs/FACCIONES.md.
+ */
+export interface FactionDef {
+  /** Nombre corto, con artículo si lo lleva («El Enjambre»). */
+  name: string;
+  /** «de la Legión Astral», «del Enjambre»: para «turno de…». */
+  of: string;
+  /** Con artículo en minúscula: «la Legión Astral», «el Enjambre». */
+  the: string;
+  /** «a la Legión Astral», «al Enjambre». */
+  to: string;
+  /** Nombre corto sin artículo: «Legión», «Enjambre». */
+  short: string;
+  /** Color del bando (zonas, peanas, textos). */
+  color: string;
+  /** Letra de los ids de sus miniaturas (L1, E1…). Distinta en cada facción. */
+  prefix: string;
+  /** Cómo se llama el jefe de escuadra (sargento, alfa…). */
+  leaderName: string;
+  /** Estilo de efectos y sonidos: «tech» (bólter, chispas) o «bio» (ácido, garras). */
+  fx: "tech" | "bio";
+}
+export const FACTIONS: Record<Faction, FactionDef> = {
+  legion: { name: "Legión Astral", of: "de la Legión Astral", the: "la Legión Astral", to: "a la Legión Astral", short: "Legión", color: "#3d6fd8", prefix: "L", leaderName: "sargento", fx: "tech" },
+  swarm: { name: "El Enjambre", of: "del Enjambre", the: "el Enjambre", to: "al Enjambre", short: "Enjambre", color: "#a24fc4", prefix: "E", leaderName: "alfa", fx: "bio" },
 };
+/** Todas las facciones, en el orden en que se ofrecen. */
+export const FACTION_IDS = Object.keys(FACTIONS) as Faction[];
 
 export interface Piece {
   id: string;
@@ -132,6 +159,8 @@ export interface RollRecord {
 }
 
 export interface GameState {
+  /** Facción de cada asiento (fase 53); sin ella, `DEFAULT_PLAYERS`. */
+  players?: [Faction, Faction];
   version: 1;
   seed: number;
   rng: number;               // estado actual del generador
@@ -233,7 +262,25 @@ export interface GameState {
   pendingCharge?: { unit: string; target: string; defender: 0 | 1 } | null; // puntos de miniaturas enemigas eliminadas por cada jugador (Caza de presas)
 }
 
-export const PLAYERS: Faction[] = ["legion", "swarm"];
+/** Facciones de una partida si no se dice otra cosa: la Legión en el asiento 0 y el Enjambre en el 1. */
+export const DEFAULT_PLAYERS: [Faction, Faction] = ["legion", "swarm"];
+/**
+ * Asientos y facciones (fase 53). Una partida tiene dos jugadores (asientos 0 y 1) y cada uno lleva una
+ * facción (`s.players`). El asiento decide el lado de la mesa (el 0, en z > 0), el orden y los PM;
+ * la facción, las hojas y las reglas propias. Las dos facciones de una partida son distintas: las
+ * miniaturas y unidades se identifican por su facción.
+ */
+export const playersOf = (s: Pick<GameState, "players">): [Faction, Faction] => s.players ?? DEFAULT_PLAYERS;
+/** Facción del asiento `seat`. */
+export const factionAt = (s: Pick<GameState, "players">, seat: number): Faction => playersOf(s)[seat];
+/** Asiento de la facción `f` en esta partida. */
+export const seatOf = (s: Pick<GameState, "players">, f: Faction | undefined): 0 | 1 => (playersOf(s).indexOf(f as Faction) === 1 ? 1 : 0);
+/** Datos de la facción del asiento `seat` (nombres, color…). */
+export const factionDefAt = (s: Pick<GameState, "players">, seat: number): FactionDef => FACTIONS[factionAt(s, seat)];
+/** «La Legión Astral», «El Enjambre»: con artículo y mayúscula, para empezar una frase. */
+export const capitalize = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+/** La facción rival de `f` en esta partida. */
+export const opponentOf = (s: Pick<GameState, "players">, f: Faction): Faction => factionAt(s, 1 - seatOf(s, f));
 /** Jugador del primer turno de cada ronda y el del segundo. */
 export const firstPlayer = (s: Pick<GameState, "first">): 0 | 1 => s.first ?? 0;
 export const secondPlayer = (s: Pick<GameState, "first">): 0 | 1 => (1 - (s.first ?? 0)) as 0 | 1;

@@ -1,5 +1,5 @@
 import type { CommandBus } from "../core/commands";
-import { GameState, PLAYERS } from "../core/state";
+import { GameState, factionAt, seatOf } from "../core/state";
 import { ActionChoice, actionBlocked, actionChoices, ActionId, unitsInArea } from "../rules/operations";
 import { controller, objectiveStatus } from "../rules/missions";
 import { primaryAction } from "../rules/primaries";
@@ -17,7 +17,7 @@ const ACTION_VP: Record<ActionId, number> = {
 /** ¿Saldrá bien? Para las que piden controlar el objetivo al acabar el turno: hoy, ¿somos más? */
 function likely(s: GameState, p: 0 | 1, id: ActionId, c: ActionChoice): number {
   if (id === "vigilar" || id === "trampa") return 1;
-  if (id === "vanguardia") return c.area && !unitsInArea(s, c.area, PLAYERS[1 - p]).length ? 0.85 : 0.2;
+  if (id === "vanguardia") return c.area && !unitsInArea(s, c.area, factionAt(s, 1 - p)).length ? 0.85 : 0.2;
   const o = (s.objectives ?? []).find((x) => x.id === c.objective);
   if (!o) return 0;
   const st = objectiveStatus(s, o);
@@ -36,7 +36,7 @@ export function aiAction(bus: CommandBus, shotValue: (unitId: string) => number)
   const id = primaryAction(s, p);
   if (!id || s.phase !== "disparo") return null;
   let best: { unit: string; c: ActionChoice; net: number } | null = null;
-  for (const u of s.units.filter((x) => x.faction === PLAYERS[p] && !x.attachedTo)) {
+  for (const u of s.units.filter((x) => x.faction === factionAt(s, p) && !x.attachedTo)) {
     if (actionBlocked(s, u.id, id)) continue;
     const shots = shotValue(u.id);
     for (const c of actionChoices(s, u.id, id)) {

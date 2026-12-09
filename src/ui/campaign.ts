@@ -1,4 +1,4 @@
-import { FACTIONS, Faction, PLAYERS } from "../core/state";
+import { FACTIONS, Faction, factionAt, seatOf } from "../core/state";
 import { DATASHEETS } from "../rules/datasheets";
 import { MISSIONS } from "../rules/missions";
 import { CONDITIONS } from "../rules/conditions";
@@ -78,7 +78,7 @@ export class CampaignDialog {
       return;
     }
     const sc = campaignScore(c);
-    const me = PLAYERS.indexOf(c.side), foe = 1 - me;
+    const me = seatOf({}, c.side), foe = 1 - me;   // la campaña es Legión contra Enjambre
     const n = nextBattle(c);
     const rows = CAMPAIGN.map((b, i) => {
       const r = c.results[i];

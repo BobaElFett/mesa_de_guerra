@@ -1,4 +1,4 @@
-import { BASE_RADIUS, GameState, PLAYERS } from "../core/state";
+import { BASE_RADIUS, GameState, factionAt, seatOf, opponentOf } from "../core/state";
 import { gap, onForbiddenTerrain } from "./geometry";
 import { note, unitName } from "./history";
 import type { Objective } from "./missions";
@@ -45,7 +45,7 @@ export function syncRelic(s: GameState) {
   const near = (f: string) => s.pieces
     .filter((p) => p.unit && p.faction === f && gap({ x: p.x, z: p.z, r: BASE_RADIUS[p.model] }, marker) <= PICK_RANGE + 1e-6)
     .sort((a, b) => gap({ x: a.x, z: a.z, r: BASE_RADIUS[a.model] }, marker) - gap({ x: b.x, z: b.z, r: BASE_RADIUS[b.model] }, marker));
-  const me = PLAYERS[s.active], foe = me === "legion" ? "swarm" : "legion";
+  const me = factionAt(s, s.active), foe = opponentOf(s, me);
   if (near(foe).length) return;
   const p = near(me).find((q) => canCarry(s, q.unit!));
   if (!p) return;

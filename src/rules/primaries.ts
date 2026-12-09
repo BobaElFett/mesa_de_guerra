@@ -1,4 +1,4 @@
-import { firstPlayer, GameState, PLAYERS } from "../core/state";
+import { firstPlayer, GameState, factionAt, seatOf } from "../core/state";
 import { nextRandom } from "../core/rng";
 import { note, unitName } from "./history";
 import { addVp, controller, KillEntry, Objective, objectiveInRange } from "./missions";
@@ -85,8 +85,8 @@ const held = (s: GameState, p: P) => objs(s).filter((o) => controller(s, o) === 
 const isHome = (o: Objective, p: P) => o.role === "home" && o.home === p;
 const nonHome = (s: GameState, p: P) => held(s, p).filter((o) => !isHome(o, p));
 const central = (s: GameState, p: P) => held(s, p).filter((o) => o.role === "central");
-/** ¿Está en territorio del rival de `p`? (la Legión despliega en z > 0) */
-const inTheirTerritory = (o: Objective, p: P) => (PLAYERS[p] === "legion" ? o.z < 0 : o.z > 0);
+/** ¿Está en territorio del rival de `p`? (el asiento 0 despliega en z > 0) */
+const inTheirTerritory = (o: Objective, p: P) => (p === 0 ? o.z < 0 : o.z > 0);
 const holdsTheirHome = (s: GameState, p: P) => held(s, p).some((o) => o.role === "home" && o.home !== p);
 const moreThanThem = (s: GameState, p: P) => held(s, p).length > held(s, (1 - p) as P).length;
 /** Objetivos (sin contar el de casa) que controla ahora y no controlaba al empezar el turno. */
@@ -98,11 +98,11 @@ function gained(s: GameState, p: P): Objective[] {
 const killsIn = (s: GameState, turn: number, during: P) => (s.kills ?? []).filter((k) => k.turn === turn && k.during === during && !k.part);
 const victimOf = (s: GameState, k: KillEntry) => s.units.find((u) => u.id === k.unit);
 /** Unidades enemigas de `p` destruidas en el turno en curso. */
-const enemyKillsNow = (s: GameState, p: P) => killsIn(s, s.turn, s.active).filter((k) => victimOf(s, k)?.faction !== PLAYERS[p]);
+const enemyKillsNow = (s: GameState, p: P) => killsIn(s, s.turn, s.active).filter((k) => victimOf(s, k)?.faction !== factionAt(s, p));
 /** Unidades de `p` destruidas en el turno anterior (el del rival). */
 function ownKillsPrev(s: GameState, p: P): KillEntry[] {
   const prev = s.active === firstPlayer(s) ? { turn: s.turn - 1, during: opp(s.active) } : { turn: s.turn, during: opp(s.active) };
-  return killsIn(s, prev.turn, prev.during).filter((k) => victimOf(s, k)?.faction === PLAYERS[p]);
+  return killsIn(s, prev.turn, prev.during).filter((k) => victimOf(s, k)?.faction === factionAt(s, p));
 }
 const startedOnObjective = (s: GameState, unitId: string) => (s.turnStart?.onObjective ?? []).includes(unitId);
 /** Unidades enemigas destruidas este turno que empezaron el turno… (en objetivos / centrales / un área) */
@@ -114,7 +114,7 @@ const myMarkers = (s: GameState, p: P) => (s.opMarkers ?? []).filter((m) => m.pl
 function loneMarkerHeld(s: GameState, owner: P, p: P): boolean {
   const ms = myMarkers(s, owner);
   if (ms.length !== 1 || !ms[0].area) return false;
-  return unitsInArea(s, ms[0].area, PLAYERS[p]).length > 0 && unitsInArea(s, ms[0].area, PLAYERS[opp(p)]).length === 0;
+  return unitsInArea(s, ms[0].area, factionAt(s, p)).length > 0 && unitsInArea(s, ms[0].area, factionAt(s, opp(p))).length === 0;
 }
 const list = (os: Objective[]) => os.map((o) => o.name).join(", ");
 const per = (vp: number, os: Objective[], why: string): Score[] => (os.length ? [{ vp: vp * os.length, why: `${why}: ${list(os)}` }] : []);
@@ -262,7 +262,7 @@ export const PRIMARIES: Record<PrimaryId, Primary> = {
     id: "barrido", name: "Barrido de reconocimiento",
     text: "Al acabar tu turno: 3 PV con unidades enteras en 3 cuartos de mesa distintos (a más de 6\" del centro), 6 PV si son 4 cuartos; y 1 PV por cada unidad enemiga destruida. Desde la ronda 2, al acabar tu mando: 3 PV si controlas algún objetivo que no sea el de casa.",
     turn: (s, p) => {
-      const qs = new Set(s.units.filter((u) => u.faction === PLAYERS[p]).map((u) => quarterOf(s, u.id)).filter((q) => q !== null));
+      const qs = new Set(s.units.filter((u) => u.faction === factionAt(s, p)).map((u) => quarterOf(s, u.id)).filter((q) => q !== null));
       const k = enemyKillsNow(s, p).length;
       return [...(qs.size >= 4 ? [{ vp: 6, why: "Cuatro cuartos de mesa" }] : qs.size >= 3 ? [{ vp: 3, why: "Tres cuartos de mesa" }] : []),
         ...(k ? [{ vp: k, why: `${k} unidades enemigas destruidas` }] : [])];
@@ -284,7 +284,7 @@ export const PRIMARIES: Record<PrimaryId, Primary> = {
     id: "vigilar", name: "Vigilar al enemigo", action: "vigilar",
     text: "Acción Vigilar (disparo, al momento, sin límite): una unidad enemiga a 18\" y visible queda vigilada. Cada vez que una unidad tuya acaba un movimiento a alcance de un objetivo con marcadores rivales, los quita. Al acabar tu turno: 4 PV si has vigilado alguna unidad (salvo que todas estén en objetivos con marcadores) y 5 PV si el rival no tiene marcadores en la mesa. Desde la ronda 2, al acabar tu mando: 4 PV si controlas algún objetivo que no sea el de casa y 4 más si controlas más que el rival.",
     turn: (s, p) => {
-      const sv = (s.turnLog.surveilled ?? []).filter((id) => s.units.find((u) => u.id === id)?.faction !== PLAYERS[p]);
+      const sv = (s.turnLog.surveilled ?? []).filter((id) => s.units.find((u) => u.id === id)?.faction !== factionAt(s, p));
       const covered = (id: string) => objs(s).some((o) => unitInRange(s, id, o) && (s.opMarkers ?? []).some((m) => markerNear(m, o)));
       return [...ifThen(sv.length > 0 && !sv.every(covered), 4, "Unidades vigiladas"),
         ...ifThen(myMarkers(s, opp(p)).length === 0, 5, "Ningún marcador rival en la mesa")];
@@ -312,8 +312,8 @@ export const PRIMARIES: Record<PrimaryId, Primary> = {
     turn: (s, p) => [...ifThen(central(s, p).length > 0, 3, "Objetivo central"),
       ...ifThen(enemyKillsNow(s, p).some((k) => startedInAreas(s, k.unit).some((a) => !a.startsWith("obj:"))), 2, "Cae una unidad que estaba en escenografía")],
     command: (s, p) => per(4, nonHome(s, p), "Objetivos"),
-    battle: (s, p) => ifThen(!s.units.some((u) => u.faction !== PLAYERS[p] && s.pieces.some((q) => q.unit === u.id)
-      && s.pieces.filter((q) => q.unit === u.id).every((q) => inTerritory(PLAYERS[p], q.z))), 5, "Tu territorio limpio"),
+    battle: (s, p) => ifThen(!s.units.some((u) => u.faction !== factionAt(s, p) && s.pieces.some((q) => q.unit === u.id)
+      && s.pieces.filter((q) => q.unit === u.id).every((q) => inTerritory(p, q.z))), 5, "Tu territorio limpio"),
   },
   // --- Objetivos prioritarios ---
   activo: {
@@ -426,7 +426,7 @@ export function primaryStartTurn(s: GameState) {
 
 /** Castigo: condena hasta 3 unidades enemigas (las que están en objetivos o mataron en el turno anterior). */
 function condemn(s: GameState, p: P) {
-  const foes = s.units.filter((u) => u.faction !== PLAYERS[p] && s.pieces.some((q) => q.unit === u.id));
+  const foes = s.units.filter((u) => u.faction !== factionAt(s, p) && s.pieces.some((q) => q.unit === u.id));
   const killers = new Set(ownKillsPrev(s, p).map((k) => k.killer).filter(Boolean) as string[]);
   // Las más fáciles de rematar primero (menos miniaturas en mesa)
   const size = (id: string) => s.pieces.filter((q) => q.unit === id).length;
@@ -467,7 +467,7 @@ export function onUnitDestroyed(s: GameState, k: KillEntry) {
   if (!usesPrimaries(s) || !k.killer) return;
   const ku = s.units.find((u) => u.id === k.killer);
   if (!ku) return;
-  const p = PLAYERS.indexOf(ku.faction) as P;
+  const p = seatOf(s, ku.faction) as P;
   if (s.primaries![p] !== "consagrar") return;
   const st = s.primaryState!;
   st.consecrators = [st.consecrators?.[0] ?? [], st.consecrators?.[1] ?? []];

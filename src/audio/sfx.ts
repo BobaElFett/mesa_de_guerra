@@ -1,3 +1,4 @@
+import { Faction, FACTIONS } from "../core/state";
 // Sonidos sintetizados (#53): nada de archivos, todo con WebAudio (ruido filtrado y osciladores),
 // al estilo de Señorío. El contexto se crea con el primer gesto del jugador (lo exigen los navegadores).
 
@@ -172,11 +173,12 @@ class Audio {
 export const sfx = new Audio();
 
 /** Sonido de un arma según su nombre (aproximado, para no tener que etiquetarlas todas). */
-export function weaponSound(weaponId: string, melee: boolean, faction: "legion" | "swarm"): Sfx {
-  if (melee) return faction === "swarm" ? "garra" : "golpe";
+export function weaponSound(weaponId: string, melee: boolean, faction: Faction): Sfx {
+  const bio = FACTIONS[faction].fx === "bio";
+  if (melee) return bio ? "garra" : "golpe";
   if (weaponId === "granadas") return "granada";
   if (/plasma|rayoMental|gritoPsiquico/i.test(weaponId)) return "plasma";
   if (/pesad|canon|cañon|Pesado/i.test(weaponId)) return "pesado";
-  if (faction === "swarm") return "acido";
+  if (bio) return "acido";
   return "rifle";
 }

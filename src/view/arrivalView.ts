@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BASE_RADIUS, GameState } from "../core/state";
+import { BASE_RADIUS, Faction, GameState } from "../core/state";
 import type { PieceMove } from "../core/commands";
 import { ARRIVE_GAP } from "../rules/reserves";
 
@@ -22,7 +22,7 @@ export class ArrivalView {
   }
 
   /** Muestra las zonas prohibidas para el bando que llega (o lo oculta todo con null). */
-  show(s: GameState | null, faction?: "legion" | "swarm") {
+  show(s: GameState | null, faction?: Faction) {
     if (!s || !faction) { this.group.visible = false; this.key = ""; this.clear(this.ghosts); return; }
     this.group.visible = true;
     const enemies = s.pieces.filter((p) => p.faction !== faction);
@@ -41,7 +41,7 @@ export class ArrivalView {
 
   private okMat = new THREE.MeshBasicMaterial({ color: "#7dff9a", transparent: true, opacity: 0.12, depthWrite: false, depthTest: false });
   /** Desembarco (fase 42): la zona donde puede quedar la unidad (alrededor del transporte) y las enemigas en rojo. */
-  showAround(s: GameState, faction: "legion" | "swarm", x: number, z: number, r: number, avoid: number) {
+  showAround(s: GameState, faction: Faction, x: number, z: number, r: number, avoid: number) {
     this.group.visible = true;
     this.key = "";
     this.clear(this.zones);

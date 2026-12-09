@@ -1,5 +1,5 @@
 import type { PieceMove } from "../core/commands";
-import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, Faction, GameState, PLAYERS } from "../core/state";
+import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, Faction, GameState, factionAt, seatOf } from "../core/state";
 import { checkDeploy, INFILTRATE_LINE, pendingDeploy, pieceBand } from "../rules/deployment";
 import { DATASHEETS } from "../rules/datasheets";
 import { formation, formationModels } from "../rules/leaders";
@@ -11,7 +11,7 @@ import { roleOf } from "./tactics";
 // se quedan en primera línea, donde las pone la lista (probado: moverlas salía peor).
 
 export function aiDeploy(s: GameState, f: Faction): PieceMove[] {
-  const sign = f === "legion" ? 1 : -1;                     // la Legión, en z > 0
+  const sign = seatOf(s, f) === 0 ? 1 : -1;                // el asiento 0, en z > 0
   const edge = BOARD.d / 2;
   const front = sign * (edge - DEPLOY_DEPTH);                // línea delantera de la zona
   const back = sign * (edge - 1);
@@ -24,7 +24,7 @@ export function aiDeploy(s: GameState, f: Faction): PieceMove[] {
   // Quién guarda la base: la pesada, o si no hay, la primera de disparo
   const keeper = home ? (order.find((u) => roleOf(s, u.id) === "heavy") ?? order.find((u) => roleOf(s, u.id) === "shooter")) : undefined;
   const boxes: Box[] = [];
-  const probes = enemyProbes(f);
+  const probes = enemyProbes(s, f);
   for (const u of order) {
     const role = roleOf(s, u.id);
     const ms = formationModels(s, u.id);
@@ -73,8 +73,8 @@ const boxOf = (x: number, z: number, w: number, d: number): Box => ({ x0: x - w 
 const overlaps = (a: Box, b: Box, pad = 1) => a.x0 < b.x1 + pad && b.x0 < a.x1 + pad && a.z0 < b.z1 + pad && b.z0 < a.z1 + pad;
 
 /** Puntos desde los que mira el rival: su línea de despliegue y un poco detrás, a lo ancho. */
-function enemyProbes(f: Faction): Disc[] {
-  const sign = f === "legion" ? -1 : 1, edge = BOARD.d / 2;
+function enemyProbes(s: GameState, f: Faction): Disc[] {
+  const sign = seatOf(s, f) === 0 ? -1 : 1, edge = BOARD.d / 2;
   const out: Disc[] = [];
   for (const x of [-24, -12, 0, 12, 24]) for (const dz of [0, 4]) out.push({ x, z: sign * (edge - DEPLOY_DEPTH + dz), r: 0.6 });
   return out;
@@ -127,7 +127,7 @@ function deployOrder(s: GameState, f: Faction) {
  * (el plan no depende de lo que ya esté colocado, así que las unidades acaban donde las pondría de golpe).
  */
 export function aiDeployNext(s: GameState, f: Faction): { unit: string; moves: PieceMove[] } | null {
-  const pending = pendingDeploy(s, PLAYERS.indexOf(f) as 0 | 1);
+  const pending = pendingDeploy(s, seatOf(s, f) as 0 | 1);
   if (!pending.length) return null;
   const unit = deployOrder(s, f).map((u) => u.id).find((id) => pending.includes(id)) ?? pending[0];
   const ids = new Set(formationModels(s, unit).map((p) => p.id));

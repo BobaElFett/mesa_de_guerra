@@ -1,4 +1,4 @@
-import { FACTIONS, Faction, GameState } from "../core/state";
+import { FACTIONS, Faction, GameState, seatOf } from "../core/state";
 import { MISSIONS } from "../rules/missions";
 import { CONDITIONS } from "../rules/conditions";
 import { outcome } from "../rules/missions";
@@ -32,7 +32,7 @@ function saveRecords(r: GameRecord[]) {
 
 /** Apunta la partida `s` (ya acabada) jugada con `side` contra la IA de nivel `level`. */
 export function recordGame(s: GameState, side: Faction, level: GameRecord["level"]): GameRecord {
-  const o = outcome(s), me = side === "legion" ? 0 : 1;
+  const o = outcome(s), me = seatOf(s, side);
   const rec: GameRecord = {
     at: new Date().toISOString(), side, level, mission: s.mission ?? "", rounds: Math.min(s.turn, 5),
     ...(s.conditions ? { conditions: s.conditions } : {}), ...(s.campaignBattle ? { campaign: s.campaignBattle } : {}),

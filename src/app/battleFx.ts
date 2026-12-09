@@ -1,3 +1,4 @@
+import { FACTIONS } from "../core/state";
 import * as THREE from "three";
 import type { CommandBus } from "../core/commands";
 import type { PiecesView } from "../view/piecesView";
@@ -19,9 +20,9 @@ export function playAttackFx(entries: AttackLogEntry[], d: FxDeps) {
     const targets = [...bus.state.pieces.filter((p) => p.unit === e.target).map((p) => p.id), ...e.result.slain];
     const posOf = (id: string) => { const g = pieces.groupOf(id); return g ? new THREE.Vector3(g.position.x, 0.9, g.position.z) : null; };
     const aUnit = bus.state.units.find((u) => u.id === e.attacker);
-    const fac = aUnit?.faction ?? "legion";
+    const fac = aUnit?.faction ?? "legion", bio = FACTIONS[fac].fx === "bio";
     const melee = e.kind === "combate";
-    const kind = WEAPONS[e.weapon]?.id === "granadas" ? "pesado" : fac === "swarm" ? "acido" : /plasma|rayo|grito/i.test(e.weapon) ? "plasma" : /canon|cañon|pesad/i.test(e.weapon) ? "pesado" : "bala";
+    const kind = WEAPONS[e.weapon]?.id === "granadas" ? "pesado" : bio ? "acido" : /plasma|rayo|grito/i.test(e.weapon) ? "plasma" : /canon|cañon|pesad/i.test(e.weapon) ? "pesado" : "bala";
     const n = Math.min(12, e.result.attacks);
     for (let i = 0; i < n; i++) {
       const a = shooters[i % Math.max(1, shooters.length)];
@@ -31,7 +32,7 @@ export function playAttackFx(entries: AttackLogEntry[], d: FxDeps) {
       pb.x += (Math.random() - 0.5) * 0.5; pb.z += (Math.random() - 0.5) * 0.5;
       const delay = t + i * (melee ? 0.08 : 0.06);
       if (melee || !pa) {
-        effects.sparks(pb, delay, fac === "swarm" ? "#c9a3ff" : "#ffd27a");
+        effects.sparks(pb, delay, bio ? "#c9a3ff" : "#ffd27a");
         if (a) pieces.lunge(a.id, pb, delay);
         if (tid && i < e.result.hits) pieces.recoil(tid, pa ?? pb, delay + 0.12);
       } else {

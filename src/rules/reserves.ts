@@ -1,6 +1,6 @@
 import { recordDamage } from "./stats";
 import type { PieceMove } from "../core/commands";
-import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, GameState, Piece, PLAYERS } from "../core/state";
+import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, GameState, Piece, factionAt, seatOf, Faction } from "../core/state";
 import { DATASHEETS, Datasheet, optionPoints, unitPoints } from "./datasheets";
 import { resolveOverlaps } from "../core/placement";
 import { onForbiddenTerrain, disc, gap } from "./geometry";
@@ -73,7 +73,7 @@ export function reserveGroup(s: GameState, unitId: string): string[] {
 }
 
 /** Unidades en reserva (una por grupo: la escuadra, no sus personajes). */
-export const reserveUnits = (s: GameState, faction?: "legion" | "swarm") =>
+export const reserveUnits = (s: GameState, faction?: Faction) =>
   s.units.filter((u) => u.reserve && !u.embarkedIn && (!faction || u.faction === faction) && reserveGroup(s, u.id)[0] === u.id);
 
 /** ¿Llega el grupo con Despliegue profundo? (todas sus unidades lo tienen) */
@@ -88,7 +88,7 @@ export function arrivalBlocked(s: GameState, unitId: string): string | null {
   if (!s.rulesMode || s.gameOver) return "Solo en modo reglas.";
   // Llegada rápida (11.ª): al acabar el movimiento del rival, solo la unidad elegida
   if (s.pendingIngress) return s.pendingIngress.unit === reserveGroup(s, unitId)[0] ? null : "Antes, la llegada rápida pendiente.";
-  if (u.faction !== PLAYERS[s.active]) return "Solo en tu turno.";
+  if (u.faction !== factionAt(s, s.active)) return "Solo en tu turno.";
   if (s.phase !== "movimiento") return "Llega en la fase de movimiento.";
   if (s.turn < FIRST_ARRIVAL_ROUND) return `Llega desde la ronda ${FIRST_ARRIVAL_ROUND}.`;
   return null;
@@ -110,9 +110,9 @@ export function nearEdge(x: number, z: number, r: number): boolean {
 }
 
 /** ¿Toca la peana la zona de despliegue del rival? */
-export function inEnemyZone(faction: "legion" | "swarm", z: number, r: number): boolean {
+export function inEnemyZone(seat: 0 | 1, z: number, r: number): boolean {
   const D = BOARD.d / 2;
-  return faction === "legion" ? z - r < -D + DEPLOY_DEPTH : z + r > D - DEPLOY_DEPTH;
+  return seat === 0 ? z - r < -D + DEPLOY_DEPTH : z + r > D - DEPLOY_DEPTH;
 }
 
 /** ¿Por qué no vale este sitio para una miniatura que llega? (null = vale) */
@@ -126,7 +126,7 @@ export function arrivalSpotError(s: GameState, unitId: string, x: number, z: num
   if (Math.abs(x) > BOARD.w / 2 - r + 1e-6 || Math.abs(z) > BOARD.d / 2 - r + 1e-6) return "Dentro de la mesa.";
   if (deep) return null;
   if (!nearEdge(x, z, r)) return `Entera a ${EDGE_BAND}" o menos de un borde de la mesa.`;
-  if (s.turn < ENEMY_ZONE_ROUND && inEnemyZone(u.faction, z, r)) return `Hasta la ronda ${ENEMY_ZONE_ROUND}, fuera de la zona de despliegue rival.`;
+  if (s.turn < ENEMY_ZONE_ROUND && inEnemyZone(seatOf(s, u.faction), z, r)) return `Hasta la ronda ${ENEMY_ZONE_ROUND}, fuera de la zona de despliegue rival.`;
   return null;
 }
 
@@ -211,8 +211,8 @@ export function loseLateReserves(s: GameState) {
     const n = (s.reserves ?? []).filter((p) => p.unit === u.id).length;
     s.reserves = (s.reserves ?? []).filter((p) => p.unit !== u.id);
     u.reserve = false;
-    const opp = (1 - PLAYERS.indexOf(u.faction)) as 0 | 1;
-    note(s, "baja", `${unitName(s, u.id)} no llegó a tiempo desde la reserva: se pierde`, PLAYERS.indexOf(u.faction) as 0 | 1);
+    const opp = (1 - seatOf(s, u.faction)) as 0 | 1;
+    note(s, "baja", `${unitName(s, u.id)} no llegó a tiempo desde la reserva: se pierde`, seatOf(s, u.faction) as 0 | 1);
     recordCasualties(s, opp, u.id, n);
     recordDamage(s, null, u.id, 0, n);
   }
@@ -227,7 +227,7 @@ export function loseLateReserves(s: GameState) {
 /** ¿Puede recolocar ahora las miniaturas de esta unidad recién llegada? */
 export function adjustingArrival(s: GameState, unitId: string): boolean {
   const u = s.units.find((x) => x.id === unitId);
-  return !!u && s.rulesMode && !s.gameOver && s.phase === "movimiento" && u.faction === PLAYERS[s.active]
+  return !!u && s.rulesMode && !s.gameOver && s.phase === "movimiento" && u.faction === factionAt(s, s.active)
     && formation(s, unitId).every((id) => !!s.turnLog.moves[id]?.arrived);
 }
 

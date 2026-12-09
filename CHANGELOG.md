@@ -2,6 +2,15 @@
 
 Lo nuevo de cada versión de *Mesa de Guerra*, de la más reciente a la primera.
 
+## 0.73 · fase 53, el juego preparado para más facciones (#214–#216)
+Sin cambios visibles: prepara el código para añadir facciones (la primera, los Necrones).
+- **Asiento y facción, separados (#214):** antes, «jugador 0» quería decir «la Legión» en todo el código. Ahora cada partida dice qué facción lleva cada asiento (`s.players`; por defecto Legión y Enjambre, y entonces no cambia nada en las partidas guardadas ni en red). Las 179 consultas a la lista fija `PLAYERS` pasan por `factionAt`, `seatOf` y `opponentOf`, y desaparecen los «si es la Legión, el rival es el Enjambre». `setArmies` acepta `players`.
+- **Geometría, rivales y textos por asiento (#215):** las zonas de despliegue, el territorio, los bordes de llegada, el despliegue de la IA, la orientación de las miniaturas y el color de las zonas de la mesa van por asiento (el 0, en z > 0), no por facción. Los mensajes («Ronda 2: turno del Enjambre», «Le toca desplegar a…», tiradas de atacante y de primer turno) usan los nombres del registro.
+- **Registro de facciones (#216):** cada facción tiene nombre (con y sin artículo), color, letra de sus ids, nombre del jefe de escuadra y estilo de efectos y sonidos. El Códice recorre todas las facciones. La guía `docs/FACCIONES.md` explica paso a paso cómo añadir una.
+- Las reglas de una facción (la sinapsis del Enjambre, las doctrinas de la Legión) siguen siendo suyas y no se aplican a otras.
+- Queda para cuando llegue la primera facción nueva: elegir la facción de cada asiento en Partida rápida, Ejércitos y en línea. Más adelante: partidas espejo (misma facción en los dos asientos).
+- Pruebas nuevas en `tests/factions53.test.ts`: partidas completas IA contra IA con el Enjambre en el asiento 0 y la Legión en el 1.
+
 ## 0.72 · fase 52, fidelidad a la 11.ª: señor de la guerra (#213)
 - **Señor de la guerra (#213):** cada ejército tiene uno: un personaje, que se elige en Ejércitos («Señor de la guerra», junto a la mejora). Si no se elige, es el primer personaje de la lista. Su panel lo muestra.
 - **Estratega transhumano (Captain):** al empezar cada ronda, si el Captain es tu señor de la guerra y no ha sido destruido (aunque esté en reserva), ganas 1 PM.

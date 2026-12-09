@@ -1,6 +1,6 @@
 import { MARKER_NAME } from "../view/opMarkersView";
 import { CONDITIONS } from "../rules/conditions";
-import { FACTIONS, GameState, PLAYERS } from "../core/state";
+import { FACTIONS, GameState, factionAt, seatOf, factionDefAt } from "../core/state";
 import { controller, FIRST_SCORING_ROUND, MISSIONS, objectiveStatus } from "../rules/missions";
 import { FD_INFO, PRIMARIES, PRIMARY_CAP, PRIMARY_ROUND_CAP, usesPrimaries } from "../rules/primaries";
 import { DATASHEETS } from "../rules/datasheets";
@@ -47,9 +47,9 @@ export class MissionPanel {
     el.hidden = !m || this.hiddenByTerrain || this.hiddenByLog;
     if (!m) return;
     const vp = s.vp ?? [0, 0];
-    const C = (i: 0 | 1) => FACTIONS[PLAYERS[i]].color;
+    const C = (i: 0 | 1) => FACTIONS[factionAt(s, i)].color;
     const prim = usesPrimaries(s);
-    const roleTag = (o: (typeof s.objectives & object)[number]) => o.role === "home" ? `casa ${o.home === 0 ? "Legión" : "Enjambre"}` : o.role === "central" ? "central" : o.role === "expansion" ? "expansión" : "";
+    const roleTag = (o: (typeof s.objectives & object)[number]) => o.role === "home" ? `casa ${factionDefAt(s, o.home!).short}` : o.role === "central" ? "central" : o.role === "expansion" ? "expansión" : "";
     const rows = (s.objectives ?? []).map((o) => {
       const st = objectiveStatus(s, o);
       const h = controller(s, o);
@@ -72,7 +72,7 @@ export class MissionPanel {
       const side = (p: 0 | 1) => {
         const pm = PRIMARIES[s.primaries![p]];
         const cond = (s.primaryState?.condemned?.[p] ?? []).filter((id) => s.pieces.some((q) => q.unit === id));
-        return `<div class="m-prim" title="${pm.text}"><span style="color:${C(p)}">${FACTIONS[PLAYERS[p]].name}</span>: <b>${pm.name}</b> <span class="dim">(${FD_INFO[s.dispositions![p]].name}) · ${s.primaryState?.total[p] ?? 0}/${PRIMARY_CAP} PV</span>`
+        return `<div class="m-prim" title="${pm.text}"><span style="color:${C(p)}">${FACTIONS[factionAt(s, p)].name}</span>: <b>${pm.name}</b> <span class="dim">(${FD_INFO[s.dispositions![p]].name}) · ${s.primaryState?.total[p] ?? 0}/${PRIMARY_CAP} PV</span>`
           + `${this.canAct(p) ? `<div class="sec-text">${pm.text}</div>` : ""}`
           + `${cond.length ? `<div class="dim">Condenadas: ${cond.map((id) => DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].name).join(", ")}</div>` : ""}`
           + markersLine(p) + `</div>`;
@@ -100,7 +100,7 @@ export class MissionPanel {
           return `<li title="${c.text}"><span class="sec-ok">${now ? "✓" : ""}</span><b>${c.name}</b> <span class="dim">${c.vp} PV</span>`
             + `${can ? `<button class="sec-drop" data-act="discard" data-id="${id}" title="Descartar esta orden y ganar 1 PM (una vez por turno)">+1 PM</button>` : ""}${pl === s.active ? `<div class="sec-text">${c.text}</div>` : ""}</li>`;
         }).join("") || `<li class="dim">Sin órdenes${s.phase === "despliegue" ? " (se roban al empezar el mando)" : ""}</li>`;
-        return `<div class="sec-side"><div class="sec-head" style="color:${C(pl)}">${FACTIONS[PLAYERS[pl]].name} <span class="dim">${secondaryVp(s, pl)}/${SECONDARY_CAP} PV</span></div><ul>${cards}</ul></div>`;
+        return `<div class="sec-side"><div class="sec-head" style="color:${C(pl)}">${FACTIONS[factionAt(s, pl)].name} <span class="dim">${secondaryVp(s, pl)}/${SECONDARY_CAP} PV</span></div><ul>${cards}</ul></div>`;
       };
       const fold = `<button class="m-fold" data-act="secfold">${this.secFolded ? "Ver" : "Plegar"}</button>`;
       orders = this.secFolded
@@ -111,6 +111,6 @@ export class MissionPanel {
     el.innerHTML = `<div class="m-head"><span class="m-name">${m.name}</span><span class="dim">ronda ${Math.min(s.turn, MAX_ROUNDS)}/${MAX_ROUNDS}</span>`
       + `<button class="m-fold" data-act="fold">${this.folded ? "Ver" : "Plegar"}</button></div>`
       + `<div class="vp"><span style="color:${C(0)}">Legión <b>${vp[0]}</b></span><span class="dim">PV</span><span style="color:${C(1)}"><b>${vp[1]}</b> Enjambre</span></div>`
-      + `<ul>${rows}</ul>${proj}${s.defender !== undefined ? `<div class="m-cond"><b>Ataca:</b> <span style="color:${FACTIONS[PLAYERS[1 - s.defender]].color}">${FACTIONS[PLAYERS[1 - s.defender]].name}</span> · <b>Defiende:</b> <span style="color:${FACTIONS[PLAYERS[s.defender]].color}">${FACTIONS[PLAYERS[s.defender]].name}</span></div>` : ""}${s.conditions ? `<div class="m-cond"><b>${CONDITIONS[s.conditions].name}:</b> ${CONDITIONS[s.conditions].text}</div>` : ""}${orders}<div class="m-sum">${m.summary}</div>${end}`;
+      + `<ul>${rows}</ul>${proj}${s.defender !== undefined ? `<div class="m-cond"><b>Ataca:</b> <span style="color:${FACTIONS[factionAt(s, 1 - s.defender)].color}">${FACTIONS[factionAt(s, 1 - s.defender)].name}</span> · <b>Defiende:</b> <span style="color:${FACTIONS[factionAt(s, s.defender)].color}">${FACTIONS[factionAt(s, s.defender)].name}</span></div>` : ""}${s.conditions ? `<div class="m-cond"><b>${CONDITIONS[s.conditions].name}:</b> ${CONDITIONS[s.conditions].text}</div>` : ""}${orders}<div class="m-sum">${m.summary}</div>${end}`;
   }
 }

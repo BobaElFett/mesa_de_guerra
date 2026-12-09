@@ -2,7 +2,7 @@ import { nearLinchpin } from "./detachments";
 import { unitLd } from "./eleventh";
 import { attachedGroup, formation, ledBy } from "./leaders";
 import { note, unitName } from "./history";
-import { GameState, PLAYERS } from "../core/state";
+import { GameState, factionAt, seatOf } from "../core/state";
 import { rollDice } from "../core/rng";
 import { DATASHEETS, pieceW } from "./datasheets";
 import { disc, gap } from "./geometry";
@@ -85,7 +85,7 @@ function nearTerror(s: GameState, unitId: string): boolean {
  * y las desmoralizadas (que se recuperan si lo superan). Muta `s` y devuelve los chequeos hechos.
  */
 export function runMoraleTests(s: GameState): MoraleEntry[] {
-  const faction = PLAYERS[s.active];
+  const faction = factionAt(s, s.active);
   const out: MoraleEntry[] = [];
   for (const u of s.units) {
     if (u.faction !== faction || u.reserve || !unitModels(s, u.id).length) continue;   // en reserva no chequea

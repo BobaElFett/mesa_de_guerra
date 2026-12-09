@@ -1,4 +1,5 @@
 import { SavedTable } from "./commands";
+import type { Faction } from "./state";
 
 // Guardado en el navegador.
 //  - La mesa actual se guarda sola tras cada orden (semilla + lista de órdenes).
@@ -10,7 +11,7 @@ const NAME_KEY = "mesa-de-guerra.nombre";
 const LIB_KEY = "mesa-de-guerra.biblioteca";
 export const FILE_FORMAT = "mesa-de-guerra";
 
-export interface TableMeta { round: number; active: 0 | 1; commands: number }
+export interface TableMeta { round: number; active: 0 | 1; commands: number; players?: [Faction, Faction] }
 
 export interface LibraryEntry extends TableMeta {
   id: string;

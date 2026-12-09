@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { CommandBus, PieceMove } from "../core/commands";
-import { BOARD, PLAYERS } from "../core/state";
+import { BOARD, factionAt, seatOf } from "../core/state";
 import { resolveOverlaps } from "../core/placement";
 import { PiecesView } from "../view/piecesView";
 import { Picker } from "./picker";
@@ -237,7 +237,7 @@ export class PieceControls {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.code === "KeyA") {
       e.preventDefault();
-      const f = PLAYERS[this.bus.state.active];
+      const f = factionAt(this.bus.state, this.bus.state.active);
       this.selected.clear();
       for (const p of this.bus.state.pieces) if (p.faction === f) this.selected.add(p.id);
       this.changed();

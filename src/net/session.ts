@@ -1,5 +1,5 @@
 import type { BusOp, CommandBus } from "../core/commands";
-import type { Faction } from "../core/state";
+import { Faction, GameState, opponentOf } from "../core/state";
 import type { ArmyList } from "../rules/armies";
 import type { MissionId } from "../rules/missions";
 import { NetMsg, permission, PROTOCOL, Role, stateHash } from "./protocol";
@@ -13,7 +13,8 @@ import type { Transport } from "./transport";
 // Una sesión en línea (#40, #42, #43). El anfitrión aplica todo y lo reenvía; el invitado
 // pide y aplica lo que le llega, en orden, comprobando la huella del estado.
 
-export const other = (f: Faction): Faction => (f === "legion" ? "swarm" : "legion");
+/** El bando rival de `f` (en esta partida, si se da el estado; si no, entre las facciones por defecto). */
+export const other = (f: Faction, s: Pick<GameState, "players"> = {}): Faction => opponentOf(s, f);
 
 const PING_MS = 3000;
 const SILENT_MS = 10000;
@@ -124,7 +125,7 @@ export class NetSession {
 
   private hostApply(op: BusOp, by: Role) {
     const s = this.bus.state;
-    const side = by === "host" ? this.side : other(this.side);
+    const side = by === "host" ? this.side : other(this.side, this.bus.state);
     const at = this.bus.length;
     const why = permission(s, op, by, side, this.issuers[at - 1] ?? null, this.issuers[at] ?? null);
     if (why) {

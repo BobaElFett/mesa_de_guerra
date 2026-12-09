@@ -15,7 +15,7 @@ import { homerOf, seedBlocked, wingedBlocked } from "../rules/abilities49";
 import { shadowBlocked } from "../rules/eleventh";
 import { acumenBlocked, ADAPTATION_IDS, ADAPTATIONS, adaptationOf, adaptationOpen, AdaptationId, doctrineAvailable, DOCTRINE_IDS, DoctrineId, ENHANCEMENTS } from "../rules/detachments";
 import { CommandBus } from "../core/commands";
-import { Faction, FACTIONS, GameState, PLAYERS, RollRecord, TERRAIN } from "../core/state";
+import { Faction, FACTIONS, GameState, RollRecord, TERRAIN, factionAt, seatOf, factionDefAt } from "../core/state";
 import { PHASES, PHASE_INFO, MAX_ROUNDS, Phase } from "../rules/turn";
 import { DATASHEETS } from "../rules/datasheets";
 import { allowance, flies, FLY_PENALTY, isEngaged, movedSoFar, MoveKind } from "../rules/movement";
@@ -101,7 +101,7 @@ function sheetDetails(s: GameState, uid: string): string {
   const unit = s.units.find((u) => u.id === uid)!;
   const ds = DATASHEETS[unit.datasheet];
   const models = s.pieces.filter((p) => p.unit === uid);
-  const leaderName = unit.faction === "legion" ? "sargento" : "alfa";
+  const leaderName = FACTIONS[unit.faction].leaderName;
   // Las armas que llevan de verdad (con equipo opcional, #63): cuántas miniaturas llevan cada una
   const carriers = new Map<string, { n: number; leader: boolean }>();
   for (const p of models.length ? models : [{ leader: false }]) for (const id of withProfiles(pieceWeaponIds(ds, p))) {
@@ -170,7 +170,7 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
   // Muerte desde abajo (11.ª, Raveners): se marca para volver a la reserva al acabar el turno del rival
   if (!burrowBlocked(s, uid) && !s.gameOver) html += `<div><button data-burrow="${uid}|${unit.burrow ? "" : "1"}"${unit.burrow ? ' class="on"' : ""} title="${UNIT_ABILITY_TEXT.muerteDesdeAbajo.text}">${unit.burrow ? "Volverá a la reserva al acabar el turno rival (anular)" : "Muerte desde abajo: volver a la reserva"}</button></div>`;
   if (s.phase === "movimiento" && inFormation) html += `<div class="dim">Mueve con su escuadra.</div>`;
-  else if (s.phase === "movimiento" && unit.faction === PLAYERS[s.active] && !s.gameOver) {
+  else if (s.phase === "movimiento" && unit.faction === factionAt(s, s.active) && !s.gameOver) {
     const mv = s.turnLog.moves[uid];
     const used = movedSoFar(s, uid), max = allowance(s, uid, mv);
     const engagedNow = isEngaged(s, uid);
@@ -203,7 +203,7 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
     if (mv?.kind === "avanzar") html += `<div class="dim">Tras avanzar no dispara (salvo armas de Asalto) ni carga${ds.abilities.includes("rapidez") ? " (Rapidez: esta sí puede cargar)" : ""}.</div>`;
     if (mv?.kind === "retirarse") html += `<div class="dim">Tras retirarse no dispara ni carga este turno.</div>`;
   }
-  if (s.phase === "disparo" && unit.faction === PLAYERS[s.active] && !s.gameOver) {
+  if (s.phase === "disparo" && unit.faction === factionAt(s, s.active) && !s.gameOver) {
     const o = shootingOptions(s, uid);
     if (o.blocked) html += `<div class="dim">${o.blocked}</div>`;
     if (!o.weapons.length) html += `<div class="dim">Sin armas a distancia.</div>`;
@@ -227,7 +227,7 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
       const c = o.done;
       const tName = DATASHEETS[s.units.find((u) => u.id === c.target)!.datasheet].name;
       html += `<div>Carga a ${tName}: 2D6 = <b>${c.roll}</b> (necesitaba ${c.need}) → ${c.success ? `<b class="ok">¡en combate!</b>` : `<b class="bad">falla</b>`}</div>`;
-    } else if (unit.faction === PLAYERS[s.active]) {
+    } else if (unit.faction === factionAt(s, s.active)) {
       if (o.blocked) html += `<div class="dim">${o.blocked}</div>`;
       else if (!o.targets.length) html += `<div class="dim">No hay enemigos.</div>`;
       else for (const t of o.targets) {
@@ -252,7 +252,7 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
     if (first.length && !first.includes(uid)) html += `<div class="dim">Pendientes de combatir primero: ${first.map((u) => DATASHEETS[s.units.find((x) => x.id === u)!.datasheet].name).join(", ")}.</div>`;
   }
   // Fase 49: Enjambre alado, Sembrar minas y Munición y ópticas especiales
-  if (s.phase === "disparo" && unit.faction === PLAYERS[s.active] && !s.gameOver && s.rulesMode) {
+  if (s.phase === "disparo" && unit.faction === factionAt(s, s.active) && !s.gameOver && s.rulesMode) {
     if (ds.abilities.includes("enjambreAlado")) {
       const why = wingedBlocked(s, uid);
       html += s.turnLog.wingedNow === uid ? `<div class="dim">Enjambre alado: arrastra la unidad hasta 6" (ya no carga este turno).</div>`
@@ -265,7 +265,7 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
   }
   if (ds.abilities.includes("opticasEspeciales") && s.rulesMode && !s.gameOver)
     html += `<div title="${UNIT_ABILITY_TEXT.opticasEspeciales.text}">Ópticas: <button data-optics="${uid}|"${unit.opticsMark ? "" : ' class="on"'}>Ignorar cobertura</button> <button data-optics="${uid}|1"${unit.opticsMark ? ' class="on"' : ""}>Marcar (+6" detección)</button></div>`;
-  if (s.phase === "disparo" && isPsyker(s, uid) && unit.faction === PLAYERS[s.active] && !s.gameOver) {
+  if (s.phase === "disparo" && isPsyker(s, uid) && unit.faction === factionAt(s, s.active) && !s.gameOver) {
     const why = psychicBlocked(s, uid);
     html += `<div class="strats"><span class="badge${why ? "" : " lead"}" title="${"Poder psíquico"}">${powerOf(s, uid).name}: ${why ?? "haz clic en el enemigo"}</span></div>`;
   }
@@ -277,7 +277,7 @@ function phaseActions(s: GameState, uid: string, inFormation = false): string {
 /** Acción de la misión primaria (11.ª): en la fase de disparo de su bando. */
 function actionButtons(s: GameState, uid: string): string {
   const unit = s.units.find((u) => u.id === uid)!;
-  const p = PLAYERS.indexOf(unit.faction) as 0 | 1;
+  const p = seatOf(s, unit.faction) as 0 | 1;
   const id = primaryAction(s, p);
   if (!id || s.gameOver || p !== s.active) return "";
   const run = (s.turnLog.actions ?? []).find((r) => formation(s, uid).includes(r.unit));
@@ -299,7 +299,7 @@ function actionButtons(s: GameState, uid: string): string {
 function stratButtons(s: GameState, uid: string): string {
   const unit = s.units.find((u) => u.id === uid)!;
   if (s.gameOver) return "";
-  const mine = unit.faction === PLAYERS[s.active];
+  const mine = unit.faction === factionAt(s, s.active);
   // 11.ª: en el turno del rival solo las de «rival» o «ambos» (las de ventana van en su diálogo)
   const list = STRAT_IDS.filter((id) => STRATAGEMS[id].phase === s.phase && !STRATAGEMS[id].window
     && (STRATAGEMS[id].turn === "ambos" || (STRATAGEMS[id].turn === "propio") === mine)
@@ -452,7 +452,7 @@ export class Hud {
   }
 
   render(s: GameState) {
-    const f = FACTIONS[PLAYERS[s.active]];
+    const f = FACTIONS[factionAt(s, s.active)];
     const who = f.of.replace(/(Legión Astral|Enjambre)/, `<b style="color:${f.color}">$1</b>`);
     const rounds = s.rulesMode ? `${s.turn}/${MAX_ROUNDS}` : `${s.turn}`;
     const deploying = s.phase === "despliegue" && !s.gameOver;
@@ -460,7 +460,7 @@ export class Hud {
     const endText = !s.mission ? "5 rondas jugadas"
       : res.winner ? `gana ${FACTIONS[res.winner].name.replace(/^(.*)$/, `<b style="color:${FACTIONS[res.winner].color}">$1</b>`)} ${res.vp[0]}–${res.vp[1]}` : `empate ${res.vp[0]}–${res.vp[1]}`;
     $("turn-text").innerHTML = s.gameOver ? `<b>Fin de la partida</b> · ${endText}`
-      : deploying ? (s.deploy ? (s.roleChoice !== undefined ? `<b>Despliegue</b> · ¿quién ataca?` : s.deploy.next === null ? `<b>Despliegue</b> · terminado` : `<b>Despliegue</b> · coloca ${s.deploy.next === 0 ? "la Legión" : "el Enjambre"}`) : `<b>Despliegue</b> · los dos bandos colocan`) : `Ronda ${rounds} · Turno ${who}`;
+      : deploying ? (s.deploy ? (s.roleChoice !== undefined ? `<b>Despliegue</b> · ¿quién ataca?` : s.deploy.next === null ? `<b>Despliegue</b> · terminado` : `<b>Despliegue</b> · coloca ${factionDefAt(s, s.deploy.next).the}`) : `<b>Despliegue</b> · los dos bandos colocan`) : `Ronda ${rounds} · Turno ${who}`;
     $("mode").textContent = s.rulesMode ? "Modo reglas" : "Mesa libre";
     $("mode").classList.toggle("on", s.rulesMode);
     const btn = $<HTMLButtonElement>("end-turn");
@@ -486,9 +486,9 @@ export class Hud {
     ($("redo") as HTMLButtonElement).disabled = !this.bus.canRedo;
 
     const last = s.rolls.at(-1);
-    $("dice-result").innerHTML = last ? rollHtml(last, true) : `<span class="dim">Sin tiradas todavía</span>`;
+    $("dice-result").innerHTML = last ? rollHtml(s, last, true) : `<span class="dim">Sin tiradas todavía</span>`;
     $("dice-history").innerHTML = s.rolls.slice(-6, -1).reverse()
-      .map((r) => `<li>${rollHtml(r, false)}</li>`).join("");
+      .map((r) => `<li>${rollHtml(s, r, false)}</li>`).join("");
   }
 
   /** Unidades en reserva: en el despliegue, solo se avisa; en el movimiento, botón «Llegar». */
@@ -503,7 +503,7 @@ export class Hud {
     if (s.phase === "despliegue") {
       html = `<span>En reserva (llegan desde la ronda 2): ${list.map(name).join(", ")}</span>`;
     } else {
-      const mine = list.filter((u) => u.faction === PLAYERS[s.active] && this.canAct(u.id));
+      const mine = list.filter((u) => u.faction === factionAt(s, s.active) && this.canAct(u.id));
       const ready = mine.filter((u) => !arrivalBlocked(s, u.id));
       if (ready.length) {
         html = `<span>En reserva${s.turn === LAST_ARRIVAL_ROUND ? ` (<b class="warn">última ronda: si no llegan, se pierden</b>)` : ""}:</span> `
@@ -529,7 +529,7 @@ export class Hud {
       return `<div class="deploy-bar">Sembrar minas: haz clic en la mesa donde caen las <b>${name}</b> (a 48" o menos de los Biovores, a más de 8" de los enemigos). <button data-ingress="place">Colocar</button> <button data-ingress="cancel" title="No se siembran">Renunciar</button></div>`;
     }
     if (!this.controls(u.faction)) return `<div class="deploy-bar">Llegada rápida: el rival coloca ${name}…</div>`;
-    const me = PLAYERS.indexOf(u.faction);
+    const me = seatOf(s, u.faction);
     const homer = !pi.homer && homerOf(s, u.id) && s.cp[me] >= 1 ? ` <button data-ingress="homer" title="1 PM más: llega a 3&quot; de su baliza">Junto a la baliza (+1 PM)</button>` : "";
     return `<div class="deploy-bar">Llegada rápida: haz clic en la mesa donde llega <b>${name}</b>${pi.homer ? " (a 3\" de su baliza)" : ""}. <button data-ingress="place">Colocar</button>${homer} <button data-ingress="cancel" title="No llega ahora y se devuelve lo pagado">Renunciar</button></div>`;
   }
@@ -542,7 +542,7 @@ export class Hud {
     const d = s.deploy;
     if (!d || !s.rulesMode || s.gameOver || s.phase !== "despliegue") return "";
     if (s.roleChoice !== undefined) {
-      const w = PLAYERS[s.roleChoice];
+      const w = factionAt(s, s.roleChoice);
       const who = `<b style="color:${FACTIONS[w].color}">${FACTIONS[w].name}</b>`;
       if (!this.controls(w)) return `<div class="deploy-bar">${who} ganó la tirada de atacante y elige si ataca o defiende…</div>`;
       return `<div class="deploy-bar">Has ganado la tirada de atacante, ${who}: ¿atacas o defiendes? El defensor despliega primero; el atacante, después (ve dónde ha puesto el rival cada unidad).`
@@ -551,13 +551,13 @@ export class Hud {
     const n = [pendingDeploy(s, 0).length, pendingDeploy(s, 1).length];
     const left = `quedan <b style="color:${FACTIONS.legion.color}">${n[0]}</b> · <b style="color:${FACTIONS.swarm.color}">${n[1]}</b>`;
     if (d.next === null && s.redeploy && !s.redeploy.closed) {
-      const r = s.redeploy, f = PLAYERS[r.player], left = CUNNING_UNITS - r.units.length;
+      const r = s.redeploy, f = factionAt(s, r.player), left = CUNNING_UNITS - r.units.length;
       const who = `<b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b>`;
       if (!this.controls(f)) return `<div class="deploy-bar">Astucia alienígena: ${who} puede redesplegar unidades…</div>`;
       return `<div class="deploy-bar"><b>Astucia alienígena</b>: ${who}, puedes redesplegar ${left} unidad${left === 1 ? "" : "es"} más: arrástralas en tu zona o, en su panel, «A la reserva». Pulsa «Empezar partida» cuando acabes.</div>`;
     }
     if (d.next === null) return `<div class="deploy-bar"><b>Despliegue terminado.</b> Pulsa «Empezar partida»: se tira quién juega primero.</div>`;
-    const f = PLAYERS[d.next];
+    const f = factionAt(s, d.next);
     const who = `<b style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</b>`;
     if (!this.controls(f)) return `<div class="deploy-bar">Despliegue alterno: coloca ${who} (${left}).</div>`;
     return `<div class="deploy-bar">Despliegue alterno: te toca, ${who} (${left}). Arrastra una unidad a su sitio, déjala seleccionada y confírmala.`
@@ -571,9 +571,9 @@ export class Hud {
   /** Doctrina de la Legión (en su mando) e hiperadaptación del Enjambre (en la ronda 1). */
   private detachmentChoices(s: GameState): string {
     if (!s.rulesMode || s.gameOver) return "";
-    const can = (f: "legion" | "swarm") => this.controls(f);   // sin avisos (canAct avisa en cada pintado)
+    const can = (f: Faction) => this.controls(f);   // sin avisos (canAct avisa en cada pintado)
     let html = "";
-    if (PLAYERS[s.active] === "legion" && s.phase === "mando" && can("legion")) {
+    if (factionAt(s, s.active) === "legion" && s.phase === "mando" && can("legion")) {
       html += `<span title="Disciplina del Códice: cada doctrina una vez por partida y una de ellas dos veces">Doctrina:</span> `
         + DOCTRINE_IDS.map((d) => `<button data-doctrine="${d}"${s.doctrine === d ? ' class="on"' : ""}${doctrineAvailable(s, d) || s.doctrine === d ? "" : " disabled"} title="${DOCTRINES[d].text} (usada ${s.doctrineUses?.[d] ?? 0} vez/veces)">${DOCTRINES[d].name.replace("Doctrina ", "")}</button>`).join(" ")
         + ` <button data-doctrine=""${!s.doctrine ? ' class="on"' : ""}>Ninguna</button> `;
@@ -651,8 +651,8 @@ export class Hud {
   }
 }
 
-function rollHtml(r: RollRecord, big: boolean): string {
-  const f = FACTIONS[PLAYERS[r.player]];
+function rollHtml(s: GameState, r: RollRecord, big: boolean): string {
+  const f = FACTIONS[factionAt(s, r.player)];
   const sorted = r.results.slice().sort((a, b) => b - a);
   const dice = sorted.map((v) => `<span class="die${v === 6 ? " six" : v === 1 ? " one" : ""}">${v}</span>`).join("");
   const counts: string[] = [];

@@ -14,7 +14,7 @@ import { CommandBus } from "./core/commands";
 import { freshSeed } from "./core/rng";
 import { clearTable, readTable, saveToLibrary, writeTable } from "./core/save";
 import { APP_VERSION, shortVersion } from "./core/version";
-import { BASE_RADIUS, GameState } from "./core/state";
+import { BASE_RADIUS, GameState, factionDefAt } from "./core/state";
 import { hasStrat, STRATAGEMS, stratCost } from "./rules/stratagems";
 import { TableCamera } from "./camera/tableCamera";
 import { Table } from "./world/table";
@@ -69,7 +69,7 @@ import { expectedAttack } from "./ai/evaluate";
 import { actionsAgainst, pendingText, pendingUnits, selectedFormation, validTargets } from "./rules/actions";
 import { ChatPanel } from "./ui/chat";
 import { runtime } from "./ai/settings";
-import { Faction, PLAYERS } from "./core/state";
+import { DEFAULT_PLAYERS, Faction, factionAt, opponentOf, playersOf, seatOf } from "./core/state";
 import { listPoints } from "./rules/armies";
 import { AiController } from "./ai/controller";
 import { TEST_LEGION, TEST_SWARM, testLists } from "./rules/armies";
@@ -426,11 +426,11 @@ document.getElementById("suggest")!.addEventListener("click", showSuggestion);
 // Modo espectador (#67): dejar de mirar devuelve la mesa; la IA sigue con su bando, en pausa
 document.getElementById("stop-watch")!.addEventListener("click", () => {
   runtime.spectate = false; ai.paused = true; refresh();
-  toast(`Ya no miras: juegas con ${FACTIONS[settings.aiSide === "legion" ? "swarm" : "legion"].name}. La IA está en pausa (Reanudar IA).`);
+  toast(`Ya no miras: juegas con ${FACTIONS[opponentOf(bus.state, settings.aiSide!)].name}. La IA está en pausa (Reanudar IA).`);
 });
 // Acciones sobre el tablero (#46) y guía de la fase (#47)
 /** ¿Puede este jugador mandar sobre ese bando? (no sobre el de la IA ni, en línea, el del rival) */
-function controllable(f: "legion" | "swarm"): boolean {
+function controllable(f: Faction): boolean {
   if (runtime.online) return runtime.localSide === f;
   return !(settings.aiSide === f && !ai.paused);
 }
@@ -763,7 +763,7 @@ function updateReaction() {
   const el = document.getElementById("react")!;
   const s = bus.state;
   const r = s.reaction;
-  const show = !!r && controllable(PLAYERS[r.player]);
+  const show = !!r && controllable(factionAt(s, r.player));
   el.hidden = !show;
   if (!show || !r) return;
   const key = `${bus.length}`;
@@ -804,7 +804,7 @@ hud.guideText = () => {
   if (!s.rulesMode || s.phase === "despliegue" || s.phase === "mando") return null;
   const parts: string[] = [];
   for (const f of ["legion", "swarm"] as const) {
-    if (!controllable(f) || (s.phase !== "combate" && PLAYERS[s.active] !== f)) continue;
+    if (!controllable(f) || (s.phase !== "combate" && factionAt(s, s.active) !== f)) continue;
     const t = pendingText(s, f);
     if (t) parts.push(t);
   }
@@ -824,7 +824,7 @@ let deployRest: Faction | null = null;
 hud.onDeploy = (what) => {
   const s = bus.state, d = s.deploy;
   if (!d || d.next === null) return;
-  const f = PLAYERS[d.next];
+  const f = factionAt(s, d.next);
   if (!controllable(f)) { toast("No te toca desplegar."); return; }
   if (what === "rest") { deployRest = f; autoDeploy(); return; }
   const units = new Set(s.pieces.filter((p) => controls.selected.has(p.id) && p.unit).map((p) => formation(s, p.unit!)[0]));
@@ -839,9 +839,9 @@ hud.onDeploy = (what) => {
 function autoDeploy() {
   const s = bus.state, d = s.deploy;
   if (!deployRest || !d || s.phase !== "despliegue") { deployRest = null; return; }
-  if (d.next === null || PLAYERS[d.next] !== deployRest) return;
+  if (d.next === null || factionAt(s, d.next) !== deployRest) return;
   const next = pendingDeploy(s, d.next)[0];
-  if (next) window.setTimeout(() => { if (bus.state.deploy?.next !== null && bus.state.deploy && PLAYERS[bus.state.deploy.next!] === deployRest) bus.dispatch({ type: "deployUnit", unit: next }); }, 250);
+  if (next) window.setTimeout(() => { if (bus.state.deploy?.next !== null && bus.state.deploy && factionAt(s, bus.state.deploy.next!) === deployRest) bus.dispatch({ type: "deployUnit", unit: next }); }, 250);
 }
 bus.onChange(() => autoDeploy());
 hud.beforeAdvance = () => {
@@ -849,13 +849,13 @@ hud.beforeAdvance = () => {
   if (s.pendingIngress) { toast("Antes, coloca la llegada rápida (o renuncia)."); return false; }
   if (s.rulesMode && s.phase === "despliegue" && s.roleChoice !== undefined) { toast("Antes se elige quién ataca y quién defiende."); return false; }
   if (s.rulesMode && s.phase === "despliegue" && s.deploy && s.deploy.next !== null) {
-    toast(`Aún queda despliegue: le toca colocar ${s.deploy.next === 0 ? "a la Legión Astral" : "al Enjambre"}.`);
+    toast(`Aún queda despliegue: le toca colocar ${factionDefAt(s, s.deploy.next).to}.`);
     return false;
   }
-  if (runtime.online && s.rulesMode && s.phase !== "despliegue" && PLAYERS[s.active] !== runtime.localSide) { toast("Es el turno de tu rival."); return false; }
+  if (runtime.online && s.rulesMode && s.phase !== "despliegue" && factionAt(s, s.active) !== runtime.localSide) { toast("Es el turno de tu rival."); return false; }
   if (ai.isAiTurn() && !ai.paused) { toast("Es el turno de la IA (pulsa Pausar IA para tomar el control)."); return false; }
   // Aviso si aún queda algo por hacer en la fase (segunda pulsación en 5 s: pasa)
-  const f = PLAYERS[s.active];
+  const f = factionAt(s, s.active);
   if (settings.confirmAdvance && s.rulesMode && !s.gameOver && controllable(f) && s.phase !== "combate" && Date.now() - confirmAdvance > 5000) {
     const left = pendingUnits(s, f);
     if (left.length && s.phase !== "mando") {
@@ -870,7 +870,7 @@ hud.beforeAdvance = () => {
   const left = unfought(bus.state);
   if (left.length) {
     const p = fightPicker(bus.state);
-    const picker = p === null ? null : PLAYERS[p];
+    const picker = p === null ? null : factionAt(s, p);
     const names = left.slice(0, 3).map((u) => DATASHEETS[bus.state.units.find((x) => x.id === u)!.datasheet].name).join(", ") + (left.length > 3 ? "…" : "");
     const who = picker && runtime.online && picker !== runtime.localSide ? " Le toca a tu rival: espera a que golpee."
       : picker ? ` Le toca elegir a ${FACTIONS[picker].name}.` : "";
@@ -896,9 +896,9 @@ function netStatus() {
   const st = bus.state;
   if (st.rulesMode && st.phase !== "despliegue" && !st.gameOver) {
     const key = `${st.turn}-${st.active}`;
-    if (key !== lastTurnKey) { lastTurnKey = key; chat.system(PLAYERS[st.active] === s.side ? `Ronda ${st.turn}: te toca.` : `Ronda ${st.turn}: turno de ${s.opponent || "tu rival"}.`); }
+    if (key !== lastTurnKey) { lastTurnKey = key; chat.system(factionAt(st, st.active) === s.side ? `Ronda ${st.turn}: te toca.` : `Ronda ${st.turn}: turno de ${s.opponent || "tu rival"}.`); }
   }
-  if (st.rulesMode && PLAYERS[st.active] !== s.side && st.phase !== "despliegue") $btn("end-turn").disabled = true;
+  if (st.rulesMode && factionAt(st, st.active) !== s.side && st.phase !== "despliegue") $btn("end-turn").disabled = true;
 }
 
 // En línea (#40–#44): sala con otro ordenador; solo viajan las órdenes
@@ -944,7 +944,7 @@ document.getElementById("test-armies")!.addEventListener("click", () => {
 });
 missionPanel.onShowSummary = () => endDialog.show(bus.state);
 missionPanel.onDiscard = (id) => bus.dispatch({ type: "discardSecondary", id });
-missionPanel.canAct = (p) => !runtime.spectate && !replay.active && controllable(PLAYERS[p]);
+missionPanel.canAct = (p) => !runtime.spectate && !replay.active && controllable(factionAt(bus.state, p));
 // Repetición (#61)
 endDialog.onReplay = () => { stopArrival(); controls.selected.clear(); replay.begin(); };
 replay.busy = () => shots.playing;
@@ -996,12 +996,13 @@ function refresh(_s?: unknown, cmd?: Command | null) {
   if (disembarking && !disembarkMode(bus.state, disembarking).mode) stopDisembark();
   {
     const s = bus.state, dep = s.rulesMode && s.phase === "despliegue";
-    const has = (f: "legion" | "swarm") => s.units.some((u) => u.faction === f && DATASHEETS[u.datasheet].abilities.includes("infiltrador") && s.pieces.some((p) => p.unit === u.id));
-    table.showInfiltration(dep && has("legion"), dep && has("swarm"));
+    const has = (f: Faction) => s.units.some((u) => u.faction === f && DATASHEETS[u.datasheet].abilities.includes("infiltrador") && s.pieces.some((p) => p.unit === u.id));
+    table.setPlayers(playersOf(s));
+    table.showInfiltration(dep && has(factionAt(s, 0)), dep && has(factionAt(s, 1)));
   }
   missionPanel.render(bus.state);
   recapBox.enabled = settings.turnRecap;
-  recapBox.track(bus.state, (p) => !runtime.spectate && controllable(PLAYERS[p]), replay.active || challengeOn);
+  recapBox.track(bus.state, (p) => !runtime.spectate && controllable(factionAt(bus.state, p)), replay.active || challengeOn);
   if (bus.state.gameOver && !wasOver) { recordCampaign(); recordHistory(); }
   if (bus.state.gameOver && !wasOver && bus.state.mission && !replay.active && !challengeOn && !challengeEnding) setTimeout(() => endDialog.show(bus.state), shots.playing ? 2500 : 600);
   wasOver = bus.state.gameOver;
@@ -1044,9 +1045,9 @@ bus.onChange(refresh);
 let fightNotice = "";
 bus.onChange(() => {
   const s = bus.state, me = runtime.online ? runtime.localSide : null;
-  if (!me || !s.rulesMode || s.phase !== "combate" || PLAYERS[s.active] === me) return;
+  if (!me || !s.rulesMode || s.phase !== "combate" || factionAt(s, s.active) === me) return;
   const key = `${s.turn}.${s.active}`, p = fightPicker(s);
-  if (key === fightNotice || p === null || PLAYERS[p] !== me) return;
+  if (key === fightNotice || p === null || factionAt(s, p) !== me) return;
   fightNotice = key;
   toast("Te toca combatir con tus unidades trabadas: tu rival no puede cerrar la fase hasta que golpeen.");
 });
@@ -1197,7 +1198,7 @@ menu.onSettings = () => settingsDlg.show();
 menu.onFree = () => { runtime.spectate = false; if (bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: false }); toast("Mesa libre: mueve lo que quieras, tira dados y mide. «Modo reglas» activa el reglamento."); };
 menu.onQuick = (q) => {
   runtime.spectate = q.side === "mirar";
-  settings.aiSide = q.side === "legion" ? "swarm" : "legion";
+  settings.aiSide = q.side === "mirar" ? DEFAULT_PLAYERS[0] : opponentOf({}, q.side);   // el menú ofrece Legión y Enjambre
   settings.aiLevel = q.level; settings.mission = q.mission; settings.map = q.map;
   saveSettings();
   settings.gameSize = q.size ?? 1000; saveSettings();
@@ -1215,13 +1216,13 @@ menu.onQuick = (q) => {
   applyMap(bus);
   settings.conditions = q.conditions ?? ""; saveSettings();
   const myFd = q.disposition && q.disposition !== "azar" ? q.disposition : null;
-  const fds: [ForceDisposition | null, ForceDisposition | null] = q.side === "legion" ? [myFd, null] : q.side === "swarm" ? [null, myFd] : [null, null];
+  const fds: [ForceDisposition | null, ForceDisposition | null] = q.side === "mirar" ? [null, null] : seatOf({}, q.side) === 0 ? [myFd, null] : [null, myFd];
   bus.dispatch({ type: "setArmies", legion: lists.legion, swarm: lists.swarm, mission: q.mission, dispositions: fds, secondaries: q.secondaries ?? true, firstTurn: "tirada", deployment: "alterno", ...(q.conditions ? { conditions: q.conditions } : {}) });
   if (!bus.state.rulesMode) bus.dispatch({ type: "setRulesMode", on: true });
   ai.paused = false;
   controls.selected.clear(); controls.onSelectionChange();
   cam.reset();
-  if (q.side === "swarm") cam.sideOf(1);
+  if (q.side !== "mirar" && seatOf(bus.state, q.side) === 1) cam.sideOf(1);
   if (runtime.spectate) { settings.followAi = true; toast(`${MISSIONS[q.mission].name}: IA ${AI_LEVEL_NAME[q.level]} contra IA ${AI_LEVEL_NAME[q.level]}. Pausa con el botón de la IA; «Dejar de mirar» te devuelve la mesa.`); return; }
   toast(`${MISSIONS[q.mission].name} contra la IA (${AI_LEVEL_NAME[q.level]}). Coloca tu ejército y pulsa Empezar partida.`);
 };
@@ -1237,7 +1238,7 @@ campaign.lists = (which, size = 1000) => {
 campaign.onPlay = (c, n) => {
   const b = CAMPAIGN[n - 1];
   runtime.spectate = false;
-  settings.aiSide = c.side === "legion" ? "swarm" : "legion";
+  settings.aiSide = opponentOf({}, c.side);
   settings.aiLevel = c.level;
   saveSettings();
   bus.dispatch({ type: "setTerrain", pieces: randomMap(c.seed + n * 7919) });
@@ -1246,7 +1247,7 @@ campaign.onPlay = (c, n) => {
   ai.paused = false;
   controls.selected.clear(); controls.onSelectionChange();
   cam.reset();
-  if (c.side === "swarm") cam.sideOf(1);
+  if (seatOf(bus.state, c.side) === 1) cam.sideOf(1);
   toast(`${b.name}: ${b.intro} Coloca tu ejército y pulsa Empezar partida.`);
 };
 menu.onCampaign = () => campaign.show();
@@ -1267,7 +1268,7 @@ challengeInfo();
 challenges.onChange = () => { challengeOn = !!challenges.active; document.body.classList.toggle("in-challenge", challengeOn); challengeInfo(); };
 challenges.onPlay = (c) => {
   runtime.spectate = false;
-  settings.aiSide = c.side === "legion" ? "swarm" : "legion";
+  settings.aiSide = opponentOf({}, c.side);
   settings.aiLevel = "normal";
   saveSettings();
   stopArrival();
@@ -1275,7 +1276,7 @@ challenges.onPlay = (c) => {
   ai.paused = false;
   controls.selected.clear(); controls.onSelectionChange();
   cam.reset();
-  if (c.side === "swarm") cam.sideOf(1);
+  if (seatOf(bus.state, c.side) === 1) cam.sideOf(1);
   refresh();
 };
 bus.onChange(() => {
@@ -1291,7 +1292,7 @@ function recordHistory() {
   const sig = `${bus.seed}:${bus.total}:${s.vp?.join("-")}`;
   if (sig === recordedSig) return;
   recordedSig = sig;
-  const rec = recordGame(s, settings.aiSide === "legion" ? "swarm" : "legion", settings.aiLevel);
+  const rec = recordGame(s, opponentOf(s, settings.aiSide), settings.aiLevel);
   const pts = s.units.filter((u) => u.faction === rec.side).reduce((n, u) => n + unitCost(u), 0);
   checkAchievements({ rec, s, points: pts });
 }

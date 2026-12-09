@@ -1,4 +1,4 @@
-import { BASE_RADIUS, GameState, Piece, PLAYERS } from "../core/state";
+import { BASE_RADIUS, GameState, Piece, factionAt, seatOf } from "../core/state";
 import { rollDice } from "../core/rng";
 import { resolveOverlaps } from "../core/placement";
 import { DATASHEETS, WEAPONS } from "./datasheets";
@@ -73,7 +73,7 @@ export function applyBurst(s: GameState, burstUnit: string, killer: string, fall
  */
 export function healLedSquads(s: GameState) {
   for (const u of s.units) {
-    if (u.faction !== PLAYERS[s.active] || !u.attachedTo || !has(s, u.id, "sanador")) continue;
+    if (u.faction !== factionAt(s, s.active) || !u.attachedTo || !has(s, u.id, "sanador")) continue;
     if (!unitModels(s, u.id).length) continue;
     const squad = s.units.find((x) => x.id === u.attachedTo);
     if (!squad || !unitModels(s, squad.id).length) continue;
@@ -110,7 +110,7 @@ export function devour(s: GameState, unitId: string, kills: number) {
  */
 export function repairVehicles(s: GameState) {
   for (const u of s.units) {
-    if (u.faction !== PLAYERS[s.active] || !has(s, u.id, "reparar")) continue;
+    if (u.faction !== factionAt(s, s.active) || !has(s, u.id, "reparar")) continue;
     const eng = unitModels(s, u.id)[0];
     if (!eng) continue;
     const gapTo = (p: Piece) => Math.hypot(p.x - eng.x, p.z - eng.z) - BASE_RADIUS[p.model] - BASE_RADIUS[eng.model];

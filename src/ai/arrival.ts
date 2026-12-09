@@ -1,7 +1,7 @@
 import { ingressAnchorError } from "../rules/abilities49";
 import { reach } from "../rules/conditions";
 import type { CommandBus } from "../core/commands";
-import { BOARD, GameState, PLAYERS } from "../core/state";
+import { BOARD, GameState, factionAt, seatOf } from "../core/state";
 import { DATASHEETS, WEAPONS } from "../rules/datasheets";
 import { arrivalBlocked, arrivalPlacement, ARRIVE_GAP, groupDeepStrikes, nearEdge, reserveUnits } from "../rules/reserves";
 import { OBJECTIVE_RANGE, objectiveStatus } from "../rules/missions";
@@ -15,7 +15,7 @@ import { disc, gap } from "../rules/geometry";
 function scorePoint(s: GameState, unitId: string, x: number, z: number, smart: boolean): number {
   const u = s.units.find((q) => q.id === unitId)!;
   const ds = DATASHEETS[u.datasheet];
-  const me = PLAYERS.indexOf(u.faction) as 0 | 1;
+  const me = seatOf(s, u.faction) as 0 | 1;
   const n = (s.reserves ?? []).filter((p) => p.unit === unitId).length;   // la escuadra (sus personajes aparte)
   const here = { x, z, r: 2 };
   let sc = 0;
@@ -61,7 +61,7 @@ export function bestArrival(s: GameState, unitId: string, smart: boolean): { x: 
 /** Hace llegar una unidad en reserva del jugador activo, si puede. Devuelve true si lo hizo. */
 export function arriveStep(bus: CommandBus, smart: boolean): string | null {
   const s = bus.state;
-  for (const u of reserveUnits(s, PLAYERS[s.active])) {
+  for (const u of reserveUnits(s, factionAt(s, s.active))) {
     if (arrivalBlocked(s, u.id)) continue;
     const p = bestArrival(s, u.id, smart);
     if (!p) continue;

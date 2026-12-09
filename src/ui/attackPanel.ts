@@ -1,5 +1,5 @@
 import type { CommandBus } from "../core/commands";
-import { GameState, PLAYERS } from "../core/state";
+import { GameState, factionAt, seatOf } from "../core/state";
 import { DATASHEETS, pieceWeaponIds, profileBase, Weapon, WEAPONS } from "../rules/datasheets";
 import { chargeOptions, fightOptions, fightSteps } from "../rules/melee";
 import { chance2d6, previewAttacks, StepPreview } from "../rules/preview";

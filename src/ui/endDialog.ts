@@ -1,4 +1,4 @@
-import { FACTIONS, GameState } from "../core/state";
+import { FACTIONS, GameState, Faction } from "../core/state";
 import { DATASHEETS } from "../rules/datasheets";
 import { MISSIONS, outcome, pointsLost } from "../rules/missions";
 import { MAX_ROUNDS } from "../rules/turn";
@@ -31,7 +31,7 @@ export class EndDialog {
   show(s: GameState) {
     const o = outcome(s);
     const m = s.mission ? MISSIONS[s.mission] : null;
-    const name = (f: "legion" | "swarm") => `<span style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</span>`;
+    const name = (f: Faction) => `<span style="color:${FACTIONS[f].color}">${FACTIONS[f].name}</span>`;
     const head = o.winner ? `${name(o.winner)} gana` : "Empate";
     const perRound = Array.from({ length: MAX_ROUNDS }, (_, i) => {
       const r = i + 1;
@@ -40,7 +40,7 @@ export class EndDialog {
     }).join("");
     // Estadísticas por unidad (#65)
     const mvp = unitOfTheMatch(s);
-    const table = (f: "legion" | "swarm") => {
+    const table = (f: Faction) => {
       const rows = s.units.filter((u) => u.faction === f).map((u) => {
         const st = statsOf(s, u.id);
         const alive = s.pieces.filter((p) => p.unit === u.id).length + (s.reserves ?? []).filter((p) => p.unit === u.id).length;

@@ -1,4 +1,4 @@
-import { BOARD, DEPLOY_DEPTH, GameState, PLAYERS } from "../core/state";
+import { BOARD, DEPLOY_DEPTH, GameState, factionAt, seatOf } from "../core/state";
 import { nextRandom } from "../core/rng";
 import { DATASHEETS } from "./datasheets";
 import { addVp, controlledBy } from "./missions";
@@ -41,12 +41,12 @@ function dsOf(s: GameState, unitId: string) {
   return u ? DATASHEETS[u.datasheet] : undefined;
 }
 
-const enemyUnits = (s: GameState, p: 0 | 1) => s.units.filter((u) => u.faction !== PLAYERS[p]
+const enemyUnits = (s: GameState, p: 0 | 1) => s.units.filter((u) => u.faction !== factionAt(s, p)
   && (s.pieces.some((x) => x.unit === u.id) || (s.reserves ?? []).some((x) => x.unit === u.id)));
 
 /** Miniaturas en mesa de unidades del jugador que no estén desmoralizadas. */
 function steadyModels(s: GameState, p: 0 | 1) {
-  const ok = new Set(s.units.filter((u) => u.faction === PLAYERS[p] && !u.shocked).map((u) => u.id));
+  const ok = new Set(s.units.filter((u) => u.faction === factionAt(s, p) && !u.shocked).map((u) => u.id));
   return s.pieces.filter((x) => x.unit && ok.has(x.unit));
 }
 
@@ -104,7 +104,7 @@ export const SECONDARIES: Record<SecondaryId, Secondary> = {
     text: `Acaba tu turno con una miniatura tuya (no desmoralizada) a ${CENTRE_RANGE}" del centro de la mesa y ninguna enemiga tan cerca.`,
     done: (s, p) => {
       const near = (m: { x: number; z: number }) => Math.hypot(m.x, m.z) <= CENTRE_RANGE;
-      return steadyModels(s, p).some(near) && !s.pieces.some((m) => m.unit && m.faction !== PLAYERS[p] && near(m));
+      return steadyModels(s, p).some(near) && !s.pieces.some((m) => m.unit && m.faction !== factionAt(s, p) && near(m));
     },
   },
   asaltar: {

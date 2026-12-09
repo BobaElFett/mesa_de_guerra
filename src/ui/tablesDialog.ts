@@ -4,7 +4,7 @@ import {
   readLibrary, saveToLibrary, removeFromLibrary, toFile, parseFile, fileName,
   readName, writeName, LibraryEntry,
 } from "../core/save";
-import { FACTIONS, PLAYERS } from "../core/state";
+import { FACTIONS, factionAt, seatOf } from "../core/state";
 import { modal } from "./modal";
 
 // Diálogo «Mesas»: guardar la mesa actual con nombre, cargar o borrar las guardadas,
@@ -68,7 +68,7 @@ export class TablesDialog {
   /** Guarda la mesa actual con ese nombre. `quick`: desde Ctrl+S, avisa con un mensaje breve. */
   save(name: string, quick = false) {
     const s = this.bus.state;
-    const entry = saveToLibrary(name, this.bus.serialize(), { round: s.turn, active: s.active, commands: this.bus.length });
+    const entry = saveToLibrary(name, this.bus.serialize(), { round: s.turn, active: s.active, commands: this.bus.length, players: s.players });
     if (!entry) { this.msg("No queda sitio en el navegador para guardar.", true); return; }
     this.setName(entry.name);
     if (quick) toast(`Guardada «${entry.name}»`);
@@ -84,7 +84,7 @@ export class TablesDialog {
       while (taken.has(n.toLowerCase())) n = `${name} (${k++})`;
       this.bus.load(table);
       const s = this.bus.state;
-      saveToLibrary(n, table, { round: s.turn, active: s.active, commands: this.bus.length });
+      saveToLibrary(n, table, { round: s.turn, active: s.active, commands: this.bus.length, players: s.players });
       this.setName(n);
       this.onLoaded();
       this.msg(`Importada y cargada «${n}».`);
@@ -144,7 +144,7 @@ export class TablesDialog {
     }
     for (const e of list) {
       const li = document.createElement("li");
-      const f = FACTIONS[PLAYERS[e.active]];
+      const f = FACTIONS[factionAt(e, e.active)];
       const when = new Date(e.savedAt).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
       li.innerHTML = `<div class="t-name"></div>
         <div class="dim t-meta">Ronda ${e.round} · turno ${f.of} · ${e.commands} órdenes · ${when}</div>

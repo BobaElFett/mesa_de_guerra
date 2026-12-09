@@ -1,5 +1,5 @@
 import { formationModels, isGuarded } from "./leaders";
-import { GameState, PLAYERS } from "../core/state";
+import { GameState, factionAt, seatOf } from "../core/state";
 import { rollDice } from "../core/rng";
 import { DATASHEETS, WEAPONS, pieceW } from "./datasheets";
 import { disc, gap, sight } from "./geometry";
@@ -24,7 +24,7 @@ export function isPsyker(s: GameState, unitId: string): boolean {
 /** El poder de cada psíquico (un arma «de mentira» que se resuelve como heridas mortales). */
 export function powerOf(s: GameState, unitId: string) {
   const u = s.units.find((x) => x.id === unitId)!;
-  return u.faction === "legion" ? WEAPONS.rayoMental : WEAPONS.gritoPsiquico;
+  return u.faction === "swarm" ? WEAPONS.gritoPsiquico : WEAPONS.rayoMental;
 }
 
 export function psychicTargets(s: GameState, unitId: string): string[] {
@@ -41,7 +41,7 @@ export function psychicBlocked(s: GameState, unitId: string): string | null {
   const u = s.units.find((x) => x.id === unitId);
   if (!u || !isPsyker(s, unitId)) return "No es psíquico.";
   if (!s.rulesMode || s.phase !== "disparo") return "Solo en la fase de disparo.";
-  if (PLAYERS[s.active] !== u.faction) return "No es su turno.";
+  if (factionAt(s, s.active) !== u.faction) return "No es su turno.";
   if ((s.turnLog.psychic ?? []).some((x) => x.unit === unitId)) return "Ya ha usado su poder este turno.";
   if (isEngaged(s, unitId)) return "Trabado en combate.";
   if (!psychicTargets(s, unitId).length) return `Ningún enemigo visible a ${PSYCHIC_RANGE}" o menos.`;
@@ -78,7 +78,7 @@ function perils(s: GameState, unitId: string) {
   recordDamage(s, null, unitId, 1, dead ? 1 : 0);
   if (dead) {
     s.pieces = s.pieces.filter((q) => q.id !== p.id);
-    recordCasualties(s, (1 - PLAYERS.indexOf(u.faction)) as 0 | 1, unitId, 1);
+    recordCasualties(s, (1 - seatOf(s, u.faction)) as 0 | 1, unitId, 1);
   } else {
     s.pieces = s.pieces.map((q) => (q.id === p.id ? { ...q, damage: (q.damage ?? 0) + 1 } : q));
   }

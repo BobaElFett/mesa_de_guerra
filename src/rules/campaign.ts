@@ -1,4 +1,4 @@
-import { Faction, GameState, PLAYERS } from "../core/state";
+import { Faction, GameState, factionAt, seatOf } from "../core/state";
 import type { ArmyList } from "./armies";
 import type { MissionId } from "./missions";
 import { outcome } from "./missions";
@@ -59,10 +59,10 @@ export function recordBattle(c: Campaign, s: GameState): Campaign | null {
 export function campaignScore(c: Campaign): { wins: [number, number]; vp: [number, number]; winner: Faction | null; over: boolean } {
   const wins: [number, number] = [0, 0], vp: [number, number] = [0, 0];
   for (const r of c.results) {
-    if (r.winner) wins[PLAYERS.indexOf(r.winner)]++;
+    if (r.winner) wins[seatOf({}, r.winner)]++;   // la campaña es Legión contra Enjambre
     vp[0] += r.vp[0]; vp[1] += r.vp[1];
   }
   const over = c.results.length >= CAMPAIGN.length;
-  const winner = wins[0] !== wins[1] ? PLAYERS[wins[0] > wins[1] ? 0 : 1] : vp[0] !== vp[1] ? PLAYERS[vp[0] > vp[1] ? 0 : 1] : null;
+  const winner = wins[0] !== wins[1] ? factionAt({}, wins[0] > wins[1] ? 0 : 1) : vp[0] !== vp[1] ? factionAt({}, vp[0] > vp[1] ? 0 : 1) : null;
   return { wins, vp, winner, over };
 }

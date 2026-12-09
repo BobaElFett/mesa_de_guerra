@@ -1,5 +1,5 @@
 import type { PieceMove } from "../core/commands";
-import { BASE_RADIUS, BOARD, GameState, Piece, PLAYERS } from "../core/state";
+import { BASE_RADIUS, BOARD, GameState, Piece, factionAt, seatOf } from "../core/state";
 import { rollDice } from "../core/rng";
 import { avgDice, DATASHEETS, Datasheet, pieceWeaponIds, WEAPONS } from "./datasheets";
 import { disc, ENGAGEMENT, gap, onForbiddenTerrain } from "./geometry";
@@ -107,7 +107,7 @@ export function embarkOptions(s: GameState, unitId: string): { transports: strin
   const root = formation(s, unitId)[0];
   const u = s.units.find((x) => x.id === root);
   if (!u || !s.rulesMode || s.gameOver) return { transports: [], blocked: "Solo en modo reglas." };
-  if (u.faction !== PLAYERS[s.active] || s.phase !== "movimiento") return { transports: [], blocked: "Se embarca en el movimiento de su bando." };
+  if (u.faction !== factionAt(s, s.active) || s.phase !== "movimiento") return { transports: [], blocked: "Se embarca en el movimiento de su bando." };
   if (s.turn < 1) return { transports: [], blocked: "Desde la ronda 1." };
   const ids = formation(s, root);
   if (ids.some((id) => !canRide(DATASHEETS[s.units.find((x) => x.id === id)!.datasheet]))) return { transports: [], blocked: "No cabe en un transporte." };
@@ -144,7 +144,7 @@ export function disembarkMode(s: GameState, unitId: string): { mode?: DisembarkM
   const t = u?.embarkedIn;
   if (!u || !t) return { blocked: "No está embarcada." };
   if (!s.rulesMode || s.gameOver) return { blocked: "Solo en modo reglas." };
-  if (u.faction !== PLAYERS[s.active] || s.phase !== "movimiento") return { blocked: "Se desembarca en el movimiento de su bando." };
+  if (u.faction !== factionAt(s, s.active) || s.phase !== "movimiento") return { blocked: "Se desembarca en el movimiento de su bando." };
   if (!s.pieces.some((p) => p.unit === t)) return { blocked: "El transporte no está en la mesa." };
   if ((s.turnLog.embarked ?? []).includes(embarkedGroup(s, unitId)[0])) return { blocked: "Ha embarcado en esta fase." };
   const tm = s.turnLog.moves[t];
@@ -238,7 +238,7 @@ export function hazardRoll(s: GameState, unitId: string, why: string, rolls = 1)
   const big = ids.every((id) => ["vehiculo", "monstruo"].includes(DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].type));
   const [ds, rng] = rollDice(s.rng, rolls, 6);
   s.rng = rng;
-  s.rolls.push({ player: PLAYERS.indexOf(s.units.find((u) => u.id === unitId)!.faction) as 0 | 1, turn: s.turn, sides: 6, results: ds });
+  s.rolls.push({ player: seatOf(s, s.units.find((u) => u.id === unitId)!.faction) as 0 | 1, turn: s.turn, sides: 6, results: ds });
   const failed = ds.filter((d) => d <= 2).length;
   const shown = ds.length > 8 ? `${ds.length} dados` : ds.join(", ");
   if (!failed) { note(s, "mover", `${unitName(s, unitId)}: ${rolls > 1 ? "tiradas" : "tirada"} de peligro (${why}) superadas (${shown})`); return; }
@@ -302,7 +302,7 @@ export function emergencyDisembark(s: GameState, transportId: string, at: Piece)
     }
     const { lost } = landGroup(s, ids, placed);
     note(s, "baja", `${unitName(s, root)} sale a la fuerza de ${unitName(s, transportId)}, que ha caído${lost.length ? `: ${lost.length} no caben y caen` : ""}`);
-    const opp = (1 - PLAYERS.indexOf(s.units.find((u) => u.id === root)!.faction)) as 0 | 1;
+    const opp = (1 - seatOf(s, s.units.find((u) => u.id === root)!.faction)) as 0 | 1;
     for (const id of ids) { const n = lost.filter((p) => p.unit === id).length; if (n) recordCasualties(s, opp, id, n); }
     s.turnLog.noCharge = [...(s.turnLog.noCharge ?? []), ...ids];
     if (formationModels(s, root).length) {

@@ -1,5 +1,5 @@
 import { emergencyDisembark, passengers } from "./transports";
-import { BASE_RADIUS, GameState, Piece, PLAYERS } from "../core/state";
+import { BASE_RADIUS, GameState, Piece, factionAt, seatOf, FACTIONS, opponentOf } from "../core/state";
 import { rollDice } from "../core/rng";
 import { DATASHEETS, Dice, hasAbility, Weapon, pieceW } from "./datasheets";
 import { rollDiceExpr, SeededDice } from "./attack";
@@ -47,7 +47,7 @@ export function mortalWounds(s: GameState, unitId: string, n: number, why: strin
   }
   recordDamage(s, by && s.units.find((x) => x.id === by)?.faction !== u.faction ? by : null, unitId, n - left, slain.length);
   note(s, "baja", `${unitName(s, unitId)} sufre ${n} herida${n === 1 ? "" : "s"} mortal${n === 1 ? "" : "es"} (${why})${slain.length ? `: ${slain.length} baja${slain.length === 1 ? "" : "s"}` : ""}`);
-  for (const id of [...new Set(slain.map((p) => p.unit!))]) recordCasualties(s, (1 - PLAYERS.indexOf(u.faction)) as 0 | 1, id, slain.filter((p) => p.unit === id).length, by);
+  for (const id of [...new Set(slain.map((p) => p.unit!))]) recordCasualties(s, (1 - seatOf(s, u.faction)) as 0 | 1, id, slain.filter((p) => p.unit === id).length, by);
   for (const p of slain) deadlyDemise(s, p.unit ?? unitId, p, depth + 1);
   return slain;
 }
@@ -108,7 +108,7 @@ export const turnIndex = (s: GameState) => s.turn * 2 + (s.active === (s.first ?
 /** Cúpula de fuerza: al empezar el movimiento, cada psíquico tira 1D6 (1: su formación, desmoralizada). */
 export function forceDomes(s: GameState) {
   for (const u of s.units) {
-    if (u.faction !== PLAYERS[s.active] || !DATASHEETS[u.datasheet].abilities.includes("cupula") || u.shocked) continue;
+    if (u.faction !== factionAt(s, s.active) || !DATASHEETS[u.datasheet].abilities.includes("cupula") || u.shocked) continue;
     if (!unitModels(s, u.id).length) continue;
     const [[d], rng] = rollDice(s.rng, 1, 6);
     s.rng = rng;
@@ -135,7 +135,7 @@ export function floatingDeath(s: GameState) {
     if (!mine) return;
     const victim = s.pieces.filter((q) => q.faction !== mine.faction && q.unit).sort((a, b) => edge(mine, a) - edge(mine, b))[0];
     s.pieces = s.pieces.filter((q) => q !== mine);
-    recordCasualties(s, (1 - PLAYERS.indexOf(mine.faction)) as 0 | 1, mine.unit!, 1);
+    recordCasualties(s, (1 - seatOf(s, mine.faction)) as 0 | 1, mine.unit!, 1);
     const [[d], rng] = rollDice(s.rng, 1, 6);
     s.rng = rng;
     const n = d === 1 ? 0 : d === 6 ? roll(s, "D3") : 1;
@@ -169,9 +169,10 @@ export function shadowInTheWarp(s: GameState) {
   if (shadowBlocked(s)) return;
   const syn = s.units.filter((u) => u.faction === "swarm" && unitModels(s, u.id).length && DATASHEETS[u.datasheet].abilities.includes("sinaptico"));
   s.shadowUsed = true;
-  note(s, "moral", "El Enjambre desata la Sombra en la disformidad: toda la Legión chequea moral", s.active);
+  const foe = opponentOf(s, "swarm");
+  note(s, "moral", `El Enjambre desata la Sombra en la disformidad: ${FACTIONS[foe].name} chequea moral`, s.active);
   // Una tirada por formación (la escuadra con sus personajes chequea junta)
-  for (const u of s.units.filter((x) => x.faction === "legion" && unitModels(s, x.id).length && formation(s, x.id)[0] === x.id)) {
+  for (const u of s.units.filter((x) => x.faction === foe && unitModels(s, x.id).length && formation(s, x.id)[0] === x.id)) {
     const group = formation(s, u.id);
     const near = syn.some((o) => unitModels(s, o.id).some((q) => group.some((id) => unitModels(s, id).some((p) => edge(p, q) <= 6 + 1e-6))));
     const ok = battleShockTest(s, u.id, near ? -1 : 0, "Sombra en la disformidad");

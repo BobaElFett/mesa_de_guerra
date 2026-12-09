@@ -6,7 +6,7 @@ import { NetSession } from "../src/net/session";
 import { ChunkedTransport } from "../src/net/transport";
 import { NetMsg, stateHash } from "../src/net/protocol";
 import { aiPlayPhase, aiReact } from "../src/ai/tactics";
-import { PLAYERS } from "../src/core/state";
+import { factionAt } from "../src/core/state";
 
 // Par de transportes en memoria, síncrono (el mensaje llega en el acto)
 class Mem extends ChunkedTransport {
@@ -99,7 +99,7 @@ test("partida entera: la Legión en un navegador, el Enjambre en otro, acaban ig
 
 import { canFight, fightStep } from "../src/ai/tactics";
 function aiPlayPhaseSplit(hb: CommandBus, gb: CommandBus) {
-  const act = PLAYERS[hb.state.active];
+  const act = factionAt(hb.state, hb.state.active);
   const busOf = (f: string) => (f === "legion" ? hb : gb);
   const opp = act === "legion" ? "swarm" : "legion";
   let side: "legion" | "swarm" = opp;

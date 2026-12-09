@@ -6,7 +6,7 @@ import { onForbiddenTerrain } from "./geometry";
 import { hasStrat } from "./stratagems";
 import { attachedName, formation, formationModels, isGuarded } from "./leaders";
 import { attackTarget, targetModelsLeft } from "./shooting";
-import { BASE_RADIUS, cloneState, GameState, Piece, PLAYERS } from "../core/state";
+import { BASE_RADIUS, cloneState, GameState, Piece, factionAt, seatOf } from "../core/state";
 import { rollDice } from "../core/rng";
 import { resolveOverlaps } from "../core/placement";
 import { DATASHEETS, WEAPONS } from "./datasheets";
@@ -47,7 +47,7 @@ export function chargeOptions(s: GameState, unitId: string): ChargeOptions {
   if (!models.length) return { blocked: "La unidad ha sido destruida.", targets: [] };
   const done = s.turnLog.charges?.[unitId];
   if (done) return { targets: [], done };
-  if (unit.faction !== PLAYERS[s.active]) return { blocked: "No es su turno.", targets: [] };
+  if (unit.faction !== factionAt(s, s.active)) return { blocked: "No es su turno.", targets: [] };
   const ds = DATASHEETS[unit.datasheet];
   const move = s.turnLog.moves[unitId];
   let blocked: string | undefined;
@@ -219,9 +219,9 @@ export function isOverrun(s: GameState, unitId: string): boolean {
  */
 export function fightPicker(s: GameState): 0 | 1 | null {
   const c = s.turnLog.counter;
-  if (c && canStillFight(s, c)) return PLAYERS.indexOf(s.units.find((u) => u.id === c)!.faction) as 0 | 1;   // Contraofensiva
+  if (c && canStillFight(s, c)) return seatOf(s, s.units.find((u) => u.id === c)!.faction) as 0 | 1;   // Contraofensiva
   const p = (s.turnLog.fightPick ?? s.active) as 0 | 1, o = (1 - p) as 0 | 1;
-  const of = (pl: 0 | 1, ff: boolean) => s.units.some((u) => u.faction === PLAYERS[pl] && canStillFight(s, u.id) && (!ff || fightsFirst(s, u.id)));
+  const of = (pl: 0 | 1, ff: boolean) => s.units.some((u) => u.faction === factionAt(s, pl) && canStillFight(s, u.id) && (!ff || fightsFirst(s, u.id)));
   if (of(p, true)) return p;
   if (of(o, true)) return o;
   if (of(p, false)) return p;
@@ -250,7 +250,7 @@ export function fightOptions(s: GameState, unitId: string): FightOptions {
     const c = s.turnLog.counter && canStillFight(s, s.turnLog.counter) ? s.turnLog.counter : null;
     if (c && c !== unitId) blocked = "Contraofensiva: combate antes la unidad elegida.";
     else if (c === unitId) blocked = undefined;
-    else if (pick !== null && PLAYERS[pick] !== unit.faction) blocked = "Le toca elegir al rival: se alternan.";
+    else if (pick !== null && factionAt(s, pick) !== unit.faction) blocked = "Le toca elegir al rival: se alternan.";
     else if (first.length && !first.includes(unitId)) blocked = "Primero combaten las unidades que golpean primero (han cargado o tienen Golpea primero).";
   }
   return { blocked, targets, fought, ...(overrun ? { overrun: true } : {}) };
@@ -403,7 +403,7 @@ export function applyFight(s: GameState, unitId: string, targetId: string): Atta
   for (const m of members) { const mu = s.units.find((u) => u.id === m)!; if (mu.enhancement === "estandarte" && !(mu.spent ?? []).includes("exhortacion")) mu.spent = [...(mu.spent ?? []), "exhortacion"]; }
   consolidate(s, unitId);
   s.turnLog.fought = [...(s.turnLog.fought ?? []), ...members.filter((m) => !(s.turnLog.fought ?? []).includes(m)), ...((s.turnLog.fought ?? []).includes(unitId) || members.includes(unitId) ? [] : [unitId])];
-  s.turnLog.fightPick = (1 - PLAYERS.indexOf(me.faction)) as 0 | 1;   // ahora elige el otro
+  s.turnLog.fightPick = (1 - seatOf(s, me.faction)) as 0 | 1;   // ahora elige el otro
   if (s.turnLog.counter === unitId) delete s.turnLog.counter;
   return entries;
 }
@@ -415,7 +415,7 @@ export function releaseDoomed(s: GameState, unitIds: string[]) {
     if (!dead.length) continue;
     s.pieces = s.pieces.filter((p) => !(p.unit === id && p.doomed));
     const u = s.units.find((x) => x.id === id)!;
-    recordCasualties(s, (1 - PLAYERS.indexOf(u.faction)) as 0 | 1, id, dead.length);
+    recordCasualties(s, (1 - seatOf(s, u.faction)) as 0 | 1, id, dead.length);
     note(s, "baja", `${unitName(s, id)}: se retiran ${dead.length} caída${dead.length === 1 ? "" : "s"}`);
   }
 }

@@ -1,4 +1,4 @@
-import { Faction, GameState, Piece, PLAYERS } from "../core/state";
+import { Faction, GameState, Piece, factionAt, seatOf } from "../core/state";
 import { DATASHEETS, Datasheet } from "./datasheets";
 import { disc, gap } from "./geometry";
 import { note } from "./history";
@@ -36,7 +36,7 @@ export function doctrineAvailable(s: GameState, d: DoctrineId): boolean {
 
 /** Activa una doctrina para la Legión hasta su siguiente mando (muta `s`). */
 export function setDoctrine(s: GameState, d: DoctrineId | null): boolean {
-  if (PLAYERS[s.active] !== "legion" || s.phase !== "mando" || !s.rulesMode) return false;
+  if (factionAt(s, s.active) !== "legion" || s.phase !== "mando" || !s.rulesMode) return false;
   if (d && !doctrineAvailable(s, d)) return false;
   const u = { ...uses(s) };
   if (s.doctrineTurn === s.turn && s.doctrine) u[s.doctrine] = Math.max(0, (u[s.doctrine] ?? 1) - 1);
@@ -50,7 +50,7 @@ export function setDoctrine(s: GameState, d: DoctrineId | null): boolean {
 
 /** Al empezar el mando de la Legión: la doctrina por defecto (la IA, o lo que el jugador cambie). */
 export function selectDoctrine(s: GameState) {
-  if (PLAYERS[s.active] !== "legion") return;
+  if (factionAt(s, s.active) !== "legion") return;
   s.doctrine = null;
   s.doctrineTurn = undefined;
   // Estrategia adaptativa: las doctrinas de unidad duran hasta este mando
@@ -65,7 +65,7 @@ export function acumenBlocked(s: GameState, unitId: string): string | null {
   const u = s.units.find((x) => x.id === unitId);
   if (!u || !s.rulesMode || s.gameOver) return "Solo en modo reglas.";
   if (!DATASHEETS[u.datasheet].abilities.includes("acumen")) return "No tiene Perspicacia estratégica.";
-  if (PLAYERS[s.active] !== u.faction || s.phase !== "mando") return "Solo en tu fase de mando.";
+  if (factionAt(s, s.active) !== u.faction || s.phase !== "mando") return "Solo en tu fase de mando.";
   if (!unitModels(s, unitId).length) return "No está en la mesa.";
   return null;
 }
@@ -180,7 +180,7 @@ export function adaptiveBiology(s: GameState) {
     const p = unitModels(s, u.id)[0];
     if (p && (p.damage ?? 0) > 0) {
       u.spent = [...(u.spent ?? []), "biologia4"];
-      note(s, "turno", `${DATASHEETS[u.datasheet].name}: Biología adaptativa, ahora No hay dolor 4+`, PLAYERS.indexOf(u.faction) as 0 | 1);
+      note(s, "turno", `${DATASHEETS[u.datasheet].name}: Biología adaptativa, ahora No hay dolor 4+`, seatOf(s, u.faction) as 0 | 1);
     }
   }
 }

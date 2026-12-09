@@ -1,7 +1,7 @@
 import { isPsyker, powerOf, PSYCHIC_RANGE, psychicBlocked, psychicTargets } from "./psychic";
 import { arrivalBlocked, LAST_ARRIVAL_ROUND, reserveUnits } from "./reserves";
 import type { Command } from "../core/commands";
-import { Faction, GameState, PLAYERS } from "../core/state";
+import { Faction, GameState, factionAt, seatOf } from "../core/state";
 import { DATASHEETS } from "./datasheets";
 import { heavyStill, shootingOptions } from "./shooting";
 import { chargeOptions, fightOptions } from "./melee";
@@ -134,18 +134,18 @@ export function pendingUnits(s: GameState, f: Faction): string[] {
   const enemyIds = s.units.filter((u) => u.faction !== f).map((u) => u.id);
   switch (s.phase) {
     case "movimiento":
-      if (PLAYERS[s.active] !== f) return [];
+      if (factionAt(s, s.active) !== f) return [];
       // En la última ronda de llegada, las reservas que no lleguen se pierden: cuentan como pendientes
       return [...heads.filter((u) => !s.turnLog.moves[u.id]).map((u) => u.id),
         ...(s.turn === LAST_ARRIVAL_ROUND ? reserveUnits(s, f).filter((u) => !arrivalBlocked(s, u.id)).map((u) => u.id) : [])];
     case "disparo":
-      if (PLAYERS[s.active] !== f) return [];
+      if (factionAt(s, s.active) !== f) return [];
       return own.filter((u) => {
         const o = shootingOptions(s, u.id);
         return !o.blocked && o.weapons.some((w) => !w.fired && !w.blocked && w.targets.some((t) => !t.blocked));
       }).map((u) => u.id);
     case "carga":
-      if (PLAYERS[s.active] !== f) return [];
+      if (factionAt(s, s.active) !== f) return [];
       return heads.filter((u) => { const o = chargeOptions(s, u.id); return !o.blocked && !o.done && o.targets.some((t) => !t.blocked); }).map((u) => u.id);
     case "combate":
       return own.filter((u) => { const o = fightOptions(s, u.id); return !o.blocked && o.targets.some((t) => enemyIds.includes(t.unit)); }).map((u) => u.id);

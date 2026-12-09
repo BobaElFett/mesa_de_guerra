@@ -1,4 +1,4 @@
-import { BASE_RADIUS, GameState, PLAYERS } from "../core/state";
+import { BASE_RADIUS, GameState, factionAt, seatOf } from "../core/state";
 import { rollDice } from "../core/rng";
 import { resolveOverlaps } from "../core/placement";
 import { DATASHEETS, UnitAbility } from "./datasheets";
@@ -41,7 +41,7 @@ export function snapshotReactive(s: GameState): ShotSnapshot {
   const out: ShotSnapshot = {};
   if (!s.rulesMode || s.phase !== "disparo") return out;
   for (const u of s.units) {
-    if (u.faction === PLAYERS[s.active] || formation(s, u.id)[0] !== u.id) continue;
+    if (u.faction === factionAt(s, s.active) || formation(s, u.id)[0] !== u.id) continue;
     if (!has(s, u.id, "liderBestia") && !has(s, u.id, "asaltoAbrasador")) continue;
     if (restrained(s, u.id)) continue;
     const ms = formationModels(s, u.id);
@@ -69,7 +69,7 @@ export function reactAfterShot(s: GameState, before: ShotSnapshot) {
     const [[d], rng] = rollDice(s.rng, 1, 6);
     s.rng = rng;
     const max = fex ? d + 2 : d;
-    note(s, "mover", `${unitName(s, id)}: ${fex ? `Asalto abrasador (D6+2 = ${max}")` : `Líder bestial agresivo (D6 = ${max}")`}`, PLAYERS.indexOf(s.units.find((u) => u.id === id)!.faction) as 0 | 1);
+    note(s, "mover", `${unitName(s, id)}: ${fex ? `Asalto abrasador (D6+2 = ${max}")` : `Líder bestial agresivo (D6 = ${max}")`}`, seatOf(s, s.units.find((u) => u.id === id)!.faction) as 0 | 1);
     surgeMove(s, id, max);
   }
 }
@@ -87,10 +87,10 @@ export const SKULK_RANGE = 8;
 export function skulkingHorrors(s: GameState) {
   if (!s.rulesMode || s.phase !== "movimiento") return;
   const moved = new Set(Object.keys(s.turnLog.moves));
-  const movers = s.pieces.filter((p) => p.unit && moved.has(p.unit) && p.faction === PLAYERS[s.active]);
+  const movers = s.pieces.filter((p) => p.unit && moved.has(p.unit) && p.faction === factionAt(s, s.active));
   if (!movers.length) return;
   for (const u of s.units) {
-    if (u.faction === PLAYERS[s.active] || !DATASHEETS[u.datasheet].abilities.includes("horroresAcechantes")) continue;
+    if (u.faction === factionAt(s, s.active) || !DATASHEETS[u.datasheet].abilities.includes("horroresAcechantes")) continue;
     const mine = formationModels(s, u.id);
     if (!mine.length || formation(s, u.id)[0] !== u.id || formation(s, u.id).some((id) => isEngaged(s, id))) continue;
     if ((s.turnLog.skulked ?? []).includes(u.id) || restrained(s, u.id)) continue;
@@ -122,7 +122,7 @@ export function skulkingHorrors(s: GameState) {
     const at = new Map(placed.map((m) => [m.id, m]));
     for (const p of mine) { const m = at.get(p.id); if (m) { p.x = m.x; p.z = m.z; } }
     s.turnLog.skulked = [...(s.turnLog.skulked ?? []), u.id];
-    note(s, "mover", `${unitName(s, u.id)}: Horrores acechantes, se apartan hasta ${d}" del enemigo`, PLAYERS.indexOf(u.faction) as 0 | 1);
+    note(s, "mover", `${unitName(s, u.id)}: Horrores acechantes, se apartan hasta ${d}" del enemigo`, seatOf(s, u.faction) as 0 | 1);
   }
 }
 
@@ -147,7 +147,7 @@ export function setBurrow(s: GameState, unitId: string, on: boolean): boolean {
 /** Al acabar el turno del jugador activo: las unidades rivales marcadas que no estén trabadas, a la reserva. */
 export function deathFromBelow(s: GameState) {
   for (const u of s.units) {
-    if (!u.burrow || u.faction === PLAYERS[s.active]) continue;
+    if (!u.burrow || u.faction === factionAt(s, s.active)) continue;
     delete u.burrow;
     if (!s.rulesMode || formation(s, u.id).some((id) => isEngaged(s, id))) continue;
     const ids = new Set(formation(s, u.id));
@@ -156,7 +156,7 @@ export function deathFromBelow(s: GameState) {
     s.pieces = s.pieces.filter((p) => !p.unit || !ids.has(p.unit));
     s.reserves = [...(s.reserves ?? []), ...out.map((p) => ({ ...p }))];
     for (const id of ids) s.units.find((x) => x.id === id)!.reserve = true;
-    note(s, "mover", `${unitName(s, u.id)}: Muerte desde abajo, se hunde en sus túneles y vuelve a la reserva`, PLAYERS.indexOf(u.faction) as 0 | 1);
+    note(s, "mover", `${unitName(s, u.id)}: Muerte desde abajo, se hunde en sus túneles y vuelve a la reserva`, seatOf(s, u.faction) as 0 | 1);
   }
 }
 

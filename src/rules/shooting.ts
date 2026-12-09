@@ -14,7 +14,7 @@ import { inSynapse } from "./morale";
 import { battleShockTest, deadlyDemise, doctrine, hazardRolls, turnIndex } from "./eleventh";
 import { adaptationOf, enhancementFnp } from "./detachments";
 import { objectiveInRange } from "./missions";
-import { GameState, Piece, PLAYERS } from "../core/state";
+import { GameState, Piece, factionAt, seatOf } from "../core/state";
 import { DATASHEETS, Weapon, WEAPONS, hasAbility } from "./datasheets";
 import { resolveAttack, SeededDice, woundTarget, AttackResult, AttackInput } from "./attack";
 import { disc, engaged, gap, insideTerrain, sight, Sight } from "./geometry";
@@ -163,7 +163,7 @@ export function shootingOptions(s: GameState, unitId: string): ShootingOptions {
   if (!unit) return { blocked: "Unidad desconocida.", weapons: [] };
   const models = unitModels(s, unitId);
   if (!models.length) return { blocked: "La unidad ha sido destruida.", weapons: [] };
-  if (unit.faction !== PLAYERS[s.active]) return { blocked: "No es su turno.", weapons: [] };
+  if (unit.faction !== factionAt(s, s.active)) return { blocked: "No es su turno.", weapons: [] };
   if (performing(s, unitId) && !formation(s, unitId).some((id) => DATASHEETS[s.units.find((u) => u.id === id)!.datasheet].abilities.includes("pilar")))
     return { blocked: "Está haciendo una acción: este turno no dispara.", weapons: [] };
   const ds = DATASHEETS[unit.datasheet];
@@ -560,14 +560,14 @@ export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId
   // Bajas por unidad de la formación (la escolta y cada personaje cuentan aparte)
   for (const id of group) {
     const n = fallen.filter((p) => p.unit === id).length;
-    if (n) recordCasualties(s, PLAYERS.indexOf(attacker.faction) as 0 | 1, id, n, unitId);
+    if (n) recordCasualties(s, seatOf(s, attacker.faction) as 0 | 1, id, n, unitId);
   }
   // Guardia de la hoja: el objetivo la usa para defenderse de la primera unidad que lo ataca
   if (kind === "combate" && !extra.mortal && tds.abilities.includes("guardiaHoja") && !(s.turnLog.fought ?? []).includes(targetId)
     && s.turnLog.guarded?.[targetId] === undefined) s.turnLog.guarded = { ...(s.turnLog.guarded ?? {}), [targetId]: unitId };
 
   const entry: AttackLogEntry = {
-    kind, turn: s.turn, player: PLAYERS.indexOf(attacker.faction), attacker: unitId, target: targetId,
+    kind, turn: s.turn, player: seatOf(s, attacker.faction), attacker: unitId, target: targetId,
     weapon: weapon.id, attackers: attackers.length, cover: !!extra.cover,
     hitOn: hasAbility(weapon, "torrente") ? null : extra.overwatch ? 6 : weapon.skill, woundOn: woundTarget(weapon.strength, tds.profile.T),
     ...(extra.overwatch ? { overwatch: true } : {}),
@@ -586,7 +586,7 @@ export function performAttack(s: GameState, kind: AttackLogEntry["kind"], unitId
     const gone = !s.pieces.some((p) => p.unit === targetId);
     note(s, kind === "combate" ? "combate" : "disparo",
       `${an} ${what}: ${res.hits} impacto${res.hits === 1 ? "" : "s"}, ${res.failedSaves} sin salvar, ${res.slain.length} baja${res.slain.length === 1 ? "" : "s"}${gone && res.slain.length ? " — unidad destruida" : ""}`,
-      PLAYERS.indexOf(attacker.faction) as 0 | 1);
+      seatOf(s, attacker.faction) as 0 | 1);
   }
   return entry;
 }
@@ -602,7 +602,7 @@ function afterAttack(s: GameState, kind: AttackLogEntry["kind"], unitId: string,
   const charDown = fallen.find((p) => DATASHEETS[s.units.find((u) => u.id === p.unit)!.datasheet].character);
   if (charDown && ads.abilities.includes("tentaculos")) {
     const cds = DATASHEETS[s.units.find((u) => u.id === charDown.unit)!.datasheet];
-    const i = PLAYERS.indexOf(s.units.find((u) => u.id === unitId)!.faction);
+    const i = seatOf(s, s.units.find((u) => u.id === unitId)!.faction);
     s.cp = [...s.cp] as [number, number];
     s.cp[i] += 1;
     note(s, "estratagema", `${ads.name} devora a ${cds.name}: +1 PM (Tentáculos devoradores)`, i as 0 | 1);

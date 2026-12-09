@@ -1,5 +1,5 @@
 import { Command, CommandBus } from "../core/commands";
-import { Faction, PLAYERS } from "../core/state";
+import { Faction, factionAt, seatOf, opponentOf } from "../core/state";
 import { aiLastAction, aiStep, canFight, fightStep } from "./tactics";
 
 // Sugerir jugada (#59): lo que haría la IA Difícil ahora mismo, sin hacerlo. Se ejecuta un paso de
@@ -29,8 +29,8 @@ export function suggest(bus: CommandBus, side?: Faction): Suggestion {
   scratch.remote = (op) => { if (op.k === "cmd") cmds.push(op.cmd); return true; };
   let acted: boolean;
   if (s.phase === "combate") {
-    const act = PLAYERS[s.active];
-    const f = side ?? (canFight(s, act) ? act : act === "legion" ? "swarm" : "legion");
+    const act = factionAt(s, s.active);
+    const f = side ?? (canFight(s, act) ? act : opponentOf(s, act));
     acted = canFight(s, f) && fightStep(scratch, f, "dificil");
   } else {
     acted = aiStep(scratch, "dificil");

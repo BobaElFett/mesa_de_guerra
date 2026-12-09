@@ -1,19 +1,19 @@
 import { onForbiddenTerrain } from "./geometry";
-import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, Faction, GameState, Piece } from "../core/state";
+import { BASE_RADIUS, BOARD, DEPLOY_DEPTH, Faction, GameState, Piece, factionDefAt, capitalize } from "../core/state";
 import { DATASHEETS } from "./datasheets";
 import { PieceMove } from "../core/commands";
 import { resolveOverlaps } from "../core/placement";
-import { PLAYERS } from "../core/state";
+import { factionAt, FACTIONS, seatOf } from "../core/state";
 import { rollDice } from "../core/rng";
 import { formation, formationModels } from "./leaders";
 import { note, unitName } from "./history";
 
 // Fase de despliegue: cada bando recoloca sus miniaturas dentro de su zona, sin solapes.
 
-/** Franja de z donde puede estar el centro de una peana de radio `r` de este bando. */
-export function zoneBand(faction: Faction, r: number): [number, number] {
+/** Franja de z donde puede estar el centro de una peana de radio `r` del asiento `seat` (el 0, en z > 0). */
+export function zoneBand(seat: 0 | 1, r: number): [number, number] {
   const edge = BOARD.d / 2;
-  return faction === "legion" ? [edge - DEPLOY_DEPTH + r, edge - r] : [-edge + r, -edge + DEPLOY_DEPTH - r];
+  return seat === 0 ? [edge - DEPLOY_DEPTH + r, edge - r] : [-edge + r, -edge + DEPLOY_DEPTH - r];
 }
 
 /** Infiltradores (#103): pueden desplegar en su mitad, a más de esto de la línea central. */
@@ -27,13 +27,14 @@ const infiltrates = (s: GameState, unit?: string) => {
 /** Franja de z donde puede desplegar esta miniatura (la de su zona o, si se infiltra, su mitad). */
 export function pieceBand(s: GameState, p: { faction: Faction; model: Piece["model"]; unit?: string }): [number, number] {
   const r = BASE_RADIUS[p.model];
-  if (!infiltrates(s, p.unit)) return zoneBand(p.faction, r);
+  const seat = seatOf(s, p.faction);
+  if (!infiltrates(s, p.unit)) return zoneBand(seat, r);
   const edge = BOARD.d / 2;
-  return p.faction === "legion" ? [INFILTRATE_LINE + r, edge - r] : [-edge + r, -INFILTRATE_LINE - r];
+  return seat === 0 ? [INFILTRATE_LINE + r, edge - r] : [-edge + r, -INFILTRATE_LINE - r];
 }
 
-export function clampToZone(faction: Faction, r: number, z: number): number {
-  const [lo, hi] = zoneBand(faction, r);
+export function clampToZone(seat: 0 | 1, r: number, z: number): number {
+  const [lo, hi] = zoneBand(seat, r);
   return Math.min(hi, Math.max(lo, z));
 }
 
@@ -67,7 +68,7 @@ export function checkDeploy(s: GameState, moves: PieceMove[]): { moves: PieceMov
 /** Unidades de este jugador que aún tiene que colocar (la primera de cada formación; sin las de reserva). */
 export function pendingDeploy(s: GameState, player: 0 | 1): string[] {
   if (!s.deploy) return [];
-  const f = PLAYERS[player];
+  const f = factionAt(s, player);
   return s.units.filter((u) => u.faction === f && !u.reserve && formation(s, u.id)[0] === u.id
     && !s.deploy!.done.includes(u.id) && s.pieces.some((p) => p.unit === u.id)).map((u) => u.id);
 }
@@ -86,7 +87,7 @@ export function startAlternateDeploy(s: GameState) {
     s.rng = rng;
     if (a === b) continue;
     winner = a > b ? 0 : 1;
-    note(s, "turno", `Tirada de atacante: Legión ${a}, Enjambre ${b}. Elige ${winner === 0 ? "la Legión Astral" : "el Enjambre"} si ataca o defiende`, winner);
+    note(s, "turno", `Tirada de atacante: ${factionDefAt(s, 0).short} ${a}, ${factionDefAt(s, 1).short} ${b}. Elige ${factionDefAt(s, winner).the} si ataca o defiende`, winner);
     break;
   }
   s.roleChoice = winner;
@@ -99,7 +100,7 @@ export function chooseRole(s: GameState, attack: boolean) {
   const w = s.roleChoice;
   s.defender = attack ? (1 - w) as 0 | 1 : w;
   delete s.roleChoice;
-  note(s, "turno", `${w === 0 ? "La Legión Astral" : "El Enjambre"} elige ${attack ? "atacar" : "defender"}: despliega primero ${s.defender === 0 ? "la Legión Astral" : "el Enjambre"}`, w);
+  note(s, "turno", `${capitalize(factionDefAt(s, w).the)} elige ${attack ? "atacar" : "defender"}: despliega primero ${factionDefAt(s, s.defender!).the}`, w);
   beginDeploy(s);
 }
 
@@ -125,16 +126,16 @@ export function startRedeploy(s: GameState) {
   if (s.redeploy !== undefined || !s.rulesMode) return;
   const u = s.units.find((x) => x.enhancement === "astucia");
   if (!u) return;
-  const player = PLAYERS.indexOf(u.faction) as 0 | 1;
+  const player = seatOf(s, u.faction) as 0 | 1;
   s.redeploy = { player, units: [] };
-  note(s, "turno", `Astucia alienígena: ${u.faction === "swarm" ? "el Enjambre" : "la Legión"} puede redesplegar hasta ${CUNNING_UNITS} unidades (en su zona o a la reserva estratégica)`, player);
+  note(s, "turno", `Astucia alienígena: ${FACTIONS[u.faction].name} puede redesplegar hasta ${CUNNING_UNITS} unidades (en su zona o a la reserva estratégica)`, player);
 }
 
 /** ¿Por qué no puede redesplegar ahora esta unidad? (null = puede) */
 export function redeployBlocked(s: GameState, unitId: string): string | null {
   const r = s.redeploy, u = s.units.find((x) => x.id === unitId);
   if (!r || !u || s.phase !== "despliegue" || r.closed) return "Solo tras el despliegue, con Astucia alienígena.";
-  if (PLAYERS[r.player] !== u.faction) return "Esa unidad es del rival.";
+  if (factionAt(s, r.player) !== u.faction) return "Esa unidad es del rival.";
   const root = formation(s, unitId)[0];
   if (!r.units.includes(root) && r.units.length >= CUNNING_UNITS) return `Ya ha redesplegado ${CUNNING_UNITS} unidades.`;
   return null;
@@ -170,7 +171,7 @@ export function deployUnitBlocked(s: GameState, unitId: string): string | null {
   if (d.next === null) return "Ya están todas desplegadas.";
   const root = formation(s, unitId)[0];
   if (d.done.includes(root)) return "Esa unidad ya está desplegada.";
-  if (!pendingDeploy(s, d.next).includes(root)) return `Le toca desplegar ${d.next === 0 ? "a la Legión Astral" : "al Enjambre"}.`;
+  if (!pendingDeploy(s, d.next).includes(root)) return `Le toca desplegar ${factionDefAt(s, d.next).to}.`;
   const out = formationModels(s, root).find((p) => { const [lo, hi] = pieceBand(s, p); return p.z < lo - 0.01 || p.z > hi + 0.01; });
   return out ? "Alguna miniatura está fuera de su zona de despliegue." : null;
 }

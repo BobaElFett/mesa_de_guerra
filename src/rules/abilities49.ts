@@ -1,4 +1,4 @@
-import { GameState, Piece, PLAYERS } from "../core/state";
+import { GameState, Piece, factionAt, seatOf } from "../core/state";
 import { DATASHEETS, pieceWeaponIds, WEAPONS } from "./datasheets";
 import { disc, gap } from "./geometry";
 import { note, unitName } from "./history";
@@ -24,7 +24,7 @@ export function wingedBlocked(s: GameState, unitId: string): string | null {
   const u = s.units.find((x) => x.id === unitId);
   if (!u || !s.rulesMode || s.gameOver) return "Solo en modo reglas.";
   if (!abil(s, unitId).includes("enjambreAlado")) return "No tiene Enjambre alado.";
-  if (u.faction !== PLAYERS[s.active] || s.phase !== "disparo") return "En tu fase de disparo.";
+  if (u.faction !== factionAt(s, s.active) || s.phase !== "disparo") return "En tu fase de disparo.";
   if (!unitModels(s, unitId).length) return "No está en la mesa.";
   if (!(s.turnLog.shot?.[unitId] ?? []).length) return "Primero tiene que disparar.";
   if ((s.turnLog.winged ?? []).includes(unitId)) return "Ya lo ha hecho este turno.";
@@ -58,7 +58,7 @@ export function seedBlocked(s: GameState, unitId: string): string | null {
   const u = s.units.find((x) => x.id === unitId);
   if (!u || !s.rulesMode || s.gameOver) return "Solo en modo reglas.";
   if (!abil(s, unitId).includes("sembrarMinas")) return "No siembra minas.";
-  if (u.faction !== PLAYERS[s.active] || s.phase !== "disparo") return "En tu fase de disparo.";
+  if (u.faction !== factionAt(s, s.active) || s.phase !== "disparo") return "En tu fase de disparo.";
   if (!unitModels(s, unitId).length) return "No está en la mesa.";
   if ((s.turnLog.shot?.[unitId] ?? []).length) return "Ya ha disparado.";
   if (s.turnLog.seeded) return "Una vez por turno.";
@@ -110,7 +110,7 @@ export function homerBlocked(s: GameState, unitId: string, x?: number, z?: numbe
   if (!u || !s.rulesMode) return "Solo en modo reglas.";
   if (!abil(s, unitId).includes("baliza")) return "No tiene baliza.";
   if (s.phase !== "despliegue") return "Se coloca al empezar la batalla (en el despliegue).";
-  if (x !== undefined && z !== undefined && inEnemyZone(u.faction, z, HOMER_R)) return "Fuera de la zona de despliegue rival.";
+  if (x !== undefined && z !== undefined && inEnemyZone(seatOf(s, u.faction), z, HOMER_R)) return "Fuera de la zona de despliegue rival.";
   return null;
 }
 
@@ -118,7 +118,7 @@ export function homerBlocked(s: GameState, unitId: string, x?: number, z?: numbe
 export function setHomer(s: GameState, unitId: string, x: number, z: number): boolean {
   if (homerBlocked(s, unitId, x, z)) return false;
   const u = s.units.find((q) => q.id === unitId)!;
-  s.homers = [...(s.homers ?? []).filter((h) => h.unit !== unitId), { unit: unitId, x, z, player: PLAYERS.indexOf(u.faction) as 0 | 1 }];
+  s.homers = [...(s.homers ?? []).filter((h) => h.unit !== unitId), { unit: unitId, x, z, player: seatOf(s, u.faction) as 0 | 1 }];
   return true;
 }
 
@@ -129,7 +129,7 @@ export const homerOf = (s: GameState, unitId: string) => (s.homers ?? []).find((
 export function homerSweep(s: GameState) {
   if (!s.homers?.length || s.phase === "despliegue") return;
   for (const h of [...s.homers]) {
-    const f = PLAYERS[h.player];
+    const f = factionAt(s, h.player);
     if (s.pieces.some((p) => p.faction !== f && p.unit && gap(disc(p), { x: h.x, z: h.z, r: HOMER_R }) <= 1 + 1e-6)) {
       s.homers = s.homers.filter((x) => x !== h);
       note(s, "mover", `El enemigo encuentra la baliza de teletransporte de ${unitName(s, h.unit)} y la destruye`, h.player);
@@ -142,7 +142,7 @@ export function useHomer(s: GameState): boolean {
   const pi = s.pendingIngress;
   if (!pi || pi.kind || pi.homer) return false;
   const u = s.units.find((x) => x.id === pi.unit)!;
-  const me = PLAYERS.indexOf(u.faction) as 0 | 1;
+  const me = seatOf(s, u.faction) as 0 | 1;
   if (!homerOf(s, pi.unit) || s.cp[me] < 1) return false;
   s.cp = [...s.cp] as [number, number];
   s.cp[me] -= 1;

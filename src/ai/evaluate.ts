@@ -2,7 +2,7 @@ import { SECONDARIES } from "../rules/secondaries";
 import { unitCost as costOf, pieceW } from "../rules/datasheets";
 import { conditionHitMod } from "../rules/conditions";
 import { meleeWeaponIds, pieceWeaponIds } from "../rules/datasheets";
-import { BASE_RADIUS, GameState, Piece, PLAYERS } from "../core/state";
+import { BASE_RADIUS, GameState, Piece, factionAt, seatOf } from "../core/state";
 import { abilityX, avgDice as avgOf, DATASHEETS, Dice, hasAbility, unitPoints, Weapon, WEAPONS } from "../rules/datasheets";
 import { critWoundOn, effectiveAp, hitSkill, saveTarget, woundTarget } from "../rules/attack";
 import { disc, gap } from "../rules/geometry";
@@ -138,7 +138,7 @@ export function objectivePresence(s: GameState, unitId: string): number {
 export function secondaryKillBonus(s: GameState, targetId: string): number {
   const sec = s.secondaries;
   const t = s.units.find((u) => u.id === targetId);
-  if (!t || t.faction === PLAYERS[s.active]) return 0;
+  if (!t || t.faction === factionAt(s, s.active)) return 0;
   const mission = s.mission === "serpiente" && DATASHEETS[t.datasheet].character ? 4 * 6 : 0;
   if (!sec) return mission;
   const ds = DATASHEETS[t.datasheet];

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FACTIONS, GameState, PLAYERS } from "../core/state";
+import { FACTIONS, GameState, factionAt, seatOf } from "../core/state";
 import type { MarkerKind } from "../rules/operations";
 
 // Marcadores de operación (11.ª): una ficha hexagonal del color del bando con un símbolo encima
@@ -33,7 +33,7 @@ export class OpMarkersView {
       seen.add(m.id);
       let g = this.items.get(m.id);
       if (!g) {
-        const color = FACTIONS[PLAYERS[m.player]].color;
+        const color = FACTIONS[factionAt(s, m.player)].color;
         g = new THREE.Group();
         const token = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.22, 6),
           new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.35, roughness: 0.5 }));
@@ -45,7 +45,7 @@ export class OpMarkersView {
         const sp = new THREE.Sprite(this.mats.get(key)!);
         sp.scale.set(0.9, 0.9, 1); sp.position.y = 0.9; sp.renderOrder = 20;
         g.add(sp);
-        g.userData.label = `${NAME[m.kind]} (${FACTIONS[PLAYERS[m.player]].name})`;
+        g.userData.label = `${NAME[m.kind]} (${FACTIONS[factionAt(s, m.player)].name})`;
         this.items.set(m.id, g);
         this.group.add(g);
       }
@@ -57,7 +57,7 @@ export class OpMarkersView {
       seen.add(id);
       let g = this.items.get(id);
       if (!g) {
-        const color = FACTIONS[PLAYERS[h.player]].color;
+        const color = FACTIONS[factionAt(s, h.player)].color;
         g = new THREE.Group();
         const token = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.3, 12),
           new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.5, roughness: 0.4 }));

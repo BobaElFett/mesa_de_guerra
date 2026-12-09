@@ -1,5 +1,5 @@
 import { note } from "./history";
-import { GameState, PLAYERS } from "../core/state";
+import { GameState, factionAt, seatOf } from "../core/state";
 import { applyCharge } from "./melee";
 import { applyStratagem, STRATAGEMS, StratId, stratBlocked, snapTargets, heroicTargets, ReactionKind } from "./stratagems";
 import type { Command } from "../core/commands";
@@ -34,7 +34,7 @@ export function reactionOptions(s: GameState, kind: ReactionKind, player: 0 | 1,
   s.reaction = { kind, player, ...(ctx ?? (saved?.kind === kind ? { target: saved.target, attacker: saved.attacker } : {})) };
   const out: ReactionOption[] = [];
   for (const id of WINDOW_STRATS[kind]) for (const u of s.units) {
-    if (u.faction !== PLAYERS[player] || stratBlocked(s, id, u.id)) continue;
+    if (u.faction !== factionAt(s, player) || stratBlocked(s, id, u.id)) continue;
     if (kind === "objetivo" && formation(s, u.id)[0] !== u.id) continue;   // la unidad unida, una vez
     const targets = id === "fuegoDefensivo" ? snapTargets(s, u.id) : id === "intervencion" ? heroicTargets(s, u.id) : id === "tacticas" ? responsiveTargets(s, u.id) : [undefined];
     for (const t of targets) out.push({ id, unit: u.id, target: t });
@@ -83,7 +83,7 @@ export function openTargetReaction(s: GameState, attacker: string, target: strin
   if (!a || !t || a.faction === t.faction) return false;
   const key = `${s.phase}|${attacker}>${target}`;
   if ((s.turnLog.asked ?? []).includes(key)) return false;
-  const player = PLAYERS.indexOf(t.faction) as 0 | 1;
+  const player = seatOf(s, t.faction) as 0 | 1;
   if (!reactionOptions(s, "objetivo", player, { target, attacker }).length) return false;
   s.turnLog.asked = [...(s.turnLog.asked ?? []), key];
   s.reaction = { kind: "objetivo", player, target, attacker, pending };

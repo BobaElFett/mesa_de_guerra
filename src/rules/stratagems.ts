@@ -1,7 +1,7 @@
 import { reserveUnits } from "./reserves";
 import { performing } from "./operations";
 import { note, unitName } from "./history";
-import { BASE_RADIUS, BOARD, Faction, GameState, Piece, PLAYERS } from "../core/state";
+import { BASE_RADIUS, BOARD, Faction, GameState, Piece, factionAt, seatOf } from "../core/state";
 import type { Phase } from "./turn";
 import { DATASHEETS, pieceWeaponIds, WEAPONS } from "./datasheets";
 import { crossesSolid, disc, gap, sight, onForbiddenTerrain, ENGAGEMENT } from "./geometry";
@@ -204,7 +204,7 @@ function veilingSmoke(s: GameState, id: StratId, unitId: string): boolean {
 }
 
 /** El jugador (0/1) que manda la unidad. */
-const ownerOf = (s: GameState, unitId: string) => PLAYERS.indexOf(s.units.find((u) => u.id === unitId)!.faction) as 0 | 1;
+const ownerOf = (s: GameState, unitId: string) => seatOf(s, s.units.find((u) => u.id === unitId)!.faction) as 0 | 1;
 
 /** Estratagemas usadas esta fase. */
 const thisPhase = (s: GameState) => (s.turnLog.strats ?? []).filter((x) => (x.phase ?? s.phase) === s.phase);
